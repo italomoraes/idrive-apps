@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.20
+
 The Logs page's capture row explains the capture as a way to look into a
 problem.
 
