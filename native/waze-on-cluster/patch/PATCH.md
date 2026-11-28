@@ -493,14 +493,23 @@ the phone is asked for differs. `status` shows the form as `showui:
 PATCHED, MAP ONLY (…)`, `verify` as `ShowUI URL map only`, and patchd
 reports `mapurl: "map-only"`.
 
-**The phone card test.** The phone draws a turn card of its own on the
-cluster map for any navigation app, Waze included, from the manoeuvres the
-app gives CarPlay, while the cluster page is the root one (the URL above)
-and its layout rule finds room for the card in the advertised geometry. On
-this tool's 1088x480 at 138x61 mm, with the 504x368 safe area, it finds
-none, so no phone card shows. An app's `{"cmd":"phone-card","value":...}`
-to patchd tries two ways round that, saved in
-`/var/opt/waze-on-cluster/phone-card.state.conf`:
+**The phone's own turn card.** The phone draws a turn card of its own on
+the cluster map for any navigation app, Waze included, from the manoeuvres
+the app gives CarPlay, while the cluster page is the root one (the URL
+above) and its layout rule finds room for the card in the advertised
+geometry. On this tool's 1088x480 at 138x61 mm, with the 504x368 safe area,
+it finds none, so no phone card shows. The app's Turn card choice The
+phone's (the render's saved choice `phone`) asks for it anyway: patchd plans
+the phone card form below (`--showui phone`), as it plans the map form for
+the other choices, and on a build without room for that form, the URL with
+the arrival-time card. Seen on a car (2026-11-28, Waze and Google Maps on
+an iPhone with iOS 27.2.1): the card at the top of the safe area, as wide
+as it, and the arrival time at its bottom.
+
+An app's `{"cmd":"phone-card","value":...}` to patchd, a test, tries two
+ways round it, saved in `/var/opt/waze-on-cluster/phone-card.state.conf`
+and taking the place of the turn card's form while it is on, until the
+app's Turn card changes, which ends it:
 
 - `top`: the URL with `maneuverLayout=topaligned`, which tells the phone to
   put its card at the top of the safe area whatever its rule says:

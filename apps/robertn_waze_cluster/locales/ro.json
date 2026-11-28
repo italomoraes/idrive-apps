@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Ascundere indicații BMW",
     "Below the arrow": "Sub săgeată",
     "At the top": "Sus",
+    "The phone's": "Al telefonului",
     "Show an example": "Arată un exemplu",
     "Example street": "Stradă exemplu",
     "Save logs": "Salvare jurnale",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Fără cardul nostru pe hartă: apare cardul aplicației, dacă are unul, ca la Apple Maps.",
     "Our card with the next turn shows below the map's arrow.": "Cardul nostru cu virajul următor apare sub săgeata hărții.",
     "Our card with the next turn shows at the top of the map.": "Cardul nostru cu virajul următor apare în partea de sus a hărții.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Cardul de viraj propriu al telefonului apare în partea de sus a hărții, în orice aplicație de navigație, inclusiv Waze.",
     "Position": "Poziție"
   }
 }

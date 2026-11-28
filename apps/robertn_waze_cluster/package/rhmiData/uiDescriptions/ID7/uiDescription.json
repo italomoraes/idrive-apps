@@ -305,6 +305,16 @@
                 "value": "At the top",
                 "type": "Text"
               }
+            },
+            {
+              "ItemText": {
+                "value": "The phone's",
+                "type": "Text"
+              },
+              "ItemSelectionText": {
+                "value": "The phone's",
+                "type": "Text"
+              }
             }
           ]
         },

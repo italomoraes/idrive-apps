@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Turn card's Position has a fourth choice, The phone's: none of our card,
+and the iPhone's own turn card at the top of the cluster map instead, for
+any navigation app, Waze included.
+
 ## 0.6.20
 
 The Logs page's capture row explains the capture as a way to look into a

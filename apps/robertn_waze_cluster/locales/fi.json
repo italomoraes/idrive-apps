@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Piilota BMW:n kääntymisohje",
     "Below the arrow": "Nuolen alla",
     "At the top": "Ylhäällä",
+    "The phone's": "Puhelimen",
     "Show an example": "Näytä esimerkki",
     "Example street": "Esimerkkikatu",
     "Save logs": "Tallenna lokit",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Ei korttiamme kartan päällä: sovelluksen oma kortti näkyy, jos sillä on sellainen, kuten Apple Kartoilla.",
     "Our card with the next turn shows below the map's arrow.": "Korttimme seuraavasta käännöksestä näkyy kartan nuolen alla.",
     "Our card with the next turn shows at the top of the map.": "Korttimme seuraavasta käännöksestä näkyy kartan yläreunassa.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Puhelimen oma kääntymiskortti näkyy kartan yläreunassa missä tahansa navigointisovelluksessa, myös Wazessa.",
     "Position": "Sijainti"
   }
 }

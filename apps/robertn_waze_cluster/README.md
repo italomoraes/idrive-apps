@@ -72,10 +72,12 @@ shows a picture and a few lines saying what the row does.
 - **Position:** our card with the next manoeuvre (arrow, distance, road)
   over the cluster map: a list, like Show on, of **Off** (the default),
   **Below the arrow** or **At the top**. While it is on, your iPhone draws
-  no turn card of its own on the cluster map (Apple Maps does). Changing it
-  reconnects CarPlay.
-- **Show an example:** an example turn card on the cluster for 10 seconds,
-  to see where it sits.
+  no turn card of its own on the cluster map (Apple Maps does). **The
+  phone's** shows none of ours and the iPhone's own turn card instead, at
+  the top of the map, for any navigation app, Waze included, with the
+  arrival time below. Changing it reconnects CarPlay.
+- **Show an example:** an example of our turn card on the cluster for 10
+  seconds, to see where it sits.
 
 **HUD**
 

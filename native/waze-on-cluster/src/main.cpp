@@ -110,7 +110,7 @@ public:
         } else if (cmd == "turn_card" && msg.count("mode") && card_->set(msg.at("mode"))) {
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
-            feeds_->set_turn_card(card_->mode() != TurnCardSetting::Off, card_->mode() == TurnCardSetting::Top);
+            feeds_->set_turn_card(card_->drawn(), card_->mode() == TurnCardSetting::Top);
         } else if (cmd == "maneuver" && msg.count("kind")) {
             /* a manoeuvre for the turn card, the app's example: shown over
              * the navigation's until kind none comes, or for
@@ -342,7 +342,7 @@ int serve(Config cfg)
     VideoProducer producer(vc);
     MapFeeds feed(fc, cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
     TurnCardSetting card(cfg.str("turn_card"), cfg.str("turn_card_state_file"));
-    feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
+    feed.set_turn_card(card.drawn(), card.mode() == TurnCardSetting::Top);
     Server server(&feed, &guide, &card);
     Control control(&server);
     server.set_control(&control);

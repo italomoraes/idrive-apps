@@ -45,8 +45,9 @@
  *                                   the phone card test (carplay_patch.js
  *                                   phoneCard): saved, then CarPlay's patch
  *                                   follows it as it follows the turn card
- *                                   (cardSync); phone-card-reply carries ok,
- *                                   value or reason
+ *                                   (cardSync), until a turn-card ends it;
+ *                                   phone-card-reply carries ok, value or
+ *                                   reason
  *                  {"cmd":"reboot"} activate a deferred patch with a normal
  *                                   head-unit restart through NSM (so carplay
  *                                   and aapd next start from the patched
@@ -2376,6 +2377,16 @@ function cardSync() {
     });
 }
 
+/* A turn card change ends the phone card test: the app's choice is the one
+ * that counts from then on. */
+function endPhoneCardTest() {
+    var p = require('./carplay_patch.js');
+    if (p.phoneCard() === 'off') return;
+    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = off\n'); log('phone card test: off (the turn card changed)'); } catch (e) {
+        log('phone card test: not ended (' + e.message + ')');
+    }
+}
+
 /* {"cmd":"phone-card","value":...}: the phone card test's choice saved
  * (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's patch
  * follows it (cardSync). The reply follows the write. */
@@ -2490,7 +2501,7 @@ function handle(line, sock) {
     if (msg.cmd === 'reboot') { rebootCmd(sock); return; }
     /* The turn card changed: CarPlay's patch follows it, now or once the
      * operation running ends. */
-    if (msg.cmd === 'turn-card') { cardAsked = true; cardSync(); return; }
+    if (msg.cmd === 'turn-card') { endPhoneCardTest(); cardAsked = true; cardSync(); return; }
     /* The phone card test: saved, then CarPlay's patch follows it. */
     if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
 

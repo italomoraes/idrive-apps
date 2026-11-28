@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "ซ่อนกล่องบอกทางเลี้ยวของ BMW",
     "Below the arrow": "ใต้ลูกศร",
     "At the top": "ด้านบน",
+    "The phone's": "ของโทรศัพท์",
     "Show an example": "แสดงตัวอย่าง",
     "Example street": "ถนนตัวอย่าง",
     "Save logs": "บันทึกล็อก",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "ไม่มีการ์ดของเราบนแผนที่: การ์ดของแอปจะแสดงแทน หากมี เช่นใน Apple Maps",
     "Our card with the next turn shows below the map's arrow.": "การ์ดเลี้ยวถัดไปของเราแสดงใต้ลูกศรของแผนที่",
     "Our card with the next turn shows at the top of the map.": "การ์ดเลี้ยวถัดไปของเราแสดงด้านบนของแผนที่",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เองแสดงด้านบนแผนที่ ในแอปนำทางใดก็ได้ รวมถึง Waze",
     "Position": "ตำแหน่ง"
   }
 }

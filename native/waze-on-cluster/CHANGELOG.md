@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+The turn card has a fourth choice, phone: none of ours over the map, and
+CarPlay's patch asks the phone for its own turn card at the top of the map,
+which it draws for any navigation app, Waze included (the ShowUI URL with
+`maneuverLayout=topaligned`). A CarPlay build without room for that URL
+asks for the arrival-time card instead. A change of the app's Turn card
+ends the phone card test.
+
 ## 0.14.15
 
 A test of the phone's own turn card on the cluster map, which the phone

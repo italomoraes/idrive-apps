@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Απόκρυψη οδηγιών στροφής BMW",
     "Below the arrow": "Κάτω από το βέλος",
     "At the top": "Στο πάνω μέρος",
+    "The phone's": "Του τηλεφώνου",
     "Show an example": "Εμφάνιση παραδείγματος",
     "Example street": "Οδός παραδείγματος",
     "Save logs": "Αποθήκευση αρχείων",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Χωρίς δική μας κάρτα στον χάρτη: εμφανίζεται η κάρτα της εφαρμογής, αν έχει, όπως στους Χάρτες Apple.",
     "Our card with the next turn shows below the map's arrow.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται κάτω από το βέλος του χάρτη.",
     "Our card with the next turn shows at the top of the map.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται στο πάνω μέρος του χάρτη.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Η κάρτα στροφής του τηλεφώνου εμφανίζεται στο πάνω μέρος του χάρτη, σε κάθε εφαρμογή πλοήγησης, και στο Waze.",
     "Position": "Θέση"
   }
 }

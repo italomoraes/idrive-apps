@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "BMWの進路案内を非表示",
     "Below the arrow": "矢印の下",
     "At the top": "上部",
+    "The phone's": "スマートフォン",
     "Show an example": "例を表示",
     "Example street": "サンプル通り",
     "Save logs": "ログを保存",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "当アプリのカードは出しません。ナビアプリに独自のカードがあればそれが出ます（Appleマップなど）。",
     "Our card with the next turn shows below the map's arrow.": "次の進路のカードを地図の矢印の下に出します。",
     "Our card with the next turn shows at the top of the map.": "次の進路のカードを地図の上部に出します。",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "スマートフォン自身の進路カードを地図の上部に出します。Wazeを含むどのナビアプリでも使えます。",
     "Position": "位置"
   }
 }

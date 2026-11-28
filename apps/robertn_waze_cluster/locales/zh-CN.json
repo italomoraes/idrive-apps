@@ -18,6 +18,7 @@
     "Hide BMW's turn box": "隐藏 BMW 转向提示",
     "Below the arrow": "箭头下方",
     "At the top": "顶部",
+    "The phone's": "手机的",
     "Show an example": "显示示例",
     "Example street": "示例街道",
     "Save logs": "保存日志",
@@ -129,6 +130,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "地图上不显示我们的卡片：如导航应用有自己的卡片，则显示它，例如 Apple 地图。",
     "Our card with the next turn shows below the map's arrow.": "我们的下一个转向卡片显示在地图箭头下方。",
     "Our card with the next turn shows at the top of the map.": "我们的下一个转向卡片显示在地图顶部。",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手机自带的转向卡片显示在地图顶部，适用于任何导航应用，包括 Waze。",
     "Position": "位置"
   }
 }

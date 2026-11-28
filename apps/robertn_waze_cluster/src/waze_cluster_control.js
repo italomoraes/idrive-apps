@@ -96,9 +96,11 @@ const BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id';
 const RETRY_MS = 1000;
 /* One Zoom in or Zoom out press, in dpi: the densities' own step. */
 const ZOOM_STEP = 10;
-/* The turn card over the map: where the render draws it, in the order the
- * app's button steps through, and how long the example stays. */
-const TURN_CARD_MODES = ['off', 'bottom', 'top'];
+/* The turn card over the map: where the render draws it, or 'phone' for
+ * none of ours and the phone's own instead (CarPlay's patch asks the phone
+ * for it), in the order the app's list shows them, and how long the example
+ * stays. */
+const TURN_CARD_MODES = ['off', 'bottom', 'top', 'phone'];
 const TURN_CARD_EXAMPLE_MS = 10000;
 /* Why a restart failed, by patchd's code (English keys of src/i18n.js). */
 const RESTART_FAILED = { refused: 'not accepted', stayed: 'the head unit stayed on', error: 'command failed' };
@@ -712,8 +714,8 @@ class WazeClusterControl extends EventEmitter {
 
     /* ---- the turn card over the map ---- */
     /* Where the render draws the turn card, as it last said: 'off',
-     * 'bottom' or 'top'; null while it has not (not connected, or a tool
-     * without the card). */
+     * 'bottom', 'top' or 'phone'; null while it has not (not connected, or a
+     * tool without the card). */
     turnCard() {
         const v = this.renderStatus && this.renderStatus.turn_card;
         return TURN_CARD_MODES.indexOf(v) >= 0 ? v : null;
@@ -749,8 +751,9 @@ class WazeClusterControl extends EventEmitter {
         }
     }
 
+    /* The example shows on our card: below the arrow or at the top. */
     canShowTurnCardExample() {
-        return this.canSetTurnCard() && this.turnCard() !== 'off';
+        return this.canSetTurnCard() && (this.turnCard() === 'bottom' || this.turnCard() === 'top');
     }
 
     /* An example manoeuvre on the card for TURN_CARD_EXAMPLE_MS, to see

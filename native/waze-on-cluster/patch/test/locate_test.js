@@ -370,14 +370,14 @@ try {
         /^showui:\s+PATCHED, PHONE CARD \(ShowUI asks the phone for maps:\/car\/instrumentcluster\?showETA=yes&maneuverLayout=topaligned, its own turn card at the top\)$/m.test(r.out), r.out);
     /* A build whose log text has a data pointer past the other forms' 64
      * bytes: the ShowUI URL edit as before, but no room for the phone card
-     * form, whose plan is refused. */
+     * form: --showui phone plans the URL with the arrival-time card. */
     var narrow = synthetic.build({ pointShow: 70 }), nloc = locator.locate(narrow.buf), ntgt = path.join(dir, 'carplay-narrow');
     fs.writeFileSync(ntgt, narrow.buf, { mode: 0o755 });
     r = run(['plan', '--target', ntgt, '--panel', 'high', '--unproven', '--showui', 'phone', '--out', phoneOut + '.2']);
     var re = run(['plan', '--target', ntgt, '--panel', 'high', '--unproven', '--out', etaOut + '.2']);
-    ok('a data pointer into the log text past 64 bytes: the ShowUI URL edit found, no room for the phone card form, its plan refused',
-        nloc.showui.ok && nloc.showui.phoneOk === false && r.code !== 0 && /--showui phone needs the ShowUI URL edit with room for its URL/.test(r.out) &&
-        !fs.existsSync(phoneOut + '.2') && re.code === 0, json(nloc.showui) + r.out);
+    ok('a data pointer into the log text past 64 bytes: the ShowUI URL edit found, no room for the phone card form; --showui phone plans the arrival-time card\'s',
+        nloc.showui.ok && nloc.showui.phoneOk === false && r.code === 0 && re.code === 0 && sumOf(r).writes.showui === 'eta' &&
+        fs.readFileSync(phoneOut + '.2', 'utf8') === fs.readFileSync(etaOut + '.2', 'utf8'), json(nloc.showui) + r.out);
     ok('a plan with neither form of the log text: no other form', cpp.otherShowUiPlan(pe.replace(locator.SHOWUI_FORMS.eta, '00')) === null &&
         cpp.otherShowUiPlan('') === null);
 

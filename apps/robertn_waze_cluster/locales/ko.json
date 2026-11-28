@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "BMW 방향 안내 숨기기",
     "Below the arrow": "화살표 아래",
     "At the top": "상단",
+    "The phone's": "휴대폰",
     "Show an example": "예시 표시",
     "Example street": "예시 도로",
     "Save logs": "로그 저장",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "지도 위에 저희 카드가 없습니다. 앱 자체 카드가 있으면 그것이 표시됩니다(Apple 지도처럼).",
     "Our card with the next turn shows below the map's arrow.": "다음 회전 카드가 지도 화살표 아래에 표시됩니다.",
     "Our card with the next turn shows at the top of the map.": "다음 회전 카드가 지도 상단에 표시됩니다.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "휴대폰 자체의 방향 안내 카드가 지도 상단에 표시됩니다. Waze를 포함한 모든 내비게이션 앱에서 작동합니다.",
     "Position": "위치"
   }
 }

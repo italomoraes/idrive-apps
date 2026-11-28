@@ -238,6 +238,9 @@ int main()
        TurnCardSetting("bottom", path).mode() == TurnCardSetting::Bottom &&
            TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
     ok("the configuration's other values: off", TurnCardSetting("1", path).mode() == TurnCardSetting::Off);
+    ok("the configuration's phone: none of ours drawn",
+       TurnCardSetting("phone", path).mode() == TurnCardSetting::Phone && !TurnCardSetting("phone", path).drawn() &&
+           TurnCardSetting("top", path).drawn() && TurnCardSetting("bottom", path).drawn() && !TurnCardSetting("off", path).drawn());
     {
         TurnCardSetting s("off", path);
         ok("the app's bottom", s.set("bottom") && s.mode() == TurnCardSetting::Bottom &&
@@ -252,6 +255,12 @@ int main()
         ok("the app's off", s.set("off") && s.mode() == TurnCardSetting::Off);
     }
     ok("after a restart: off, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
+    {
+        TurnCardSetting s("off", path);
+        ok("the app's phone: saved, none of ours drawn", s.set("phone") && s.mode() == TurnCardSetting::Phone &&
+                                                             std::string(s.name()) == "phone" && !s.drawn());
+    }
+    ok("after a restart: phone, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Phone);
     std::ofstream(path) << "turn_card = sideways\n";
     ok("a saved value that is none of them: off", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
     std::ofstream(path) << "garbage\n";

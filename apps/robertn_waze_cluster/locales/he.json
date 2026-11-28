@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "הסתרת תיבת הפניות של BMW",
     "Below the arrow": "מתחת לחץ",
     "At the top": "למעלה",
+    "The phone's": "של הטלפון",
     "Show an example": "הצג דוגמה",
     "Example street": "רחוב לדוגמה",
     "Save logs": "שמירת יומנים",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "בלי כרטיס שלנו על המפה: מוצג הכרטיס של האפליקציה עצמה, אם יש לה, כמו ב-Apple Maps.",
     "Our card with the next turn shows below the map's arrow.": "הכרטיס שלנו עם הפנייה הבאה מוצג מתחת לחץ של המפה.",
     "Our card with the next turn shows at the top of the map.": "הכרטיס שלנו עם הפנייה הבאה מוצג בראש המפה.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו מוצג בראש המפה, בכל אפליקציית ניווט, כולל Waze.",
     "Position": "מיקום"
   }
 }

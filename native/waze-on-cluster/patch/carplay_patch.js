@@ -844,7 +844,8 @@ function overlay(buf, text) {
  * or an unreadable one too), the locator: every edit site found and
  * verified, on any build. --showui map plans the ShowUI URL's map form
  * (the map alone, without the phone's own cards); phone, the phone's card
- * form (its own turn card at the top), where the log text has room for it;
+ * form (its own turn card at the top), or, where the log text has no room
+ * for it, the URL with the arrival-time card (writes.showui says which);
  * eta, the default, the URL with the arrival-time card. Writes the plan to
  * `outFile` by rename and prints
  * one JSON line: build, version, sha256, size, edits, coding ('ok',
@@ -864,8 +865,9 @@ function cmdPlan(target, panel, capture, sink, res, safe, showui, unproven, codi
     if (bad.length) die('refusing: ' + bad.join('; '));
     var why = notPristine(c);
     if (why) die('in memory needs the pristine build on disk: ' + why);
-    if (showui === 'phone' && !c.showui.phoneSites)
-        die('refusing: --showui phone needs the ShowUI URL edit with room for its URL in the log text' + (c.showui.reason ? ' (' + c.showui.reason + ')' : ''));
+    /* the phone's own turn card asked for where the log text has no room
+     * for its URL: the URL with the arrival-time card, the rest as asked */
+    if (showui === 'phone' && !c.showui.phoneSites) showui = 'eta';
     var e = edited(buf, c, buf, panel, sinkUrl, wantRes, showui);
     if (e.wrong) die('refusing: the edited image does not verify (' + e.wrong + ')');
     var p = planText(buf, e.out, c, showui);
@@ -961,19 +963,20 @@ function main() {
 /* ---- the ShowUI URL and the turn card ---- */
 
 /* Where the render keeps the app's turn card choice (waze-on-cluster.conf's
- * turn_card_state_file): a line `turn_card = off|bottom|top`. */
+ * turn_card_state_file): a line `turn_card = off|bottom|top|phone`. */
 var TURN_CARD_STATE = process.env.WOC_TURN_CARD_STATE || '/var/opt/waze-on-cluster/state/turn-card.state.conf';
 
 /* The ShowUI URL's form the turn card asks for: 'map' while the card shows
  * (bottom or top), so the phone draws the map without a turn card of its
- * own beside ours, else 'eta'. No choice saved, or a file that does not
- * read, is off, the shipped turn_card; any other value is off too, as the
- * render reads it (src/turn_card_setting.cpp). */
+ * own beside ours; 'phone' while the choice is the phone's own card, which
+ * the phone draws for any navigation app; else 'eta'. No choice saved, or a
+ * file that does not read, is off, the shipped turn_card; any other value is
+ * off too, as the render reads it (src/turn_card_setting.cpp). */
 function turnCardShowUi(file) {
     var text, value = null;
     try { text = fs.readFileSync(file || TURN_CARD_STATE, 'utf8'); } catch (e) { return 'eta'; }
     text.split('\n').forEach(function (l) { if (l.indexOf('turn_card = ') === 0) value = l.slice('turn_card = '.length); });
-    return value === 'bottom' || value === 'top' ? 'map' : 'eta';
+    return value === 'bottom' || value === 'top' ? 'map' : value === 'phone' ? 'phone' : 'eta';
 }
 
 /* The ShowUI URL's form a plan's arguments ask for: 'map', 'phone' or

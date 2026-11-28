@@ -18,6 +18,7 @@
     "Hide BMW's turn box": "BMW-afslaginfo verbergen",
     "Below the arrow": "Onder de pijl",
     "At the top": "Bovenaan",
+    "The phone's": "Van de telefoon",
     "Show an example": "Voorbeeld tonen",
     "Example street": "Voorbeeldstraat",
     "Save logs": "Logs opslaan",
@@ -129,6 +130,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Geen kaart van ons over de kaart: de eigen kaart van de app verschijnt, als die er een heeft, zoals bij Apple Kaarten.",
     "Our card with the next turn shows below the map's arrow.": "Onze kaart met de volgende afslag verschijnt onder de pijl van de kaart.",
     "Our card with the next turn shows at the top of the map.": "Onze kaart met de volgende afslag verschijnt bovenaan de kaart.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "De eigen afslagkaart van de telefoon verschijnt bovenaan de kaart, in elke navigatie-app, ook Waze.",
     "Position": "Positie"
   }
 }

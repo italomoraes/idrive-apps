@@ -261,7 +261,6 @@ class WazeClusterApp extends OnlineApp {
             delete this._written[`selected:${GUIDE_NAME}`];
             this._control.toggleGuidance();
         });
-        /* the turn card over the map: off, below the arrow, at the top, in turn */
         /* where the turn card shows: a value list, as Show on; the HMI moves its
          * choice itself, the render's answer decides what it shows */
         this._components[TURN_CARD_NAME].on('action', (ev) => this._press(TURN_CARD_NAME, () => {
@@ -725,7 +724,7 @@ class WazeClusterApp extends OnlineApp {
         this._setSelected(GUIDE_NAME, !!hide && !unavailable);
         const card = TURN_CARD_MODES.indexOf(c.turnCard());
         this._writeCell(TURN_CARD_NAME, 'HeaderText', t('Position'), 'Text');
-        [t('Off'), t('Below the arrow'), t('At the top')].forEach((text, row) => {
+        [t('Off'), t('Below the arrow'), t('At the top'), t("The phone's")].forEach((text, row) => {
             const shown = row === 0 && card < 0 ? '\u2014' : text;
             this._writeCell(TURN_CARD_NAME, 'ItemText', shown, 'Text', row);
             this._writeCell(TURN_CARD_NAME, 'ItemSelectionText', shown, 'Text', row);

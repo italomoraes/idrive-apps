@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Ocultar indicação de conversão da BMW",
     "Below the arrow": "Abaixo da seta",
     "At the top": "No topo",
+    "The phone's": "Do celular",
     "Show an example": "Mostrar um exemplo",
     "Example street": "Rua de exemplo",
     "Save logs": "Salvar registros",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Sem o nosso card sobre o mapa: aparece o card do próprio app, se ele tiver um, como o do Apple Maps.",
     "Our card with the next turn shows below the map's arrow.": "O nosso card com a próxima manobra aparece abaixo da seta do mapa.",
     "Our card with the next turn shows at the top of the map.": "O nosso card com a próxima manobra aparece no topo do mapa.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O card do próprio celular aparece no topo do mapa, em qualquer app de navegação, até no Waze.",
     "Position": "Posição"
   }
 }

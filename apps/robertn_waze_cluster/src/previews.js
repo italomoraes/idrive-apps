@@ -71,7 +71,8 @@ const SHOW_ON_CHOICES = [
 const TURN_CARD_CHOICES = [
     { image: 'turn-card-off', text: () => t('No card of ours over the map: the app\'s own card shows, if it has one, as Apple Maps does.') },
     { image: 'turn-card-below', text: () => t('Our card with the next turn shows below the map\'s arrow.') },
-    { image: 'turn-card-top', text: () => t('Our card with the next turn shows at the top of the map.') }
+    { image: 'turn-card-top', text: () => t('Our card with the next turn shows at the top of the map.') },
+    { image: 'turn-card-phone', text: () => t('The phone\'s own turn card shows at the top of the map, for any navigation app, Waze included.') }
 ];
 
 /* The value lists' choices, by component name. */

@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Skjul BMW's svinganvisning",
     "Below the arrow": "Under pilen",
     "At the top": "Øverst",
+    "The phone's": "Telefonens",
     "Show an example": "Vis et eksempel",
     "Example street": "Eksempelgade",
     "Save logs": "Gem logfiler",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Intet kort fra os over kortet: appens eget kort vises, hvis den har et, som i Apple Kort.",
     "Our card with the next turn shows below the map's arrow.": "Vores kort med næste sving vises under kortets pil.",
     "Our card with the next turn shows at the top of the map.": "Vores kort med næste sving vises øverst på kortet.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kortet, i enhver navigationsapp, også Waze.",
     "Position": "Placering"
   }
 }

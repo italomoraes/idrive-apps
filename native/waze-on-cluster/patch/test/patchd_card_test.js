@@ -334,14 +334,26 @@ async function main() {
     ok('patch off, card top: the Patch button plans the map alone', rc.enabled === true && rc.args.slice(-2).join(' ') === '--showui map' &&
         planForm(planText()) === 'map' && r.state === 'patched' && r.mapurl === 'map-only' && !r.pending, JSON.stringify([r, rc && rc.args]));
 
+    /* The phone's own card: planned with the phone card form, carplay left
+     * running the plan it started with (no restart allowed here), on trial. */
+    r = await card('phone');
+    rc = record();
+    ok('card phone: the plan asks for the phone\'s own turn card (--showui phone), on trial', !!rc && rc.args.slice(-2).join(' ') === '--showui phone' &&
+        planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true, JSON.stringify(rc && rc.args));
+    ok('card phone: patched, mapurl phone-card once carplay runs it', (nextStart(), true) && (await status()).mapurl === 'phone-card');
+    r = await card('top');
+    ok('card top again: the map alone planned again', planForm(planText()) === 'map', JSON.stringify(r));
+
     /* Boot recovery plans with the card's URL too. */
     var recovery = require('../recovery.js');
     setCard('bottom');
     var ra = recovery.TARGETS.carplay.planArgs(null);
+    setCard('phone');
+    var rp = recovery.TARGETS.carplay.planArgs(null);
     setCard(null);
     var rb = recovery.TARGETS.carplay.planArgs(null);
-    ok('boot recovery\'s plan arguments: --showui map with the card on, none without', ra.slice(-2).join(' ') === '--showui map' && rb.indexOf('--showui') < 0,
-        JSON.stringify([ra, rb]));
+    ok('boot recovery\'s plan arguments: --showui map with the card on, phone for the phone\'s, none without', ra.slice(-2).join(' ') === '--showui map' &&
+        rp.slice(-2).join(' ') === '--showui phone' && rb.indexOf('--showui') < 0, JSON.stringify([ra, rp, rb]));
 
     /* The phone card test where patchd may restart carplay. With no turn
      * card saved, off gives the arrival-time card's URL back. */
@@ -376,6 +388,13 @@ async function main() {
     ok('phone card tall: patched, mapurl eta, the safe area 504x480+286+0 advertised, the status says tall', r.state === 'patched' && r.mapurl === 'eta' &&
         r.safe === '504x480+286+0' && r.phoneCard === 'tall' && !r.pending, JSON.stringify(r));
 
+    before = fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8');
+    /* a turn card change ends the test: the app's choice counts again */
+    var endsAt = record().planSha256;
+    r = await card(null);
+    ok('a turn card change ends the phone card test: off saved, the turn card\'s form planned', fs.readFileSync(PHONE, 'utf8') === 'phone_card = off\n' &&
+        r.phoneCard === 'off' && record().args.indexOf('--safe') < 0 && record().planSha256 !== endsAt, JSON.stringify([r, record().args]));
+    fs.writeFileSync(PHONE, 'phone_card = tall\n');
     before = fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8');
     pc = await phoneCard('left');
     ok('phone card "left": refused, nothing saved or planned', pc.reply.ok === false && /off, top or tall/.test(pc.reply.reason) &&

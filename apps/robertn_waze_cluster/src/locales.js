@@ -20,6 +20,7 @@ module.exports = [
    "Hide BMW's turn box": "إخفاء مربع الانعطاف من BMW",
    "Below the arrow": "أسفل السهم",
    "At the top": "في الأعلى",
+   "The phone's": "من الهاتف",
    "Show an example": "عرض مثال",
    "Example street": "شارع تجريبي",
    "Save logs": "حفظ السجلات",
@@ -131,6 +132,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "لا بطاقة منا فوق الخريطة: تظهر بطاقة التطبيق نفسه، إن وُجدت، كما في خرائط Apple.",
    "Our card with the next turn shows below the map's arrow.": "تظهر بطاقتنا للانعطاف التالي أسفل سهم الخريطة.",
    "Our card with the next turn shows at the top of the map.": "تظهر بطاقتنا للانعطاف التالي أعلى الخريطة.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "تظهر بطاقة الانعطاف الخاصة بالهاتف أعلى الخريطة، لأي تطبيق ملاحة، بما فيه Waze.",
    "Position": "الموضع"
   }
  },
@@ -153,6 +155,7 @@ module.exports = [
    "Hide BMW's turn box": "Skrýt okno odbočení BMW",
    "Below the arrow": "Pod šipkou",
    "At the top": "Nahoře",
+   "The phone's": "Z telefonu",
    "Show an example": "Zobrazit příklad",
    "Example street": "Ukázková ulice",
    "Save logs": "Uložit protokoly",
@@ -264,6 +267,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Bez naší karty na mapě: zobrazí se karta samotné aplikace, pokud ji má, jako u Map Apple.",
    "Our card with the next turn shows below the map's arrow.": "Naše karta s dalším odbočením se zobrazí pod šipkou mapy.",
    "Our card with the next turn shows at the top of the map.": "Naše karta s dalším odbočením se zobrazí nahoře na mapě.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastní karta odbočení telefonu se zobrazí nahoře na mapě, v každé navigační aplikaci, i ve Waze.",
    "Position": "Poloha"
   }
  },
@@ -286,6 +290,7 @@ module.exports = [
    "Hide BMW's turn box": "Skjul BMW's svinganvisning",
    "Below the arrow": "Under pilen",
    "At the top": "Øverst",
+   "The phone's": "Telefonens",
    "Show an example": "Vis et eksempel",
    "Example street": "Eksempelgade",
    "Save logs": "Gem logfiler",
@@ -397,6 +402,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Intet kort fra os over kortet: appens eget kort vises, hvis den har et, som i Apple Kort.",
    "Our card with the next turn shows below the map's arrow.": "Vores kort med næste sving vises under kortets pil.",
    "Our card with the next turn shows at the top of the map.": "Vores kort med næste sving vises øverst på kortet.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kortet, i enhver navigationsapp, også Waze.",
    "Position": "Placering"
   }
  },
@@ -419,6 +425,7 @@ module.exports = [
    "Hide BMW's turn box": "BMW-Abbiegehinweis ausblenden",
    "Below the arrow": "Unter dem Pfeil",
    "At the top": "Oben",
+   "The phone's": "Vom Telefon",
    "Show an example": "Beispiel anzeigen",
    "Example street": "Beispielstraße",
    "Save logs": "Protokolle speichern",
@@ -530,6 +537,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Keine Karte von uns über der Karte: die eigene Karte der App erscheint, falls sie eine hat, wie bei Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Unsere Karte mit dem nächsten Abbiegen erscheint unter dem Pfeil der Karte.",
    "Our card with the next turn shows at the top of the map.": "Unsere Karte mit dem nächsten Abbiegen erscheint oben auf der Karte.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Die eigene Abbiegekarte des Telefons erscheint oben auf der Karte, in jeder Navi-App, auch Waze.",
    "Position": "Position"
   }
  },
@@ -552,6 +560,7 @@ module.exports = [
    "Hide BMW's turn box": "Απόκρυψη οδηγιών στροφής BMW",
    "Below the arrow": "Κάτω από το βέλος",
    "At the top": "Στο πάνω μέρος",
+   "The phone's": "Του τηλεφώνου",
    "Show an example": "Εμφάνιση παραδείγματος",
    "Example street": "Οδός παραδείγματος",
    "Save logs": "Αποθήκευση αρχείων",
@@ -663,6 +672,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Χωρίς δική μας κάρτα στον χάρτη: εμφανίζεται η κάρτα της εφαρμογής, αν έχει, όπως στους Χάρτες Apple.",
    "Our card with the next turn shows below the map's arrow.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται κάτω από το βέλος του χάρτη.",
    "Our card with the next turn shows at the top of the map.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται στο πάνω μέρος του χάρτη.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Η κάρτα στροφής του τηλεφώνου εμφανίζεται στο πάνω μέρος του χάρτη, σε κάθε εφαρμογή πλοήγησης, και στο Waze.",
    "Position": "Θέση"
   }
  },
@@ -685,6 +695,7 @@ module.exports = [
    "Hide BMW's turn box": "Ocultar indicación de giro de BMW",
    "Below the arrow": "Debajo de la flecha",
    "At the top": "Arriba",
+   "The phone's": "Del teléfono",
    "Show an example": "Mostrar un ejemplo",
    "Example street": "Calle de ejemplo",
    "Save logs": "Guardar registros",
@@ -796,6 +807,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Sin nuestra tarjeta sobre el mapa: aparece la tarjeta de la propia app, si tiene una, como la de Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Nuestra tarjeta con la próxima maniobra aparece debajo de la flecha del mapa.",
    "Our card with the next turn shows at the top of the map.": "Nuestra tarjeta con la próxima maniobra aparece arriba del mapa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La tarjeta de giro propia del teléfono aparece arriba del mapa, en cualquier app de navegación, Waze incluida.",
    "Position": "Posición"
   }
  },
@@ -818,6 +830,7 @@ module.exports = [
    "Hide BMW's turn box": "Ocultar indicación de giro de BMW",
    "Below the arrow": "Debajo de la flecha",
    "At the top": "Arriba",
+   "The phone's": "Del teléfono",
    "Show an example": "Mostrar un ejemplo",
    "Example street": "Calle de ejemplo",
    "Save logs": "Guardar registros",
@@ -929,6 +942,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Sin nuestra tarjeta sobre el mapa: aparece la tarjeta de la propia app, si tiene una, como la de Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Nuestra tarjeta con la próxima maniobra aparece debajo de la flecha del mapa.",
    "Our card with the next turn shows at the top of the map.": "Nuestra tarjeta con la próxima maniobra aparece arriba del mapa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La tarjeta de giro propia del teléfono aparece arriba del mapa, en cualquier app de navegación, Waze incluida.",
    "Position": "Posición"
   }
  },
@@ -951,6 +965,7 @@ module.exports = [
    "Hide BMW's turn box": "Piilota BMW:n kääntymisohje",
    "Below the arrow": "Nuolen alla",
    "At the top": "Ylhäällä",
+   "The phone's": "Puhelimen",
    "Show an example": "Näytä esimerkki",
    "Example street": "Esimerkkikatu",
    "Save logs": "Tallenna lokit",
@@ -1062,6 +1077,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Ei korttiamme kartan päällä: sovelluksen oma kortti näkyy, jos sillä on sellainen, kuten Apple Kartoilla.",
    "Our card with the next turn shows below the map's arrow.": "Korttimme seuraavasta käännöksestä näkyy kartan nuolen alla.",
    "Our card with the next turn shows at the top of the map.": "Korttimme seuraavasta käännöksestä näkyy kartan yläreunassa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Puhelimen oma kääntymiskortti näkyy kartan yläreunassa missä tahansa navigointisovelluksessa, myös Wazessa.",
    "Position": "Sijainti"
   }
  },
@@ -1084,6 +1100,7 @@ module.exports = [
    "Hide BMW's turn box": "Masquer le guidage BMW",
    "Below the arrow": "Sous la flèche",
    "At the top": "En haut",
+   "The phone's": "Du téléphone",
    "Show an example": "Afficher un exemple",
    "Example street": "Rue exemple",
    "Save logs": "Enregistrer les journaux",
@@ -1195,6 +1212,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Pas de carte à nous sur la carte : celle de l'app s'affiche, si elle en a une, comme celle d'Apple Plans.",
    "Our card with the next turn shows below the map's arrow.": "Notre carte de la prochaine manœuvre s'affiche sous la flèche de la carte.",
    "Our card with the next turn shows at the top of the map.": "Notre carte de la prochaine manœuvre s'affiche en haut de la carte.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La carte de virage du téléphone s'affiche en haut de la carte, pour toute app de navigation, Waze compris.",
    "Position": "Position"
   }
  },
@@ -1217,6 +1235,7 @@ module.exports = [
    "Hide BMW's turn box": "Masquer le guidage BMW",
    "Below the arrow": "Sous la flèche",
    "At the top": "En haut",
+   "The phone's": "Du téléphone",
    "Show an example": "Afficher un exemple",
    "Example street": "Rue exemple",
    "Save logs": "Enregistrer les journaux",
@@ -1328,6 +1347,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Pas de carte à nous sur la carte : celle de l'app s'affiche, si elle en a une, comme celle d'Apple Plans.",
    "Our card with the next turn shows below the map's arrow.": "Notre carte de la prochaine manœuvre s'affiche sous la flèche de la carte.",
    "Our card with the next turn shows at the top of the map.": "Notre carte de la prochaine manœuvre s'affiche en haut de la carte.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La carte de virage du téléphone s'affiche en haut de la carte, pour toute app de navigation, Waze compris.",
    "Position": "Position"
   }
  },
@@ -1350,6 +1370,7 @@ module.exports = [
    "Hide BMW's turn box": "הסתרת תיבת הפניות של BMW",
    "Below the arrow": "מתחת לחץ",
    "At the top": "למעלה",
+   "The phone's": "של הטלפון",
    "Show an example": "הצג דוגמה",
    "Example street": "רחוב לדוגמה",
    "Save logs": "שמירת יומנים",
@@ -1461,6 +1482,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "בלי כרטיס שלנו על המפה: מוצג הכרטיס של האפליקציה עצמה, אם יש לה, כמו ב-Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "הכרטיס שלנו עם הפנייה הבאה מוצג מתחת לחץ של המפה.",
    "Our card with the next turn shows at the top of the map.": "הכרטיס שלנו עם הפנייה הבאה מוצג בראש המפה.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו מוצג בראש המפה, בכל אפליקציית ניווט, כולל Waze.",
    "Position": "מיקום"
   }
  },
@@ -1483,6 +1505,7 @@ module.exports = [
    "Hide BMW's turn box": "BMW navigációs ablak elrejtése",
    "Below the arrow": "A nyíl alatt",
    "At the top": "Felül",
+   "The phone's": "A telefoné",
    "Show an example": "Példa megjelenítése",
    "Example street": "Példa utca",
    "Save logs": "Naplók mentése",
@@ -1594,6 +1617,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Nincs kártyánk a térképen: az alkalmazás saját kártyája látszik, ha van neki, mint az Apple Térképnél.",
    "Our card with the next turn shows below the map's arrow.": "A következő kanyar kártyánk a térkép nyila alatt jelenik meg.",
    "Our card with the next turn shows at the top of the map.": "A következő kanyar kártyánk a térkép tetején jelenik meg.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "A telefon saját kanyarkártyája a térkép tetején jelenik meg, bármely navigációs appban, a Waze-ben is.",
    "Position": "Pozíció"
   }
  },
@@ -1616,6 +1640,7 @@ module.exports = [
    "Hide BMW's turn box": "Sembunyikan petunjuk belok BMW",
    "Below the arrow": "Di bawah panah",
    "At the top": "Di atas",
+   "The phone's": "Dari ponsel",
    "Show an example": "Tampilkan contoh",
    "Example street": "Jalan contoh",
    "Save logs": "Simpan log",
@@ -1727,6 +1752,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Tanpa kartu kami di peta: kartu milik aplikasi yang tampil, jika ada, seperti di Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Kartu kami dengan belokan berikutnya tampil di bawah panah peta.",
    "Our card with the next turn shows at the top of the map.": "Kartu kami dengan belokan berikutnya tampil di bagian atas peta.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Kartu belok milik ponsel tampil di bagian atas peta, untuk aplikasi navigasi apa pun, termasuk Waze.",
    "Position": "Posisi"
   }
  },
@@ -1749,6 +1775,7 @@ module.exports = [
    "Hide BMW's turn box": "Nascondi indicazioni BMW",
    "Below the arrow": "Sotto la freccia",
    "At the top": "In alto",
+   "The phone's": "Del telefono",
    "Show an example": "Mostra un esempio",
    "Example street": "Via di esempio",
    "Save logs": "Salva log",
@@ -1860,6 +1887,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Nessuna nostra scheda sulla mappa: appare quella dell'app, se ne ha una, come in Apple Mappe.",
    "Our card with the next turn shows below the map's arrow.": "La nostra scheda con la prossima svolta appare sotto la freccia della mappa.",
    "Our card with the next turn shows at the top of the map.": "La nostra scheda con la prossima svolta appare in cima alla mappa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La scheda di svolta del telefono appare in cima alla mappa, per qualsiasi app di navigazione, Waze compreso.",
    "Position": "Posizione"
   }
  },
@@ -1882,6 +1910,7 @@ module.exports = [
    "Hide BMW's turn box": "BMWの進路案内を非表示",
    "Below the arrow": "矢印の下",
    "At the top": "上部",
+   "The phone's": "スマートフォン",
    "Show an example": "例を表示",
    "Example street": "サンプル通り",
    "Save logs": "ログを保存",
@@ -1993,6 +2022,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "当アプリのカードは出しません。ナビアプリに独自のカードがあればそれが出ます（Appleマップなど）。",
    "Our card with the next turn shows below the map's arrow.": "次の進路のカードを地図の矢印の下に出します。",
    "Our card with the next turn shows at the top of the map.": "次の進路のカードを地図の上部に出します。",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "スマートフォン自身の進路カードを地図の上部に出します。Wazeを含むどのナビアプリでも使えます。",
    "Position": "位置"
   }
  },
@@ -2015,6 +2045,7 @@ module.exports = [
    "Hide BMW's turn box": "BMW 방향 안내 숨기기",
    "Below the arrow": "화살표 아래",
    "At the top": "상단",
+   "The phone's": "휴대폰",
    "Show an example": "예시 표시",
    "Example street": "예시 도로",
    "Save logs": "로그 저장",
@@ -2126,6 +2157,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "지도 위에 저희 카드가 없습니다. 앱 자체 카드가 있으면 그것이 표시됩니다(Apple 지도처럼).",
    "Our card with the next turn shows below the map's arrow.": "다음 회전 카드가 지도 화살표 아래에 표시됩니다.",
    "Our card with the next turn shows at the top of the map.": "다음 회전 카드가 지도 상단에 표시됩니다.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "휴대폰 자체의 방향 안내 카드가 지도 상단에 표시됩니다. Waze를 포함한 모든 내비게이션 앱에서 작동합니다.",
    "Position": "위치"
   }
  },
@@ -2148,6 +2180,7 @@ module.exports = [
    "Hide BMW's turn box": "Skjul BMWs svinganvisning",
    "Below the arrow": "Under pilen",
    "At the top": "Øverst",
+   "The phone's": "Telefonens",
    "Show an example": "Vis et eksempel",
    "Example street": "Eksempelgate",
    "Save logs": "Lagre logger",
@@ -2259,6 +2292,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Ikke noe kort fra oss over kartet: appens eget kort vises, hvis den har et, som i Apple Kart.",
    "Our card with the next turn shows below the map's arrow.": "Vårt kort med neste sving vises under kartets pil.",
    "Our card with the next turn shows at the top of the map.": "Vårt kort med neste sving vises øverst på kartet.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kartet, i alle navigasjonsapper, også Waze.",
    "Position": "Plassering"
   }
  },
@@ -2283,6 +2317,7 @@ module.exports = [
    "Hide BMW's turn box": "BMW-afslaginfo verbergen",
    "Below the arrow": "Onder de pijl",
    "At the top": "Bovenaan",
+   "The phone's": "Van de telefoon",
    "Show an example": "Voorbeeld tonen",
    "Example street": "Voorbeeldstraat",
    "Save logs": "Logs opslaan",
@@ -2394,6 +2429,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Geen kaart van ons over de kaart: de eigen kaart van de app verschijnt, als die er een heeft, zoals bij Apple Kaarten.",
    "Our card with the next turn shows below the map's arrow.": "Onze kaart met de volgende afslag verschijnt onder de pijl van de kaart.",
    "Our card with the next turn shows at the top of the map.": "Onze kaart met de volgende afslag verschijnt bovenaan de kaart.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "De eigen afslagkaart van de telefoon verschijnt bovenaan de kaart, in elke navigatie-app, ook Waze.",
    "Position": "Positie"
   }
  },
@@ -2416,6 +2452,7 @@ module.exports = [
    "Hide BMW's turn box": "Ukryj okno manewrów BMW",
    "Below the arrow": "Pod strzałką",
    "At the top": "Na górze",
+   "The phone's": "Z telefonu",
    "Show an example": "Pokaż przykład",
    "Example street": "Przykładowa ulica",
    "Save logs": "Zapisz logi",
@@ -2527,6 +2564,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Bez naszej karty na mapie: pokazuje się karta samej aplikacji, jeśli ją ma, jak w Mapach Apple.",
    "Our card with the next turn shows below the map's arrow.": "Nasza karta z następnym manewrem pokazuje się pod strzałką mapy.",
    "Our card with the next turn shows at the top of the map.": "Nasza karta z następnym manewrem pokazuje się na górze mapy.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Własna karta manewrów telefonu pokazuje się na górze mapy, w każdej aplikacji nawigacyjnej, także w Waze.",
    "Position": "Pozycja"
   }
  },
@@ -2549,6 +2587,7 @@ module.exports = [
    "Hide BMW's turn box": "Ocultar indicação de conversão da BMW",
    "Below the arrow": "Abaixo da seta",
    "At the top": "No topo",
+   "The phone's": "Do celular",
    "Show an example": "Mostrar um exemplo",
    "Example street": "Rua de exemplo",
    "Save logs": "Salvar registros",
@@ -2660,6 +2699,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Sem o nosso card sobre o mapa: aparece o card do próprio app, se ele tiver um, como o do Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "O nosso card com a próxima manobra aparece abaixo da seta do mapa.",
    "Our card with the next turn shows at the top of the map.": "O nosso card com a próxima manobra aparece no topo do mapa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O card do próprio celular aparece no topo do mapa, em qualquer app de navegação, até no Waze.",
    "Position": "Posição"
   }
  },
@@ -2682,6 +2722,7 @@ module.exports = [
    "Hide BMW's turn box": "Ocultar indicação de viragem BMW",
    "Below the arrow": "Abaixo da seta",
    "At the top": "No topo",
+   "The phone's": "Do telemóvel",
    "Show an example": "Mostrar um exemplo",
    "Example street": "Rua de exemplo",
    "Save logs": "Guardar registos",
@@ -2793,6 +2834,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Sem o nosso cartão sobre o mapa: aparece o cartão da própria app, se tiver um, como o do Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "O nosso cartão com a próxima manobra aparece abaixo da seta do mapa.",
    "Our card with the next turn shows at the top of the map.": "O nosso cartão com a próxima manobra aparece no topo do mapa.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O cartão do próprio telemóvel aparece no topo do mapa, em qualquer app de navegação, incluindo o Waze.",
    "Position": "Posição"
   }
  },
@@ -2815,6 +2857,7 @@ module.exports = [
    "Hide BMW's turn box": "Ascundere indicații BMW",
    "Below the arrow": "Sub săgeată",
    "At the top": "Sus",
+   "The phone's": "Al telefonului",
    "Show an example": "Arată un exemplu",
    "Example street": "Stradă exemplu",
    "Save logs": "Salvare jurnale",
@@ -2926,6 +2969,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Fără cardul nostru pe hartă: apare cardul aplicației, dacă are unul, ca la Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Cardul nostru cu virajul următor apare sub săgeata hărții.",
    "Our card with the next turn shows at the top of the map.": "Cardul nostru cu virajul următor apare în partea de sus a hărții.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Cardul de viraj propriu al telefonului apare în partea de sus a hărții, în orice aplicație de navigație, inclusiv Waze.",
    "Position": "Poziție"
   }
  },
@@ -2948,6 +2992,7 @@ module.exports = [
    "Hide BMW's turn box": "Скрыть подсказки поворотов BMW",
    "Below the arrow": "Под стрелкой",
    "At the top": "Вверху",
+   "The phone's": "От телефона",
    "Show an example": "Показать пример",
    "Example street": "Улица для примера",
    "Save logs": "Сохранить журналы",
@@ -3059,6 +3104,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Без нашей карточки на карте: видна карточка самого приложения, если она есть, как у Apple Карт.",
    "Our card with the next turn shows below the map's arrow.": "Наша карточка следующего манёвра видна под стрелкой карты.",
    "Our card with the next turn shows at the top of the map.": "Наша карточка следующего манёвра видна вверху карты.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Карточка поворота самого телефона видна вверху карты в любом навигаторе, включая Waze.",
    "Position": "Положение"
   }
  },
@@ -3081,6 +3127,7 @@ module.exports = [
    "Hide BMW's turn box": "Skryť navigačné pokyny BMW",
    "Below the arrow": "Pod šípkou",
    "At the top": "Hore",
+   "The phone's": "Z telefónu",
    "Show an example": "Zobraziť príklad",
    "Example street": "Ukážková ulica",
    "Save logs": "Uložiť záznamy",
@@ -3192,6 +3239,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Bez našej karty na mape: zobrazí sa karta samotnej aplikácie, ak ju má, ako pri Mapách Apple.",
    "Our card with the next turn shows below the map's arrow.": "Naša karta s ďalším odbočením sa zobrazí pod šípkou mapy.",
    "Our card with the next turn shows at the top of the map.": "Naša karta s ďalším odbočením sa zobrazí hore na mape.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastná karta odbočenia telefónu sa zobrazí hore na mape v každej navigačnej aplikácii, aj vo Waze.",
    "Position": "Poloha"
   }
  },
@@ -3214,6 +3262,7 @@ module.exports = [
    "Hide BMW's turn box": "Skrij navodila BMW",
    "Below the arrow": "Pod puščico",
    "At the top": "Zgoraj",
+   "The phone's": "Od telefona",
    "Show an example": "Prikaži primer",
    "Example street": "Primer ulice",
    "Save logs": "Shrani dnevnike",
@@ -3325,6 +3374,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Brez naše kartice na zemljevidu: prikaže se kartica aplikacije, če jo ima, kot pri Apple Zemljevidih.",
    "Our card with the next turn shows below the map's arrow.": "Naša kartica z naslednjim zavojem se prikaže pod puščico zemljevida.",
    "Our card with the next turn shows at the top of the map.": "Naša kartica z naslednjim zavojem se prikaže na vrhu zemljevida.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Lastna kartica zavoja telefona se prikaže na vrhu zemljevida v vsaki navigacijski aplikaciji, tudi v Waze.",
    "Position": "Položaj"
   }
  },
@@ -3347,6 +3397,7 @@ module.exports = [
    "Hide BMW's turn box": "Dölj BMW:s svängruta",
    "Below the arrow": "Under pilen",
    "At the top": "Överst",
+   "The phone's": "Telefonens",
    "Show an example": "Visa ett exempel",
    "Example street": "Exempelgata",
    "Save logs": "Spara loggar",
@@ -3458,6 +3509,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Inget kort från oss över kartan: appens eget kort visas, om den har ett, som i Apple Kartor.",
    "Our card with the next turn shows below the map's arrow.": "Vårt kort med nästa sväng visas under kartans pil.",
    "Our card with the next turn shows at the top of the map.": "Vårt kort med nästa sväng visas överst på kartan.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svängkort visas överst på kartan, i alla navigeringsappar, även Waze.",
    "Position": "Position"
   }
  },
@@ -3480,6 +3532,7 @@ module.exports = [
    "Hide BMW's turn box": "ซ่อนกล่องบอกทางเลี้ยวของ BMW",
    "Below the arrow": "ใต้ลูกศร",
    "At the top": "ด้านบน",
+   "The phone's": "ของโทรศัพท์",
    "Show an example": "แสดงตัวอย่าง",
    "Example street": "ถนนตัวอย่าง",
    "Save logs": "บันทึกล็อก",
@@ -3591,6 +3644,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "ไม่มีการ์ดของเราบนแผนที่: การ์ดของแอปจะแสดงแทน หากมี เช่นใน Apple Maps",
    "Our card with the next turn shows below the map's arrow.": "การ์ดเลี้ยวถัดไปของเราแสดงใต้ลูกศรของแผนที่",
    "Our card with the next turn shows at the top of the map.": "การ์ดเลี้ยวถัดไปของเราแสดงด้านบนของแผนที่",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เองแสดงด้านบนแผนที่ ในแอปนำทางใดก็ได้ รวมถึง Waze",
    "Position": "ตำแหน่ง"
   }
  },
@@ -3613,6 +3667,7 @@ module.exports = [
    "Hide BMW's turn box": "BMW'nin dönüş talimatlarını gizle",
    "Below the arrow": "Okun altında",
    "At the top": "Üstte",
+   "The phone's": "Telefonun",
    "Show an example": "Örnek göster",
    "Example street": "Örnek sokak",
    "Save logs": "Günlükleri kaydet",
@@ -3724,6 +3779,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Haritada kartımız yok: uygulamanın kendi kartı, varsa, görünür; Apple Haritalar'daki gibi.",
    "Our card with the next turn shows below the map's arrow.": "Bir sonraki dönüşü gösteren kartımız haritanın okunun altında görünür.",
    "Our card with the next turn shows at the top of the map.": "Bir sonraki dönüşü gösteren kartımız haritanın üstünde görünür.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonun kendi dönüş kartı, Waze dahil her navigasyon uygulamasında haritanın üstünde görünür.",
    "Position": "Konum"
   }
  },
@@ -3746,6 +3802,7 @@ module.exports = [
    "Hide BMW's turn box": "Приховати підказки поворотів BMW",
    "Below the arrow": "Під стрілкою",
    "At the top": "Угорі",
+   "The phone's": "Від телефона",
    "Show an example": "Показати приклад",
    "Example street": "Вулиця для прикладу",
    "Save logs": "Зберегти журнали",
@@ -3857,6 +3914,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Без нашої картки на карті: видно картку самого застосунку, якщо вона є, як у Apple Карт.",
    "Our card with the next turn shows below the map's arrow.": "Наша картка наступного маневру видна під стрілкою карти.",
    "Our card with the next turn shows at the top of the map.": "Наша картка наступного маневру видна вгорі карти.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Картка повороту самого телефона видна вгорі карти в будь-якому навігаторі, зокрема Waze.",
    "Position": "Положення"
   }
  },
@@ -3879,6 +3937,7 @@ module.exports = [
    "Hide BMW's turn box": "Ẩn ô chỉ hướng của BMW",
    "Below the arrow": "Dưới mũi tên",
    "At the top": "Ở trên cùng",
+   "The phone's": "Của điện thoại",
    "Show an example": "Hiện ví dụ",
    "Example street": "Đường ví dụ",
    "Save logs": "Lưu nhật ký",
@@ -3990,6 +4049,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Không có thẻ của chúng tôi trên bản đồ: thẻ của chính ứng dụng sẽ hiện, nếu có, như Apple Maps.",
    "Our card with the next turn shows below the map's arrow.": "Thẻ rẽ tiếp theo của chúng tôi hiện dưới mũi tên của bản đồ.",
    "Our card with the next turn shows at the top of the map.": "Thẻ rẽ tiếp theo của chúng tôi hiện ở trên cùng bản đồ.",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Thẻ chỉ hướng riêng của điện thoại hiện ở trên cùng bản đồ, trong mọi ứng dụng dẫn đường, kể cả Waze.",
    "Position": "Vị trí"
   }
  },
@@ -4014,6 +4074,7 @@ module.exports = [
    "Hide BMW's turn box": "隐藏 BMW 转向提示",
    "Below the arrow": "箭头下方",
    "At the top": "顶部",
+   "The phone's": "手机的",
    "Show an example": "显示示例",
    "Example street": "示例街道",
    "Save logs": "保存日志",
@@ -4125,6 +4186,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "地图上不显示我们的卡片：如导航应用有自己的卡片，则显示它，例如 Apple 地图。",
    "Our card with the next turn shows below the map's arrow.": "我们的下一个转向卡片显示在地图箭头下方。",
    "Our card with the next turn shows at the top of the map.": "我们的下一个转向卡片显示在地图顶部。",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手机自带的转向卡片显示在地图顶部，适用于任何导航应用，包括 Waze。",
    "Position": "位置"
   }
  },
@@ -4149,6 +4211,7 @@ module.exports = [
    "Hide BMW's turn box": "隱藏 BMW 轉向提示",
    "Below the arrow": "箭頭下方",
    "At the top": "頂部",
+   "The phone's": "手機的",
    "Show an example": "顯示範例",
    "Example street": "範例街道",
    "Save logs": "儲存記錄檔",
@@ -4260,6 +4323,7 @@ module.exports = [
    "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "地圖上不顯示我們的卡片：如導航 App 有自己的卡片，則顯示它，例如 Apple 地圖。",
    "Our card with the next turn shows below the map's arrow.": "我們的下一個轉彎卡片顯示在地圖箭頭下方。",
    "Our card with the next turn shows at the top of the map.": "我們的下一個轉彎卡片顯示在地圖頂部。",
+   "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手機自帶的轉向卡片顯示在地圖頂部，適用於任何導航應用程式，包括 Waze。",
    "Position": "位置"
   }
  }

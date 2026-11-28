@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Ukryj okno manewrów BMW",
     "Below the arrow": "Pod strzałką",
     "At the top": "Na górze",
+    "The phone's": "Z telefonu",
     "Show an example": "Pokaż przykład",
     "Example street": "Przykładowa ulica",
     "Save logs": "Zapisz logi",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Bez naszej karty na mapie: pokazuje się karta samej aplikacji, jeśli ją ma, jak w Mapach Apple.",
     "Our card with the next turn shows below the map's arrow.": "Nasza karta z następnym manewrem pokazuje się pod strzałką mapy.",
     "Our card with the next turn shows at the top of the map.": "Nasza karta z następnym manewrem pokazuje się na górze mapy.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Własna karta manewrów telefonu pokazuje się na górze mapy, w każdej aplikacji nawigacyjnej, także w Waze.",
     "Position": "Pozycja"
   }
 }

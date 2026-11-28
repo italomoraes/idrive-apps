@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "إخفاء مربع الانعطاف من BMW",
     "Below the arrow": "أسفل السهم",
     "At the top": "في الأعلى",
+    "The phone's": "من الهاتف",
     "Show an example": "عرض مثال",
     "Example street": "شارع تجريبي",
     "Save logs": "حفظ السجلات",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "لا بطاقة منا فوق الخريطة: تظهر بطاقة التطبيق نفسه، إن وُجدت، كما في خرائط Apple.",
     "Our card with the next turn shows below the map's arrow.": "تظهر بطاقتنا للانعطاف التالي أسفل سهم الخريطة.",
     "Our card with the next turn shows at the top of the map.": "تظهر بطاقتنا للانعطاف التالي أعلى الخريطة.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "تظهر بطاقة الانعطاف الخاصة بالهاتف أعلى الخريطة، لأي تطبيق ملاحة، بما فيه Waze.",
     "Position": "الموضع"
   }
 }

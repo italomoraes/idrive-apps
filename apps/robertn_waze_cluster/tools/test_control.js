@@ -1263,6 +1263,14 @@ test('the turn card: patchd told once the render shows the new choice, so CarPla
     render._broadcast(render._status());
     await sleep(50);
     assert.strictEqual(patch.count('turn-card'), 2);
+    /* the phone's own card: patchd told, the example (ours) not offered */
+    assert.strictEqual(c.canShowTurnCardExample(), true, 'the example offered at the top');
+    c.nextTurnCard();
+    await until('the phone\'s', () => c.turnCard() === 'phone');
+    await until('patchd told', () => patch.count('turn-card') === 3);
+    assert.strictEqual(c.canShowTurnCardExample(), false, 'no example of ours while the phone\'s card shows');
+    c.nextTurnCard();
+    await until('off after the phone\'s', () => c.turnCard() === 'off');
     c.close();
 });
 

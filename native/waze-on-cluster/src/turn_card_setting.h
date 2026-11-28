@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Whether the turn card (turn_card.h) is drawn over the cluster map and
- * where: "off", "bottom" (under the phone's own UI) or "top". turn_card in
+ * where: "off", "bottom" (under the phone's own UI) or "top"; or "phone":
+ * none of ours, the phone's own instead (CarPlay's patch asks the phone for
+ * its turn card, carplay_patch.js turnCardShowUi). turn_card in
  * the configuration, unless the app's choice is saved in the state file,
  * which the app's setting writes ({"cmd":"turn_card","mode":...} on the
  * control socket). Another value in either, or a state file that does not
@@ -16,14 +18,16 @@ namespace woc {
 
 class TurnCardSetting {
 public:
-    enum Mode { Off, Bottom, Top };
+    enum Mode { Off, Bottom, Top, Phone };
 
     /* conf: turn_card's value; state_path: the app's choice. */
     TurnCardSetting(const std::string &conf, const std::string &state_path);
     Mode mode() const { return mode_; }
+    /* Our card is drawn: bottom or top. */
+    bool drawn() const { return mode_ == Bottom || mode_ == Top; }
     const char *name() const;
-    /* The app's choice, "off", "bottom" or "top"; false for any other
-     * value, nothing changed. */
+    /* The app's choice, "off", "bottom", "top" or "phone"; false for any
+     * other value, nothing changed. */
     bool set(const std::string &value);
 
 private:

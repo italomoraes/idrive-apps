@@ -341,7 +341,7 @@ async function main() {
     Object.entries(focusable()).filter(([, f]) => f === '3').forEach(([name]) =>
         assert(previews.preview(name, null), `${name}: a preview`));
     [0, 1, 2, 3].forEach((row) => assert(previews.preview('wocShowOn', row), `Show on's choice ${row}: a preview`));
-    [0, 1, 2].forEach((row) => assert(previews.preview('wocTurnCard', row), `the turn card's choice ${row}: a preview`));
+    [0, 1, 2, 3].forEach((row) => assert(previews.preview('wocTurnCard', row), `the turn card's choice ${row}: a preview`));
     assert.strictEqual(widgets.wocTurnCard, 'LT_ValueList_Regular', 'the turn card: a value list, as Show on');
     previews.images().forEach((image) => assert(fs.existsSync(path.join(PKG, 'previews', `${image}.png`)), `previews/${image}.png`));
     assert(JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8')).files.includes('previews'), 'package.json ships previews/');
@@ -455,11 +455,11 @@ async function main() {
             'not supported on this car: every button greyed');
 
         {
-            /* the turn card: a value list of Off, Below the arrow and At the top, each choice
-             * through the render; the example only while it is on */
+            /* the turn card: a value list of Off, Below the arrow, At the top and The phone's,
+             * each choice through the render; the example only while ours is on */
             const card = byName.wocTurnCard, show = byName.wocTurnCardShow;
             await until('the turn card off, its example greyed', () => card.shown() === 'Position: Off' && card.enabled === true && show.enabled === false);
-            assert.deepStrictEqual([0, 1, 2].map((r) => card.cells[`${r}:ItemSelectionText`]), ['Off', 'Below the arrow', 'At the top'],
+            assert.deepStrictEqual([0, 1, 2, 3].map((r) => card.cells[`${r}:ItemSelectionText`]), ['Off', 'Below the arrow', 'At the top', "The phone's"],
                 'each choice shows under the list\'s name, closed');
             card.pick(1);
             await until('below the arrow', () => render.turnCard === 'bottom' && card.shown() === 'Position: Below the arrow' && show.enabled === true);
@@ -470,10 +470,14 @@ async function main() {
             card.pick(2);
             await until('at the top', () => render.turnCard === 'top' && card.shown() === 'Position: At the top');
             await sleep(450);
+            card.pick(3);
+            await until('the phone\'s, the example greyed', () => render.turnCard === 'phone' && card.shown() === "Position: The phone's" && show.enabled === false);
+            await sleep(450);
             card.pick(0);
             await until('off again', () => render.turnCard === 'off' && card.shown() === 'Position: Off' && show.enabled === false);
             render.received = render.received.filter((m) => m.cmd !== 'turn_card' && m.cmd !== 'maneuver');
-            console.log('ok   the turn card: a list of Off, Below the arrow and At the top, each pick as the render says; Show an example sends one, greyed while off');
+            console.log('ok   the turn card: a list of Off, Below the arrow, At the top and The phone\'s, each pick as the render says; Show an example sends one, ' +
+                'greyed while off or the phone\'s');
         }
         const guide = byName.wocGuide;
         await until('the switch enabled, ticked', () => guide.enabled === true && guide.selected === true);
@@ -773,7 +777,7 @@ async function main() {
         }
         focusOn('wocShowOn', { [2]: 4294967295 });
         await until('Show on, closed', () => shows('wocShowOn', null));
-        for (const row of [0, 1, 2]) {
+        for (const row of [0, 1, 2, 3]) {
             focusOn('wocTurnCard', { [2]: row });
             await until(`the turn card's choice ${row}`, () => shows('wocTurnCard', row));
         }

@@ -16,6 +16,7 @@
     "Hide BMW's turn box": "Приховати підказки поворотів BMW",
     "Below the arrow": "Під стрілкою",
     "At the top": "Угорі",
+    "The phone's": "Від телефона",
     "Show an example": "Показати приклад",
     "Example street": "Вулиця для прикладу",
     "Save logs": "Зберегти журнали",
@@ -127,6 +128,7 @@
     "No card of ours over the map: the app's own card shows, if it has one, as Apple Maps does.": "Без нашої картки на карті: видно картку самого застосунку, якщо вона є, як у Apple Карт.",
     "Our card with the next turn shows below the map's arrow.": "Наша картка наступного маневру видна під стрілкою карти.",
     "Our card with the next turn shows at the top of the map.": "Наша картка наступного маневру видна вгорі карти.",
+    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Картка повороту самого телефона видна вгорі карти в будь-якому навігаторі, зокрема Waze.",
     "Position": "Положення"
   }
 }
