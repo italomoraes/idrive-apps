@@ -41,6 +41,12 @@
  *                                   on, is planned again with the ShowUI URL the
  *                                   card asks for, and carplay restarted where
  *                                   patchd may (cardSync)
+ *                  {"cmd":"phone-card","value":"off"|"top"|"tall"}
+ *                                   the phone card test (carplay_patch.js
+ *                                   phoneCard): saved, then CarPlay's patch
+ *                                   follows it as it follows the turn card
+ *                                   (cardSync); phone-card-reply carries ok,
+ *                                   value or reason
  *                  {"cmd":"reboot"} activate a deferred patch with a normal
  *                                   head-unit restart through NSM (so carplay
  *                                   and aapd next start from the patched
@@ -109,6 +115,7 @@
  *                    (chosen), densities [min, max, step], changeAt (while a
  *                    density or card change is refused: when one is taken
  *                    again), error (why the last Android Auto change failed)}
+ *                    phoneCard: the phone card test, off | top | tall
  *                    busy: carplay | aa | restart while an operation runs, else null
  *                    restart: {state: idle | restarting | failed, code (when
  *                    failed: refused, stayed or error), reason, possibleAt
@@ -750,14 +757,17 @@ function editState(text, known) {
     var resOriginal = /res:\s+ORIGINAL/.test(text);
     /* The URL edits (map URL, ShowUI URL): 'eta' (the ShowUI URL with
      * the arrival-time card), 'map-only' (the ShowUI URL asking for the
-     * map alone, while the turn card is on), 'map' (the map URL alone, on
+     * map alone, while the turn card is on), 'phone-card' (the ShowUI URL
+     * asking for the phone's own turn card, the phone card test's top),
+     * 'map' (the map URL alone, on
      * a build without the ShowUI URL edit), 'no-eta' (either in a form
      * CarPlay's Patch button replaces or completes), 'off', or null where
      * the build lacks both or the status says neither. */
-    var m5 = /^mapurl:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text), m6 = /^showui:\s+(ORIGINAL|PATCHED, MAP ONLY|PATCHED) /m.exec(text);
-    var e5 = m5 ? m5[1] : null, e6 = m6 ? (m6[1] === 'PATCHED, MAP ONLY' ? 'MAP' : m6[1]) : null;
-    var mapurl = e5 === 'PATCHED WITH ETA' || (e5 === 'PATCHED' && e6 === 'ORIGINAL') || (e5 === 'ORIGINAL' && (e6 === 'PATCHED' || e6 === 'MAP')) ? 'no-eta'
-        : e6 === 'PATCHED' ? 'eta' : e6 === 'MAP' ? 'map-only' : e5 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
+    var m5 = /^mapurl:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text), m6 = /^showui:\s+(ORIGINAL|PATCHED, MAP ONLY|PATCHED, PHONE CARD|PATCHED) /m.exec(text);
+    var e6s = { 'PATCHED, MAP ONLY': 'MAP', 'PATCHED, PHONE CARD': 'PHONE' };
+    var e5 = m5 ? m5[1] : null, e6 = m6 ? e6s[m6[1]] || m6[1] : null;
+    var mapurl = e5 === 'PATCHED WITH ETA' || (e5 === 'PATCHED' && e6 === 'ORIGINAL') || (e5 === 'ORIGINAL' && (e6 === 'PATCHED' || e6 === 'MAP' || e6 === 'PHONE')) ? 'no-eta'
+        : e6 === 'PATCHED' ? 'eta' : e6 === 'MAP' ? 'map-only' : e6 === 'PHONE' ? 'phone-card' : e5 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
     var state, mode = null, reason = null;
     var res = resMatch ? resMatch[1] : null;
     /* The advertised safe area as "WxH+X+Y". A patched binary with another
@@ -1077,6 +1087,7 @@ function status(extra, aaExtra) {
         readAaState(function (aa) {
             var cpBusy = busy === 'carplay';
             var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safe, mapurl: st.mapurl,
+                        phoneCard: require('./carplay_patch.js').phoneCard(),
                         removable: !!(st.restorable || st.removable), busy: busy || (rebooting ? 'restart' : null), restart: restartMsg() };
             if (!cpBusy && st.reason) msg.reason = st.reason;
             if (!cpBusy && st.carplay) msg.carplay = st.carplay;
@@ -1766,13 +1777,13 @@ function planArgs(panel, mode, unproven) {
     return cpShowUi(args);
 }
 
-/* CarPlay's plan arguments with the ShowUI URL's form the turn card asks
- * for: the map alone while the card shows (--showui map), so the phone draws
- * no turn card of its own beside ours, else the URL with the arrival-time
- * card (carplay_patch.js turnCardShowUi). */
+/* CarPlay's plan arguments with the ShowUI URL's form and the safe area
+ * the cards ask for (carplay_patch.js cardWant): the map alone while the
+ * turn card shows (--showui map), so the phone draws no turn card of its own
+ * beside ours, else the URL with the arrival-time card; while the phone card
+ * test is on, its form and safe area instead. */
 function cpShowUi(args) {
-    var p = require('./carplay_patch.js');
-    return p.withShowUi(args, p.turnCardShowUi());
+    return require('./carplay_patch.js').withCard(args);
 }
 
 /* Android Auto's: aapd.conf, the coding and the owner's density and
@@ -2338,28 +2349,49 @@ function operate(target, label, fn) {
     });
 }
 
-/* {"cmd":"turn-card"}: the app's turn card changed (the render keeps it).
- * CarPlay's patch in memory follows it: planned again when its ShowUI URL
- * is not the form the card asks for (cpShowUi), and carplay restarted where
+/* {"cmd":"turn-card"}: the app's turn card changed (the render keeps it);
+ * {"cmd":"phone-card"}: the phone card test changed. CarPlay's patch in
+ * memory follows them: planned again when its ShowUI URL's form or safe
+ * area is not what the cards ask for (cpShowUi), and carplay restarted where
  * patchd may (activate), as CarPlay's Patch button does, so the phone gets
  * the new URL at once; elsewhere carplay runs the patch as before and asks
- * for the new URL from its next start (runsOtherUrl). A patch that is off,
- * waits for a plan or does not describe carplay as it is now is left
- * alone: its next plan reads the card. Taken while an operation runs too:
- * done once it ends. */
+ * for the new URL from its next start (runsOtherUrl, which tells the turn
+ * card's two forms apart only: after a phone card test's plan, the change
+ * waits for that start). A patch that is off, waits for a plan or does not
+ * describe carplay as it is now is left alone: its next plan reads the
+ * cards. Taken while an operation runs too: done once it ends. */
 var cardAsked = false;
 function cardSync() {
     if (!cardAsked || busy || quitting || rebooting) return;
     cardAsked = false;
     var rec = inmem.current('carplay'), p = require('./carplay_patch.js');
     if (!rec || !Array.isArray(rec.args)) return;
-    var want = p.turnCardShowUi();
-    if (p.showUiArg(rec.args) === want) return;
-    log('turn card ' + (want === 'map' ? 'on' : 'off') + ': CarPlay\'s patch is planned again, ShowUI asking the phone for ' +
-        (want === 'map' ? 'the map alone' : 'the arrival-time card'));
+    var want = p.cardWant();
+    if (p.cardIs(rec.args, want)) return;
+    log('cards changed: CarPlay\'s patch is planned again, ShowUI asking the phone for ' +
+        (want.showui === 'map' ? 'the map alone' : want.showui === 'phone' ? 'its own turn card at the top' : 'the arrival-time card') +
+        (want.safe ? ', safe area ' + want.safe : ''));
     operate('carplay', 'applying', function (cb) {
-        inmemApply(CP, p.withShowUi(rec.args, want), false, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
+        inmemApply(CP, p.withCard(rec.args, want), false, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
     });
+}
+
+/* {"cmd":"phone-card","value":...}: the phone card test's choice saved
+ * (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's patch
+ * follows it (cardSync). The reply follows the write. */
+function phoneCardCmd(msg, sock) {
+    var p = require('./carplay_patch.js'), v = msg.value;
+    if (v !== 'off' && v !== 'top' && v !== 'tall') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be off, top or tall' }); return; }
+    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = ' + v + '\n'); } catch (e) {
+        try { fs.unlinkSync(p.PHONE_CARD_STATE + '.tmp'); } catch (e2) {}
+        reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'not saved: ' + e.message });
+        return;
+    }
+    log('phone card test: ' + v);
+    reply(sock, { ev: 'phone-card-reply', ok: true, value: v });
+    cardAsked = true;
+    cardSync();
+    status();
 }
 
 /* The captured carplay and AVB lines (markers flagged), dlt-receive's
@@ -2459,6 +2491,8 @@ function handle(line, sock) {
     /* The turn card changed: CarPlay's patch follows it, now or once the
      * operation running ends. */
     if (msg.cmd === 'turn-card') { cardAsked = true; cardSync(); return; }
+    /* The phone card test: saved, then CarPlay's patch follows it. */
+    if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
 
     /* A command not taken changes no state: only the asker hears why. */
     function refuse(why) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: why }); }

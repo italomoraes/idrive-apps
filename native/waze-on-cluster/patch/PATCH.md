@@ -461,6 +461,7 @@ loads the URL in place of calling the getter:
 |---|---|---|---|
 | log text | `0x2908a0` (first 64 B) | `mCinemoCarPlay->ShowUI( ::carplay::CarPlayConstantsRepository::a` | `mCinemoCarPlay->ShowUI(\0maps:/car/instrumentcluster?showETA=yes\0` (URL at `0x2908b8`) |
 | log text, turn card on | `0x2908a0` (first 64 B) | as above | `mCinemoCarPlay->ShowUI(\0maps:/car/instrumentcluster/map\0` and 8 NULs (URL at `0x2908b8`) |
+| log text, phone card test top | `0x2908a0` (first 90 B) | `mCinemoCarPlay->ShowUI( ::carplay::CarPlayConstantsRepository::alternateDisplayUrl().c_s` | `mCinemoCarPlay->ShowUI(\0maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned\0` (URL at `0x2908b8`) |
 | ShowUI's URL | `0x18188a` (11 B) | `e8 51 cd 07 00 4c 89 e7 48 8b 30` → `call 0x1fe5e0 ; mov rdi,r12 ; mov rsi,[rax]` | `4c 89 e7 48 8d 35 24 f0 10 00 90` → `mov rdi,r12 ; lea rsi,[0x2908b8] ; nop` |
 
 The rest of the log text (`lternateDisplayUrl().c_str(), …`) stays in place,
@@ -492,6 +493,40 @@ the phone is asked for differs. `status` shows the form as `showui:
 PATCHED, MAP ONLY (…)`, `verify` as `ShowUI URL map only`, and patchd
 reports `mapurl: "map-only"`.
 
+**The phone card test.** The phone draws a turn card of its own on the
+cluster map for any navigation app, Waze included, from the manoeuvres the
+app gives CarPlay, while the cluster page is the root one (the URL above)
+and its layout rule finds room for the card in the advertised geometry. On
+this tool's 1088x480 at 138x61 mm, with the 504x368 safe area, it finds
+none, so no phone card shows. An app's `{"cmd":"phone-card","value":...}`
+to patchd tries two ways round that, saved in
+`/var/opt/waze-on-cluster/phone-card.state.conf`:
+
+- `top`: the URL with `maneuverLayout=topaligned`, which tells the phone to
+  put its card at the top of the safe area whatever its rule says:
+  `carplay_patch.js plan --showui phone`. The URL (65 bytes) runs on past
+  the other forms' 64 bytes into the stock log text, to its 90th byte; the
+  call site is the same. A build whose log text has a NUL, the start of
+  another string or a RELA addend in those last 26 bytes gets the other
+  forms but not this one (`plan --showui phone` refuses), and a dynamic
+  relocation over them likewise.
+- `tall`: the URL with the arrival-time card, and the safe area as tall as
+  the frame (`--safe 504x480+286+0`), where the phone's own rule finds room
+  for its card at its usual size. The app then shows `Status: Update needed`
+  (another safe area than the Patch button's), and its Patch button plans
+  the same again.
+- `off`: the turn card's form and the default safe area again.
+
+The test overrides the turn card's form (while it is on, ours still draws
+too), and patchd plans it as it plans a turn card change: at the Patch
+button, an install, boot recovery's plan and the command itself, carplay
+restarted where patchd may. Its plans are on trial until they run healthy,
+as they differ from the last proven one in more than the turn card's URL.
+`status` shows the top form as `showui: PATCHED, PHONE CARD (…)`, `verify`
+as `ShowUI URL phone card`, and patchd reports `mapurl: "phone-card"` and
+`phoneCard` (`off`, `top` or `tall`) in its status. Only the in-memory plan
+writes this form; no release writes it to the file.
+
 **Found by** requestStream (Edit 3's "Found by"). Not applicable to a build
 whose name strings include `AlternateDisplays::setShowUiUrl()`: it adds
 carplay.conf's options to the ShowUI URL itself, and `status` shows
@@ -501,9 +536,11 @@ already asks for the card.
 
 - The log text: the one string starting `mCinemoCarPlay->ShowUI(`, reading
   as `mCinemoCarPlay->ShowUI( ::…CarPlayConstantsRepository::alternateDisplayUrl().c_str(), `
-  and more (stock) or as either patched form's 64 bytes. One `lea`, in requestStream,
-  loads it; nothing else loads any byte of its first 64 but, patched, the
-  call site's `lea` at the URL; no RELA addend points into them.
+  and more (stock) or as either patched form's 64 bytes (the phone card
+  form's 90). One `lea`, in requestStream, loads it; nothing else loads any
+  byte of its first 64 but, patched, the call site's `lea` at the URL; no
+  RELA addend points into them. The phone card form needs the same of its
+  bytes 64 to 89, and no NUL there in the stock text.
 - The URL getter: `maps:/car/instrumentcluster` found once as its own
   string, loaded once, by `lea rsi,[S] ; [mov rdx,r64 ;] lea rdi,[G] ;
   call` building the global G, which no other `lea rdi` builds. The same
@@ -535,9 +572,10 @@ region-wise `revert` also restores the backup's ShowUI URL sites wherever
 the target holds either form's bytes there. Every mode and both panels apply
 it. An apply over a patch without it adds its sites, and Edit 5's where
 they are stock or hold the URL with ETA. `status` shows `showui: ORIGINAL
-(…)`, `PATCHED (…)` or `PATCHED, MAP ONLY (…)`, and `verify` `ShowUI URL
-stock`, `with ETA` or `map only`. `patchd` reports `mapurl: "eta"` when it
-is in place, `"map-only"` in its map form; `"no-eta"`, for which
+(…)`, `PATCHED (…)`, `PATCHED, MAP ONLY (…)` or `PATCHED, PHONE CARD (…)`,
+and `verify` `ShowUI URL stock`, `with ETA`, `map only` or `phone card`.
+`patchd` reports `mapurl: "eta"` when it is in place, `"map-only"` in its
+map form, `"phone-card"` in the phone card form; `"no-eta"`, for which
 the app shows `Status: Update needed`, when Edit 5 holds the URL with ETA,
 or one of Edits 5 and 6 is in place and the other stock; `"off"` when both
 are stock, as in a patch of a release without Edit 5, which an update's `activate`

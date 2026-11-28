@@ -62,7 +62,10 @@
  *            gets the other edits without it. `--showui map` writes
  *            `maps:/car/instrumentcluster/map` there instead, the map alone:
  *            the URL patchd plans while the turn card is on, so the phone
- *            draws no turn card of its own beside it.
+ *            draws no turn card of its own beside it. `--showui phone` writes
+ *            the URL with the arrival-time card and `maneuverLayout=topaligned`,
+ *            the phone's own turn card at the top of the safe area, into a
+ *            longer stretch of the same log text: patchd's phone card test.
  *
  *            The two sites of the map URL or the ShowUI URL edit holding
  *            different forms, or one written and not the other, read as
@@ -85,7 +88,7 @@
  *
  *   carplay_patch.js status  [--target <file>] [--coding <shm>]
  *   carplay_patch.js probe   [<file>]
- *   carplay_patch.js plan    --panel high|mid [--sink <url> | --capture <fifo>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map] --out <file> [--target <file>] [--coding <shm>] [--unproven]
+ *   carplay_patch.js plan    --panel high|mid [--sink <url> | --capture <fifo>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map|phone] --out <file> [--target <file>] [--coding <shm>] [--unproven]
  *   carplay_patch.js overlay --plan <file> [--target <file>]
  *   carplay_patch.js revert  [--target <file>] [--yes] [--drop-backup]
  *   carplay_patch.js verify  [--target <file>]
@@ -110,6 +113,7 @@ var MAP_URL = locator.MAP_URL;
 var ETA_URL = locator.MAP_URL_FORMS.filter(function (f) { return f.name === 'eta'; })[0].url;
 var SHOWUI_URL = locator.SHOWUI_URL;
 var SHOWUI_MAP_URL = locator.SHOWUI_MAP_URL;
+var SHOWUI_PHONE_URL = locator.SHOWUI_PHONE_URL;
 
 /* The shipped bytes of builds an earlier release of this tool patched in
  * the file, by GNU build-id, kept only to put such a patch back when its
@@ -228,20 +232,24 @@ function mapUrlState(m) {
 }
 function mapUrlOurs(s) { return s.state === 'patched' || s.state === 'eta'; }
 
-/* 'original', 'patched' (SHOWUI_URL) or 'map' (SHOWUI_MAP_URL) when both
- * sites read stock or both hold that form; 'unknown' when they differ or one
- * holds a mix of stock and patched bytes (a write of ours cut short), which
- * only the whole backup restores; 'absent' with why when the locator does
- * not find it (na: the build adds carplay.conf's options itself): the edit
- * is then left alone. sites: [offset, hex the edit writes] of each, and
- * mapSites those of the map form. */
+/* 'original', 'patched' (SHOWUI_URL), 'map' (SHOWUI_MAP_URL) or 'phone'
+ * (SHOWUI_PHONE_URL) when both sites read stock or both hold that form;
+ * 'unknown' when they differ or one holds a mix of stock and patched bytes
+ * (a write of ours cut short), which only the whole backup restores;
+ * 'absent' with why when the locator does not find it (na: the build adds
+ * carplay.conf's options itself): the edit is then left alone. sites:
+ * [offset, hex the edit writes] of each, mapSites those of the map form and
+ * phoneSites those of the phone's card form (null where the log text has no
+ * room for it). */
 function showUiState(m) {
     if (!m.ok) return { state: 'absent', reason: m.reason, na: !!m.na };
     var sites = [[m.str, m.strBytes], [m.call, m.callBytes]], mapSites = [[m.str, m.strMapBytes], [m.call, m.callBytes]];
-    if ((m.strIs === 'map' ? 'patched' : m.strIs) !== m.callIs || m.strIs === 'mixed') return { state: 'unknown', reason: 'ShowUI URL: partly patched', sites: sites, mapSites: mapSites };
-    return { state: m.strIs === 'stock' ? 'original' : m.strIs, sites: sites, mapSites: mapSites };
+    var phoneSites = m.phoneOk ? [[m.str, m.strPhoneBytes], [m.call, m.callBytes]] : null;
+    if ((m.strIs === 'map' || m.strIs === 'phone' ? 'patched' : m.strIs) !== m.callIs || m.strIs === 'mixed')
+        return { state: 'unknown', reason: 'ShowUI URL: partly patched', sites: sites, mapSites: mapSites, phoneSites: phoneSites };
+    return { state: m.strIs === 'stock' ? 'original' : m.strIs, sites: sites, mapSites: mapSites, phoneSites: phoneSites };
 }
-function showUiOurs(s) { return s.state === 'patched' || s.state === 'map'; }
+function showUiOurs(s) { return s.state === 'patched' || s.state === 'map' || s.state === 'phone'; }
 
 /* The URL edits' states (`c` classified): ours when any holds our bytes. */
 function urlsOurs(c) { return mapUrlOurs(c.mapurl) || showUiOurs(c.showui); }
@@ -331,10 +339,15 @@ function located(loc) {
 
 /* The byte ranges the edits write in the classified image `c`, the URL
  * edits' where the locator finds them: the patch changes only these, and revert
- * restores only these, so changes another tool made elsewhere stay. */
-function regions(c) {
+ * restores only these, so changes another tool made elsewhere stay. With
+ * showui 'phone', the ShowUI URL's log text as far as the phone's card form
+ * writes it (an in-memory plan's only: no release wrote it to the file). */
+function regions(c, showui) {
     var out = located(c.loc);
-    URL_EDITS.forEach(function (e) { if (c[e].sites) out = out.concat(c[e].sites.map(function (s) { return [s[0], s[1].length / 2]; })); });
+    URL_EDITS.forEach(function (e) {
+        var sites = e === 'showui' && showui === 'phone' && c.showui.phoneSites ? c.showui.phoneSites : c[e].sites;
+        if (sites) out = out.concat(sites.map(function (s) { return [s[0], s[1].length / 2]; }));
+    });
     return out;
 }
 
@@ -363,6 +376,7 @@ function describe(name, s) {
     if (name === 'showui') return s.state === 'absent' ? 'NOT APPLIED (' + s.reason + ')'
         : s.state === 'original' ? 'ORIGINAL (ShowUI asks the phone for ' + locator.ALT_URL + ')'
         : s.state === 'map' ? 'PATCHED, MAP ONLY (ShowUI asks the phone for ' + SHOWUI_MAP_URL + ', the map without the phone\'s own cards)'
+        : s.state === 'phone' ? 'PATCHED, PHONE CARD (ShowUI asks the phone for ' + SHOWUI_PHONE_URL + ', its own turn card at the top)'
         : 'PATCHED (ShowUI asks the phone for ' + SHOWUI_URL + ', with the arrival-time card)';
     if (name === 'selfstart') return s.state === 'original' ? 'ORIGINAL (waits for NavController; stream never starts)' : 'SELF-START (CarPlay starts the cluster stream itself)';
     return s.state === 'original' ? 'ORIGINAL (IC_HIGH advertises ' + s.res.w + 'x' + s.res.h + ')' : 'PATCHED (IC_HIGH advertises ' + geomText(s.res) + ')';
@@ -567,8 +581,8 @@ function restorePlan(target, cur, c) {
 
 /* The edited image of `buf` (classified as `c`; `orig`, the pristine
  * original of its build, whose stock geometry `--res stock` and the mid
- * panel write back; showui, the ShowUI URL's form: 'eta', the default, or
- * 'map'): { out, changed (what each changed region is for),
+ * panel write back; showui, the ShowUI URL's form: 'eta', the default, 'map'
+ * or 'phone'): { out, changed (what each changed region is for),
  * writes ({ mapurl, showui, res }: what the edit leaves written, showui the
  * form or false), wrong (why
  * the edited image does not read as exactly the requested state, at the
@@ -610,11 +624,11 @@ function edited(buf, c, orig, panel, sinkUrl, wantRes, showui) {
     });
 
     /* The URL edits, in every mode, where the build has them. */
-    var map = showui === 'map';
-    var writes = { mapurl: c.mapurl.state !== 'absent', showui: c.showui.state !== 'absent' && (map ? 'map' : 'eta'), res: wantRes };
+    var map = showui === 'map', phone = showui === 'phone' && !!c.showui.phoneSites;
+    var writes = { mapurl: c.mapurl.state !== 'absent', showui: c.showui.state !== 'absent' && (map ? 'map' : phone ? 'phone' : 'eta'), res: wantRes };
     if (writes.mapurl) c.mapurl.sites.forEach(function (s) { put('map URL -> ' + MAP_URL, s[0], Buffer.from(s[1], 'hex')); });
-    if (writes.showui) (map ? c.showui.mapSites : c.showui.sites).forEach(function (s) {
-        put('ShowUI URL -> ' + (map ? SHOWUI_MAP_URL : SHOWUI_URL), s[0], Buffer.from(s[1], 'hex'));
+    if (writes.showui) (map ? c.showui.mapSites : phone ? c.showui.phoneSites : c.showui.sites).forEach(function (s) {
+        put('ShowUI URL -> ' + (map ? SHOWUI_MAP_URL : phone ? SHOWUI_PHONE_URL : SHOWUI_URL), s[0], Buffer.from(s[1], 'hex'));
     });
 
     /* The edited image must read as exactly the requested state, at the same
@@ -625,8 +639,9 @@ function edited(buf, c, orig, panel, sinkUrl, wantRes, showui) {
         : cc.selfstart.state !== 'patched' ? 'self-start'
         : cc.res.state !== (wantRes ? 'patched' : 'original') ? 'resolution'
         : cc.mapurl.state !== (writes.mapurl ? 'patched' : 'absent') ? 'map URL'
-        : cc.showui.state !== (writes.showui ? (map ? 'map' : 'patched') : 'absent') ? 'ShowUI URL'
-        : !onlyRegionsDiffer(buf, out, regions(c)) ? 'bytes outside the edit regions' : null;
+        : showui === 'phone' && !phone ? 'ShowUI URL (no room for the phone card form)'
+        : cc.showui.state !== (writes.showui ? (map ? 'map' : phone ? 'phone' : 'patched') : 'absent') ? 'ShowUI URL'
+        : !onlyRegionsDiffer(buf, out, regions(c, showui)) ? 'bytes outside the edit regions' : null;
     return { out: out, changed: changed, writes: writes, wrong: wrong };
 }
 
@@ -696,7 +711,8 @@ function cmdVerify(target) {
         ', self-start ' + (c.selfstart.state === 'patched' ? 'on' : 'off') +
         ', res ' + (c.res.state === 'patched' ? c.res.res.w + 'x' + c.res.res.h : 'stock') +
         ', map URL ' + (c.mapurl.state === 'patched' ? 'on' : c.mapurl.state === 'eta' ? 'on with ETA' : c.mapurl.state === 'original' ? 'off' : 'n/a') +
-        ', ShowUI URL ' + (c.showui.state === 'patched' ? 'with ETA' : c.showui.state === 'map' ? 'map only' : c.showui.state === 'original' ? 'stock' : 'n/a') + '\n');
+        ', ShowUI URL ' + (c.showui.state === 'patched' ? 'with ETA' : c.showui.state === 'map' ? 'map only' : c.showui.state === 'phone' ? 'phone card' :
+            c.showui.state === 'original' ? 'stock' : 'n/a') + '\n');
 }
 
 function fsyncFile(path) {
@@ -745,7 +761,7 @@ function regionNames(c) {
  * check tells a process running another mode's sink apart). Each region
  * lies in one file-backed PT_LOAD part. { text, edits (the regions that
  * change) } or { err }. */
-function planText(buf, out, c) { return planOf(buf, out, regions(c), regionNames(c), c.loc.buildId); }
+function planText(buf, out, c, showui) { return planOf(buf, out, regions(c, showui), regionNames(c), c.loc.buildId); }
 
 /* The plan of the edit regions rs ([[offset, length]], named by `names`)
  * between `buf` and its edited image `out`, for the build `id` (aapd's
@@ -827,8 +843,10 @@ function overlay(buf, text) {
  * (KI_KOMBI_VARIANT 7; --unproven, CarPlay's Patch button, plans on another
  * or an unreadable one too), the locator: every edit site found and
  * verified, on any build. --showui map plans the ShowUI URL's map form
- * (the map alone, without the phone's own cards); eta, the default, the URL
- * with the arrival-time card. Writes the plan to `outFile` by rename and prints
+ * (the map alone, without the phone's own cards); phone, the phone's card
+ * form (its own turn card at the top), where the log text has room for it;
+ * eta, the default, the URL with the arrival-time card. Writes the plan to
+ * `outFile` by rename and prints
  * one JSON line: build, version, sha256, size, edits, coding ('ok',
  * 'refused', 'unreadable'), writes, planSha256. */
 function cmdPlan(target, panel, capture, sink, res, safe, showui, unproven, codingFile, outFile) {
@@ -836,7 +854,7 @@ function cmdPlan(target, panel, capture, sink, res, safe, showui, unproven, codi
     if (hu) die('refusing: ' + hu);
     if (!outFile) die('plan needs --out <file>');
     if (panel !== 'high' && panel !== 'mid') die('--panel must be high or mid');
-    if (showui !== undefined && showui !== 'eta' && showui !== 'map') die('--showui must be eta or map');
+    if (showui !== undefined && showui !== 'eta' && showui !== 'map' && showui !== 'phone') die('--showui must be eta, map or phone');
     var coding = readCoding(codingFile), codingBad = codingRefusal(coding);
     if (codingBad && !unproven) die('refusing: ' + codingBad + '; pass --unproven to patch it anyway');
     var wantRes = resFor(panel, res, safe);
@@ -846,9 +864,11 @@ function cmdPlan(target, panel, capture, sink, res, safe, showui, unproven, codi
     if (bad.length) die('refusing: ' + bad.join('; '));
     var why = notPristine(c);
     if (why) die('in memory needs the pristine build on disk: ' + why);
+    if (showui === 'phone' && !c.showui.phoneSites)
+        die('refusing: --showui phone needs the ShowUI URL edit with room for its URL in the log text' + (c.showui.reason ? ' (' + c.showui.reason + ')' : ''));
     var e = edited(buf, c, buf, panel, sinkUrl, wantRes, showui);
     if (e.wrong) die('refusing: the edited image does not verify (' + e.wrong + ')');
-    var p = planText(buf, e.out, c);
+    var p = planText(buf, e.out, c, showui);
     if (p.err) die('refusing: ' + p.err);
     var o = overlay(buf, p.text);
     if (o.err || !o.buf.equals(e.out)) die('refusing: the plan does not reproduce the edited image (' + (o.err || 'bytes differ') + ')');
@@ -935,7 +955,7 @@ function main() {
     else if (cmd === 'verify') cmdVerify(target);
     else if (cmd === 'plan') cmdPlan(target, a.panel, a.capture, a.sink, a.res, a.safe, a.showui, a.unproven, coding, a.out);
     else if (cmd === 'overlay') { cmdOverlay(target, a.plan); line('end', 'complete'); }
-    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--coding <shm>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
+    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--coding <shm>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map|phone] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
 }
 
 /* ---- the ShowUI URL and the turn card ---- */
@@ -956,23 +976,76 @@ function turnCardShowUi(file) {
     return value === 'bottom' || value === 'top' ? 'map' : 'eta';
 }
 
-/* The ShowUI URL's form a plan's arguments ask for: 'map' or 'eta'. */
+/* The ShowUI URL's form a plan's arguments ask for: 'map', 'phone' or
+ * 'eta'. */
 function showUiArg(args) {
     var i = (args || []).indexOf('--showui');
-    return i >= 0 && args[i + 1] === 'map' ? 'map' : 'eta';
+    return i >= 0 && (args[i + 1] === 'map' || args[i + 1] === 'phone') ? args[i + 1] : 'eta';
 }
 
-/* The plan's arguments for the form `form`: --showui map, or none for
- * 'eta', the default, so the arguments without the turn card are the ones
- * earlier versions planned with. */
-function withShowUi(args, form) {
+/* args without the option `name` and its value. */
+function without(args, name) {
     var out = [];
     for (var i = 0; i < args.length; i++) {
-        if (args[i] === '--showui') i++;
+        if (args[i] === name) i++;
         else out.push(args[i]);
     }
-    return form === 'map' ? out.concat(['--showui', 'map']) : out;
+    return out;
 }
+
+/* The plan's arguments for the form `form`: --showui map or phone, or none
+ * for 'eta', the default, so the arguments without the turn card are the
+ * ones earlier versions planned with. */
+function withShowUi(args, form) {
+    var out = without(args, '--showui');
+    return form === 'map' || form === 'phone' ? out.concat(['--showui', form]) : out;
+}
+
+/* ---- the phone card test ---- */
+
+/* Where patchd keeps the phone card test's choice ({"cmd":"phone-card"}): a
+ * line `phone_card = off|top|tall`. The test shows the phone's own turn
+ * card on the cluster map, which the phone draws for any navigation app
+ * where its rule finds room for it in the advertised geometry: top asks for
+ * it at the top of the safe area (--showui phone); tall gives the safe area
+ * the frame's whole height (PHONE_CARD_SAFE), room by the phone's own rule.
+ * No choice saved, a file that does not read, or another value, is off. */
+var PHONE_CARD_STATE = process.env.WOC_PHONE_CARD_STATE || '/var/opt/waze-on-cluster/phone-card.state.conf';
+var PHONE_CARD_SAFE = '504x480+286+0';
+function phoneCard(file) {
+    var text, value = null;
+    try { text = fs.readFileSync(file || PHONE_CARD_STATE, 'utf8'); } catch (e) { return 'off'; }
+    text.split('\n').forEach(function (l) { if (l.indexOf('phone_card = ') === 0) value = l.slice('phone_card = '.length); });
+    return value === 'top' || value === 'tall' ? value : 'off';
+}
+
+/* The safe area a plan's arguments ask for (--safe), or null for the
+ * default. */
+function safeArg(args) {
+    var i = (args || []).indexOf('--safe');
+    return i >= 0 && typeof args[i + 1] === 'string' ? args[i + 1] : null;
+}
+
+/* What the cards ask CarPlay's plan for: { showui, safe } (safe null: the
+ * default). The phone card test's while it is on (top: the phone's card
+ * form; tall: the URL with the arrival-time card and PHONE_CARD_SAFE), else
+ * the turn card's form (turnCardShowUi) and the default safe area. */
+function cardWant(turnFile, phoneFile) {
+    var ph = phoneCard(phoneFile);
+    if (ph === 'top') return { showui: 'phone', safe: null };
+    if (ph === 'tall') return { showui: 'eta', safe: PHONE_CARD_SAFE };
+    return { showui: turnCardShowUi(turnFile), safe: null };
+}
+
+/* The plan's arguments `args` with the ShowUI URL's form and the safe area
+ * `want` asks for (cardWant() by default). */
+function withCard(args, want) {
+    var w = want || cardWant(), out = withShowUi(without(args, '--safe'), w.showui);
+    return w.safe ? out.concat(['--safe', w.safe]) : out;
+}
+
+/* Whether a plan's arguments are what `want` asks for. */
+function cardIs(args, want) { return showUiArg(args) === want.showui && safeArg(args) === want.safe; }
 
 /* The plan text with the ShowUI URL's log text (its region showui-1) in the
  * other form, or null when it holds neither: what carplay runs when it
@@ -1012,6 +1085,8 @@ function foreignIn(target) {
  * apply wrote, for the tests' fixtures. */
 module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: parsePlan, overlay: overlay, againstPlan: againstPlan, planOf: planOf,
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
-    turnCardShowUi: turnCardShowUi, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers };
+    turnCardShowUi: turnCardShowUi, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
+    phoneCard: phoneCard, safeArg: safeArg, cardWant: cardWant, withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE,
+    PHONE_CARD_SAFE: PHONE_CARD_SAFE };
 
 if (require.main === module) main();

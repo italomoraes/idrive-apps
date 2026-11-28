@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+A test of the phone's own turn card on the cluster map, which the phone
+draws for any navigation app, Waze included, where it finds room for it: an
+app's `{"cmd":"phone-card"}` to the patch helper asks for it at the top of
+the map (`top`), gives it a safe area as tall as the map (`tall`), or ends
+the test (`off`). CarPlay reconnects with it where the tool may restart it.
+Nothing changes until an app asks for it.
+
 ## 0.14.14
 
 A change of the app's Turn card reconnects CarPlay at once where the tool

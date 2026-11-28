@@ -11,7 +11,11 @@
  * pending, and its next start is armed with the new one. A change the plan
  * already has plans nothing; a patch that is off is left alone; the install
  * hook plans the URL the card asks for and never restarts carplay; the
- * Patch button and boot recovery plan that URL too. Runs the real patchd.js
+ * Patch button and boot recovery plan that URL too. The phone card test
+ * ({"cmd":"phone-card"}) is saved and planned the same way: top with the
+ * phone card form, tall with the arrival-time card's URL and a safe area as
+ * tall as the frame, on trial; off gives the turn card's form back; another
+ * value is refused. Runs the real patchd.js
  * and carplay_patch.js with the fakes patchd_patch_test.js uses
  * (systemctl, mount, recmgr list and /proc: carplay_proc.js).
  *
@@ -55,6 +59,8 @@ var PASSWD = path.join(dir, 'passwd');
 var PENDING = path.join(dir, 'sock', 'activation-pending');
 var CARD = path.join(dir, 'turn-card.state.conf');
 process.env.WOC_TURN_CARD_STATE = CARD;
+var PHONE = path.join(dir, 'phone-card.state.conf');
+process.env.WOC_PHONE_CARD_STATE = PHONE;
 var cpp = require('../carplay_patch.js');
 var BOOT_S = Math.floor(Date.now() / 1000) - 60;
 fs.writeFileSync(TGT, SRCBUF, { mode: 0o755 });
@@ -126,7 +132,7 @@ function planText() { try { return fs.readFileSync(path.join(STATE, 'inmem-carpl
 function planForm(text) {
     var l = (text || '').split('\n').filter(function (x) { return /^edit showui-1 /.test(x); })[0];
     var w = l ? l.split(' ')[4] : null, f = locator.SHOWUI_FORMS;
-    return w === f.eta ? 'eta' : w === f.map ? 'map' : w;
+    return w === f.eta ? 'eta' : w === f.map ? 'map' : w === f.phone ? 'phone' : w;
 }
 /* What carplay's memory holds at the plan's sites (inmem.js memState). */
 function memAgainst(text) {
@@ -149,7 +155,7 @@ var ENV = {
     WOC_PROC_STAT: PROC_STAT, WOC_BOOT_ID: path.join(dir, 'no-boot-id'), WOC_CAPTURE_SOCK: path.join(dir, 'no-capture.sock'),
     WOC_DLT_RECEIVE: path.join(dir, 'no-dlt-receive'), WOC_DLT_RETRY_MS: '600000', WOC_REBOOT_CMD: path.join(dir, 'no-reboot'),
     WOC_STATE_DIR: STATE, WOC_PRELOAD_DIR: RUN, WOC_PRELOAD_LIB: LIB, WOC_PASSWD: PASSWD,
-    WOC_REMOUNT_LOCK: path.join(dir, 'sock', 'remount.lock'), WOC_PROC: PROC, WOC_TURN_CARD_STATE: CARD,
+    WOC_REMOUNT_LOCK: path.join(dir, 'sock', 'remount.lock'), WOC_PROC: PROC, WOC_TURN_CARD_STATE: CARD, WOC_PHONE_CARD_STATE: PHONE,
     WOC_AAPD: path.join(dir, 'no-aapd'), WOC_AAPD_CONF: path.join(dir, 'no-aapd.conf'), WOC_LOCAL_CONF: path.join(dir, 'local.conf'),
     WOC_CAPTURE_UNIT: path.join(dir, 'no-capture.service'),
 };
@@ -192,6 +198,29 @@ async function card(mode) {
     });
     await sleep(300);
     return status();
+}
+
+/* The phone card test set to value: patchd's reply, and the status once
+ * whatever it started ends. */
+async function phoneCard(value) {
+    var answer = await new Promise(function (resolve, reject) {
+        var c = net.connect(SOCK), buf = '';
+        var timer = setTimeout(function () { c.destroy(); reject(new Error('no phone-card-reply')); }, 30000);
+        c.setEncoding('utf8');
+        c.on('error', reject);
+        c.on('connect', function () { c.write(JSON.stringify({ cmd: 'phone-card', value: value }) + '\n'); });
+        c.on('data', function (d) {
+            buf += d;
+            var i;
+            while ((i = buf.indexOf('\n')) >= 0) {
+                var m = JSON.parse(buf.slice(0, i));
+                buf = buf.slice(i + 1);
+                if (m.ev === 'phone-card-reply') { clearTimeout(timer); c.destroy(); resolve(m); return; }
+            }
+        });
+    });
+    await sleep(300);
+    return { reply: answer, status: await status() };
 }
 
 /* The status once patchd has settled what a change started: r again until
@@ -313,6 +342,65 @@ async function main() {
     var rb = recovery.TARGETS.carplay.planArgs(null);
     ok('boot recovery\'s plan arguments: --showui map with the card on, none without', ra.slice(-2).join(' ') === '--showui map' && rb.indexOf('--showui') < 0,
         JSON.stringify([ra, rb]));
+
+    /* The phone card test where patchd may restart carplay. With no turn
+     * card saved, off gives the arrival-time card's URL back. */
+    setRecmgr(['HBAdasMgu', 'carplay']);
+    dummy.kill();
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    var pc = await phoneCard('top');
+    rc = record();
+    var started = changes();
+    ok('phone card top: saved, planned with the phone card form (--showui phone), the default safe area, on trial',
+        pc.reply.ok === true && pc.reply.value === 'top' && fs.readFileSync(PHONE, 'utf8') === 'phone_card = top\n' &&
+        rc.args.slice(-2).join(' ') === '--showui phone' && cpp.safeArg(rc.args) === null && planForm(planText()) === 'phone' &&
+        rc.enabled === true && rc.proven !== true && rc.trial === true, JSON.stringify([pc, rc]));
+    ok('phone card top, restart allowed: carplay killed and started, running the new plan', await diedWithin(dummy) === 'SIGKILL' &&
+        started.some(function (l) { return /^start carplay\.service/.test(l); }) && memAgainst(planText()) === 'patched', JSON.stringify(started));
+    r = await settled(pc.status);
+    ok('phone card top: patched, mapurl phone-card, the status says top', r.state === 'patched' && r.mapurl === 'phone-card' && r.phoneCard === 'top' && !r.pending,
+        JSON.stringify(r));
+
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('tall');
+    rc = record();
+    ok('phone card tall: planned with the arrival-time card\'s URL and a safe area as tall as the frame', pc.reply.ok === true &&
+        rc.args.indexOf('--showui') < 0 && cpp.safeArg(rc.args) === '504x480+286+0' && planForm(planText()) === 'eta', JSON.stringify(rc && rc.args));
+    r = await settled(pc.status);
+    ok('phone card tall: patched, mapurl eta, the safe area 504x480+286+0 advertised, the status says tall', r.state === 'patched' && r.mapurl === 'eta' &&
+        r.safe === '504x480+286+0' && r.phoneCard === 'tall' && !r.pending, JSON.stringify(r));
+
+    before = fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8');
+    pc = await phoneCard('left');
+    ok('phone card "left": refused, nothing saved or planned', pc.reply.ok === false && /off, top or tall/.test(pc.reply.reason) &&
+        fs.readFileSync(PHONE, 'utf8') === 'phone_card = tall\n' && fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8') === before,
+        JSON.stringify(pc.reply));
+
+    fs.writeFileSync(PHONE, 'phone_card = top\n');
+    var rt = recovery.TARGETS.carplay.planArgs(null);
+    fs.writeFileSync(PHONE, 'phone_card = tall\n');
+    var rl = recovery.TARGETS.carplay.planArgs(null);
+    ok('boot recovery\'s plan arguments: --showui phone with the test top, --safe 504x480+286+0 with it tall',
+        rt.slice(-2).join(' ') === '--showui phone' && cpp.safeArg(rt) === null && rl.indexOf('--showui') < 0 && cpp.safeArg(rl) === '504x480+286+0',
+        JSON.stringify([rt, rl]));
+
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('off');
+    rc = record();
+    ok('phone card off: the turn card\'s form again (none saved: the arrival-time card\'s), the default safe area, the first plan again',
+        pc.reply.ok === true && rc.args.indexOf('--showui') < 0 && cpp.safeArg(rc.args) === null && planText() === etaPlan, JSON.stringify(rc && rc.args));
+    r = await settled(pc.status);
+    ok('phone card off: patched, mapurl eta, the default safe area, the status says off', r.state === 'patched' && r.mapurl === 'eta' &&
+        r.safe === '504x368+286+72' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
 
     var all = fs.readFileSync(CALLS, 'utf8');
     ok('never systemctl restart or stop', !/^(restart|stop|try-restart|reload-or-restart)\b/m.test(all), all);

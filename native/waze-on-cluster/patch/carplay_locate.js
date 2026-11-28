@@ -727,7 +727,15 @@ function locateMapUrl(im, res, sp, r, rela, inits) {
  *   The map form (SHOWUI_MAP_FORM) holds SHOWUI_MAP_URL at the same place,
  * NULs after it to the form's end: the map alone, which the patch asks for
  * while the turn card is on, so the phone draws no turn card of its own. The
- * call site is the same in both. */
+ * call site is the same in both.
+ *   The phone's card form (SHOWUI_PHONE_FORM) holds SHOWUI_PHONE_URL there:
+ * the URL with the arrival-time card and the phone's own turn card put at the
+ * top of the safe area (maneuverLayout), which the phone otherwise leaves out
+ * when its rule finds no room for it in the advertised geometry (a test of
+ * that card, patchd's phone-card). Longer than the other two, it runs on into
+ * the stock log text up to SHOWUI_PHONE_LEN: those bytes past SHOWUI_LEN must
+ * hold no NUL, no other string's start and no data pointer (phoneOk). The
+ * call site is the same. */
 var ALT_URL = 'maps:/car/instrumentcluster';
 var SHOWUI_URL = ALT_URL + '?showETA=yes';
 var SHOWUI_MAP_URL = MAP_URL;
@@ -736,6 +744,9 @@ var SHOWUI_FORM = Buffer.from(SHOWUI_TEXT + '\0' + SHOWUI_URL + '\0', 'latin1');
 var SHOWUI_LEN = SHOWUI_FORM.length, SHOWUI_AT = SHOWUI_TEXT.length + 1, SHOWUI_CALL = 11;
 var SHOWUI_MAP_FORM = Buffer.alloc(SHOWUI_LEN);
 SHOWUI_MAP_FORM.write(SHOWUI_TEXT + '\0' + SHOWUI_MAP_URL + '\0', 'latin1');
+var SHOWUI_PHONE_URL = SHOWUI_URL + '&maneuverLayout=topaligned';
+var SHOWUI_PHONE_FORM = Buffer.from(SHOWUI_TEXT + '\0' + SHOWUI_PHONE_URL + '\0', 'latin1');
+var SHOWUI_PHONE_LEN = SHOWUI_PHONE_FORM.length;
 /* The check's log text as built: the expression the call was written as. */
 var SHOWUI_EXPR = /^mCinemoCarPlay->ShowUI\( ::(?:\w+::)*CarPlayConstantsRepository::alternateDisplayUrl\(\)\.c_str\(\), /;
 var MOV_RSI_RAX = [0x48, 0x8b, 0x30], LEA_RSI = Buffer.from([0x48, 0x8d, 0x35]);
@@ -854,8 +865,10 @@ function branchIntoWhyNot(im, rs, a, b) {
  * patched form (or, cut short, a mix of the two), followed by the ShowUI
  * call and its result's check with the log text; no branch lands inside it.
  * strIs and callIs say which form each site holds: 'stock', 'patched' or
- * 'mixed', and strIs 'map' for the map form (its call site reads
- * 'patched'). */
+ * 'mixed', and strIs 'map' for the map form and 'phone' for the phone's
+ * card form (their call site reads 'patched'). phoneOk: the log text has
+ * room for the phone's card form (SHOWUI_PHONE_FORM); refs covers its
+ * bytes, and locate() clears it for a relocation over them. */
 function locateShowUi(im, str, refs, inits, rela) {
     if (!str.setShowUi.err) return { ok: false, na: true, reason: 'ShowUI URL: not applicable (the build adds carplay.conf\'s SHOW_UI_OPTIONS to it)' };
     if (!im.starts.length) return { ok: false, reason: 'ShowUI URL: no function table' };
@@ -863,6 +876,7 @@ function locateShowUi(im, str, refs, inits, rela) {
     var buf = im.buf, s = str.showUi.off;
     var strIs = buf.slice(s, s + SHOWUI_LEN).equals(SHOWUI_FORM) ? 'patched'
         : buf.slice(s, s + SHOWUI_LEN).equals(SHOWUI_MAP_FORM) ? 'map'
+        : buf.slice(s, s + SHOWUI_PHONE_LEN).equals(SHOWUI_PHONE_FORM) ? 'phone'
         : buf[s + SHOWUI_AT - 1] === 0 || buf[s + SHOWUI_LEN - 1] === 0 ? 'mixed'
         : SHOWUI_EXPR.test(stringAt(buf, s)) ? 'stock' : null;
     if (!strIs) return { ok: false, reason: 'ShowUI URL: ShowUI not called with the alternate display URL' };
@@ -908,9 +922,15 @@ function locateShowUi(im, str, refs, inits, rela) {
     }
     var sVa = im.va(s);
     if (rela.some(function (a) { return a >= sVa && a < sVa + SHOWUI_LEN; })) return { ok: false, reason: 'ShowUI URL: a data pointer into the log text' };
+    /* The phone's card form's bytes past SHOWUI_LEN: the stock text (or that
+     * form) runs on through them, and nothing else points into them. */
+    var phoneOk = s + SHOWUI_PHONE_LEN <= buf.length && (strIs === 'phone' || buf.slice(s, s + SHOWUI_PHONE_LEN).indexOf(0) < 0) &&
+        !rela.some(function (a) { return a >= sVa + SHOWUI_LEN && a < sVa + SHOWUI_PHONE_LEN; });
+    for (i = SHOWUI_LEN; i < SHOWUI_PHONE_LEN && phoneOk; i++) if ((refs[s + i] || []).length) phoneOk = false;
     return {
         ok: true, str: s, len: SHOWUI_LEN, call: at, callLen: SHOWUI_CALL, url: url, getter: getter.off, requestStream: rs.off,
         strIs: strIs, callIs: win.is, strBytes: SHOWUI_FORM.toString('hex'), strMapBytes: SHOWUI_MAP_FORM.toString('hex'),
+        phoneOk: phoneOk, phoneLen: SHOWUI_PHONE_LEN, strPhoneBytes: SHOWUI_PHONE_FORM.toString('hex'),
         callBytes: win.patched.toString('hex'), callStock: win.stock.toString('hex'),
     };
 }
@@ -977,7 +997,7 @@ function locate(buf) {
     });
     if (sink.ok) for (var i = 0; i < sink.len; i++) offs.push(sink.offset + i);
     if (!spare.err) for (i = 0; i < SPARE_LEN; i++) offs.push(spare.off + i);
-    if (!str.showUi.err) for (i = 1; i < SHOWUI_LEN; i++) offs.push(str.showUi.off + i);
+    if (!str.showUi.err) for (i = 1; i < SHOWUI_PHONE_LEN; i++) offs.push(str.showUi.off + i);
     str.alt = namedString(buf, ALT_URL, /^maps:\/car\/instrumentcluster$/, 'ShowUI URL: alternate display URL');
     if (!str.alt.err) offs.push(str.alt.off);
     var refs = leaRefs(im, offs);
@@ -1003,6 +1023,7 @@ function locate(buf) {
     if (out.mapurl.ok) refuse(relocated(im, [['mapurl', out.mapurl.slot, out.mapurl.len], ['mapurl', out.mapurl.lea, 7]]));
     out.showui = locateShowUi(im, str, refs, inits, hit.addends);
     if (out.showui.ok) refuse(relocated(im, [['showui', out.showui.str, out.showui.len], ['showui', out.showui.call, out.showui.callLen]]));
+    if (out.showui.ok && out.showui.phoneOk && relocated(im, [['showui', out.showui.str, out.showui.phoneLen]]).edits.length) out.showui.phoneOk = false;
     var failed = [out.variant, out.sink, out.selfstart, out.res].filter(function (e) { return !e.ok; });
     out.ok = failed.length === 0;
     if (failed.length) out.reason = failed.map(function (e) { return e.reason; }).join('; ');
@@ -1067,7 +1088,8 @@ function sha256(b) { return require('crypto').createHash('sha256').update(b).dig
 
 module.exports = {
     locate: locate, buildId: elfBuildId, SINK_STOCK: SINK_STOCK, MAP_URL: MAP_URL, MAP_URL_FORMS: FORMS, SHOWUI_URL: SHOWUI_URL, ALT_URL: ALT_URL,
-    SHOWUI_MAP_URL: SHOWUI_MAP_URL, SHOWUI_FORMS: { eta: SHOWUI_FORM.toString('hex'), map: SHOWUI_MAP_FORM.toString('hex') },
+    SHOWUI_MAP_URL: SHOWUI_MAP_URL, SHOWUI_PHONE_URL: SHOWUI_PHONE_URL,
+    SHOWUI_FORMS: { eta: SHOWUI_FORM.toString('hex'), map: SHOWUI_MAP_FORM.toString('hex'), phone: SHOWUI_PHONE_FORM.toString('hex') },
     stockOriginal: stockOriginal, partsDiffering: partsDiffering,
     /* the ELF reading aapd_locate.js shares */
     elf: { parseElf: parseElf, Image: Image, noteBuildId: buildId, scan: scan, namedString: namedString, leaRefs: leaRefs,

@@ -78,11 +78,12 @@ function showSites(loc) { var m = loc.showui; return m.ok ? { showStr: m.str, sh
 function showExpected(at) { return { showStr: at.showStr, showCall: at.showCall, altGetter: at.altGetter }; }
 function showIs(m) { return m.strIs + '/' + m.callIs; }
 /* The fixture's ShowUI URL edit written ('str', 'call' or both) with the
- * bytes the locator reports, the log text in the map form with form 'map';
- * cut: the call site with only its first `cut` bytes written. */
+ * bytes the locator reports, the log text in the map form with form 'map'
+ * and in the phone card form with form 'phone'; cut: the call site with only
+ * its first `cut` bytes written. */
 function writeShowUi(b, at, which, cut, form) {
     var m = locator.locate(b).showui, call = Buffer.from(m.callBytes, 'hex');
-    if (which !== 'call') Buffer.from(form === 'map' ? m.strMapBytes : m.strBytes, 'hex').copy(b, at.showStr);
+    if (which !== 'call') Buffer.from(form === 'map' ? m.strMapBytes : form === 'phone' ? m.strPhoneBytes : m.strBytes, 'hex').copy(b, at.showStr);
     if (which !== 'str') call.slice(0, cut === undefined ? call.length : cut).copy(b, at.showCall);
 }
 function reasons(loc) { return ['variant', 'sink', 'selfstart', 'res'].filter(function (e) { return !loc[e].ok; }).map(function (e) { return loc[e].reason; }); }
@@ -151,6 +152,23 @@ ok('the shifted build moves every site', ['slot', 'sink', 'call', 'mm'].every(fu
     var ml = Buffer.from(s.buf);
     writeShowUi(ml, s.at, 'str', undefined, 'map');
     ok('only the ShowUI log text in the map form: found, map/stock', showIs(locator.locate(ml).showui) === 'map/stock', json(locator.locate(ml).showui));
+    /* The phone card form (patchd's phone card test): the log text holds the
+     * URL asking for the phone's own turn card at the top, running on past
+     * the other forms' 64 bytes into the stock text; the call site is the
+     * same. */
+    ok('stock: the log text has room for the phone card form', locator.locate(s.buf).showui.phoneOk === true && locator.locate(s.buf).showui.phoneLen === 90);
+    var pf = Buffer.from(s.buf);
+    writeShowUi(pf, s.at, null, undefined, 'phone');
+    var pfl = locator.locate(pf);
+    ok('the ShowUI URL\'s phone card form: the same sites, the log text phone, the call site patched, still room for it',
+        json(showSites(pfl)) === json(showExpected(s.at)) && showIs(pfl.showui) === 'phone/patched' && pfl.showui.phoneOk === true &&
+        locator.SHOWUI_PHONE_URL === 'maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned' &&
+        pf.toString('latin1', s.at.showStr, s.at.showStr + 90) === 'mCinemoCarPlay->ShowUI(\0' + locator.SHOWUI_PHONE_URL + '\0' &&
+        pf.slice(s.at.showStr + 90, s.at.showStr + 100).equals(s.buf.slice(s.at.showStr + 90, s.at.showStr + 100)) &&
+        pf.slice(s.at.showCall, s.at.showCall + 11).equals(b.slice(s.at.showCall, s.at.showCall + 11)), json(pfl.showui));
+    var pl = Buffer.from(s.buf);
+    writeShowUi(pl, s.at, 'str', undefined, 'phone');
+    ok('only the ShowUI log text in the phone card form: found, phone/stock', showIs(locator.locate(pl).showui) === 'phone/stock', json(locator.locate(pl).showui));
     for (var k = 1; k < 11; k++) {
         var hc = Buffer.from(s.buf), hs = Buffer.from(s.buf);
         writeShowUi(hc, s.at, 'call', k);
@@ -229,6 +247,7 @@ ok('the shifted build moves every site', ['slot', 'sink', 'call', 'mm'].every(fu
     ['the build adds carplay.conf\'s options itself', { setShowUi: true }, 'ShowUI URL: not applicable (the build adds carplay.conf\'s SHOW_UI_OPTIONS to it)'],
     ['the log text loaded twice', { showReadTwice: true }, 'ShowUI URL: log text loaded 2 times (want once, in requestStream)'],
     ['a data pointer into the log text', { pointShow: true }, 'ShowUI URL: a data pointer into the log text'],
+    ['a data pointer into the log text\'s 64th byte', { pointShow: 63 }, 'ShowUI URL: a data pointer into the log text'],
     ['a dynamic relocation over the call site', { relocShow: true }, 'ShowUI URL: a dynamic relocation over the edit'],
     ['two getters of the URL global', { twoAltGetters: true }, 'ShowUI URL: URL getter found 2 times'],
     ['the getter calls a function', { altGetterCalls: true }, 'ShowUI URL: URL getter not found'],
@@ -331,7 +350,34 @@ try {
     ok('plan --showui map: its overlay reads PATCHED, MAP ONLY', /^overlay:\s+ok$/m.test(r.out) &&
         /^showui:\s+PATCHED, MAP ONLY \(ShowUI asks the phone for maps:\/car\/instrumentcluster\/map, the map without the phone's own cards\)$/m.test(r.out), r.out);
     r = run(['plan', '--target', tgt, '--panel', 'high', '--unproven', '--showui', 'none', '--out', mapOut + '.2']);
-    ok('plan --showui none: refused, no plan written', r.code !== 0 && /--showui must be eta or map/.test(r.out) && !fs.existsSync(mapOut + '.2'), r.out);
+    ok('plan --showui none: refused, no plan written', r.code !== 0 && /--showui must be eta, map or phone/.test(r.out) && !fs.existsSync(mapOut + '.2'), r.out);
+
+    /* The phone card form (--showui phone, patchd's phone card test): the
+     * same plan but the log text, a longer stretch of it holding the URL
+     * that asks for the phone's own turn card; its overlay reads so; it has
+     * no other form to swap with. */
+    var phoneOut = path.join(dir, 'phone.plan');
+    var rp = run(['plan', '--target', tgt, '--panel', 'high', '--unproven', '--showui', 'phone', '--out', phoneOut]);
+    var pp = fs.existsSync(phoneOut) ? fs.readFileSync(phoneOut, 'utf8') : '';
+    function lineOf(text, name) { return text.split('\n').filter(function (l) { return l.indexOf('edit ' + name + ' ') === 0; })[0] || ''; }
+    var phoneLine = lineOf(pp, 'showui-1').split(' ');
+    ok('plan --showui phone: the same plan but the log text, 90 bytes holding the phone card form', rp.code === 0 && sumOf(rp).writes.showui === 'phone' &&
+        phoneLine[4] === locator.SHOWUI_FORMS.phone && phoneLine[3].length === 180 && phoneLine[3].slice(0, 128) === lineOf(pe, 'showui-1').split(' ')[3] &&
+        pp.split('\n').filter(function (l) { return !/^edit showui-1 /.test(l); }).join('\n') === pe.split('\n').filter(function (l) { return !/^edit showui-1 /.test(l); }).join('\n') &&
+        cpp.otherShowUiPlan(pp) === null && !cpp.onlyShowUiDiffers(pe, pp) && fs.readFileSync(tgt).equals(orig), rp.out + pp);
+    r = run(['overlay', '--target', tgt, '--plan', phoneOut]);
+    ok('plan --showui phone: its overlay reads PATCHED, PHONE CARD', /^overlay:\s+ok$/m.test(r.out) &&
+        /^showui:\s+PATCHED, PHONE CARD \(ShowUI asks the phone for maps:\/car\/instrumentcluster\?showETA=yes&maneuverLayout=topaligned, its own turn card at the top\)$/m.test(r.out), r.out);
+    /* A build whose log text has a data pointer past the other forms' 64
+     * bytes: the ShowUI URL edit as before, but no room for the phone card
+     * form, whose plan is refused. */
+    var narrow = synthetic.build({ pointShow: 70 }), nloc = locator.locate(narrow.buf), ntgt = path.join(dir, 'carplay-narrow');
+    fs.writeFileSync(ntgt, narrow.buf, { mode: 0o755 });
+    r = run(['plan', '--target', ntgt, '--panel', 'high', '--unproven', '--showui', 'phone', '--out', phoneOut + '.2']);
+    var re = run(['plan', '--target', ntgt, '--panel', 'high', '--unproven', '--out', etaOut + '.2']);
+    ok('a data pointer into the log text past 64 bytes: the ShowUI URL edit found, no room for the phone card form, its plan refused',
+        nloc.showui.ok && nloc.showui.phoneOk === false && r.code !== 0 && /--showui phone needs the ShowUI URL edit with room for its URL/.test(r.out) &&
+        !fs.existsSync(phoneOut + '.2') && re.code === 0, json(nloc.showui) + r.out);
     ok('a plan with neither form of the log text: no other form', cpp.otherShowUiPlan(pe.replace(locator.SHOWUI_FORMS.eta, '00')) === null &&
         cpp.otherShowUiPlan('') === null);
 
@@ -655,6 +701,7 @@ if (fs.existsSync(SRC)) {
         loc.showui.callLen === 11 && loc.showui.url === 0x2908b8 && loc.showui.getter === 0x1fe5e0 && loc.showui.requestStream === 0x181810 &&
         loc.showui.callStock === 'e851cd07004c89e7488b30' && loc.showui.callBytes === '4c89e7488d3524f0100090' &&
         showIs(loc.showui) === 'stock/stock', json(loc.showui));
+    ok('reference build: room for the phone card form in the log text (90 of its 164 bytes)', loc.showui.phoneOk === true && loc.showui.phoneLen === 90, json(loc.showui));
 } else {
     process.stdout.write('skip reference build: set CARPLAY_BIN to a copy of the unit\'s /usr/bin/carplay (carplay 22.28.3)\n');
 }
