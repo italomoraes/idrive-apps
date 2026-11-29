@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.18
+
 The turn card has a fifth choice, phone-compact: the phone's own turn card,
 smaller. CarPlay's patch asks the phone for it as for phone, with a smaller
 safe area (400x320 at 338,72), where the phone draws it on one line: the
