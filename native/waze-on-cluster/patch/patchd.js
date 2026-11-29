@@ -1788,7 +1788,8 @@ function planArgs(panel, mode, unproven) {
  * the cards ask for (carplay_patch.js cardWant): the map alone while the
  * turn card shows (--showui map), so the phone draws no turn card of its own
  * beside ours; the phone's own turn card for the turn card's phone and
- * phone-compact, the latter with a smaller safe area (PHONE_COMPACT_SAFE);
+ * phone-compact, each with its safe area from the top of the map
+ * (PHONE_SAFE, PHONE_COMPACT_SAFE);
  * else the URL with the arrival-time card; while the phone card test is on,
  * its form and safe area instead. */
 function cpShowUi(args) {

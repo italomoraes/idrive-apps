@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+The phone's own turn card sits at the top of the cluster map, out of the
+way of the map's middle: CarPlay's patch advertises safe areas that start
+at the top of the map for the turn card's phone (504x440 at 286,0, the
+arrival time where it was) and phone-compact (400x328 at 338,0, the
+arrival time just below the car's arrow).
+
 ## 0.14.18
 
 The turn card has a fifth choice, phone-compact: the phone's own turn card,

@@ -12,8 +12,9 @@
  * already has plans nothing; a patch that is off is left alone; the install
  * hook plans the URL the card asks for and never restarts carplay; the
  * Patch button and boot recovery plan that URL too. The phone's own card
- * plans the phone card form, on trial; its compact one the same with the
- * smaller safe area (PHONE_COMPACT_SAFE). The phone card test
+ * plans the phone card form with its safe area from the top of the map
+ * (PHONE_SAFE), on trial; its compact one with a smaller one
+ * (PHONE_COMPACT_SAFE). The phone card test
  * ({"cmd":"phone-card"}) is saved and planned the same way: top with the
  * phone card form, tall with the arrival-time card's URL and a safe area as
  * tall as the frame, on trial; off gives the turn card's form back; another
@@ -347,36 +348,41 @@ async function main() {
     ok('patch off, card top: the Patch button plans the map alone', rc.enabled === true && rc.args.slice(-2).join(' ') === '--showui map' &&
         planForm(planText()) === 'map' && r.state === 'patched' && r.mapurl === 'map-only' && !r.pending, JSON.stringify([r, rc && rc.args]));
 
-    /* The phone's own card: planned with the phone card form, carplay left
-     * running the plan it started with (no restart allowed here), on trial. */
+    /* The phone's own card: planned with the phone card form and its safe
+     * area from the top of the map (PHONE_SAFE), carplay left running the
+     * plan it started with (no restart allowed here), on trial. */
+    var showuiOf = function (args) { var i = args.indexOf('--showui'); return i >= 0 ? args[i + 1] : null; };
     r = await card('phone');
     rc = record();
-    ok('card phone: the plan asks for the phone\'s own turn card (--showui phone), on trial', !!rc && rc.args.slice(-2).join(' ') === '--showui phone' &&
+    ok('card phone: the plan asks for the phone\'s own turn card (--showui phone) and the safe area 504x440+286+0, on trial', !!rc &&
+        showuiOf(rc.args) === 'phone' && cpp.safeArg(rc.args) === '504x440+286+0' && cpp.PHONE_SAFE === '504x440+286+0' &&
         planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true, JSON.stringify(rc && rc.args));
     ok('card phone: armed for the next start', await armed());
-    ok('card phone: patched, mapurl phone-card once carplay runs it', (nextStart(), true) && (await status()).mapurl === 'phone-card');
+    nextStart();
+    r = await settled(await status());
+    ok('card phone: patched, mapurl phone-card, 504x440+286+0 advertised once carplay runs it', r.state === 'patched' &&
+        r.mapurl === 'phone-card' && r.safe === '504x440+286+0' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
 
     /* The phone's compact card: the same form with the smaller safe area,
-     * on trial; the phone's again gives the default safe area back. */
+     * on trial; the phone's again gives its own safe area back. */
     r = await card('phone-compact');
     rc = record();
-    ok('card phone-compact: the plan asks for the phone\'s own turn card (--showui phone) and the safe area 400x320+338+72, on trial', !!rc &&
-        rc.args.indexOf('--showui') >= 0 && rc.args[rc.args.indexOf('--showui') + 1] === 'phone' && cpp.safeArg(rc.args) === '400x320+338+72' &&
-        cpp.PHONE_COMPACT_SAFE === '400x320+338+72' && planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true,
-        JSON.stringify(rc && rc.args));
+    ok('card phone-compact: the plan asks for the phone\'s own turn card (--showui phone) and the safe area 400x328+338+0, on trial', !!rc &&
+        showuiOf(rc.args) === 'phone' && cpp.safeArg(rc.args) === '400x328+338+0' && cpp.PHONE_COMPACT_SAFE === '400x328+338+0' &&
+        planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true, JSON.stringify(rc && rc.args));
     ok('card phone-compact: armed for the next start', await armed());
     nextStart();
     r = await settled(await status());
-    ok('card phone-compact: patched, mapurl phone-card, 400x320+338+72 advertised once carplay runs it', r.state === 'patched' &&
-        r.mapurl === 'phone-card' && r.safe === '400x320+338+72' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
+    ok('card phone-compact: patched, mapurl phone-card, 400x328+338+0 advertised once carplay runs it', r.state === 'patched' &&
+        r.mapurl === 'phone-card' && r.safe === '400x328+338+0' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
     r = await card('phone');
     rc = record();
     ok('card phone after phone-compact: armed for the next start', await armed());
     nextStart();
     r = await settled(await status());
-    ok('card phone after phone-compact: the phone card form, the default safe area again', rc.args.slice(-2).join(' ') === '--showui phone' &&
-        cpp.safeArg(rc.args) === null && planForm(planText()) === 'phone' && r.state === 'patched' && r.mapurl === 'phone-card' &&
-        r.safe === '504x368+286+72' && !r.pending, JSON.stringify([rc.args, r]));
+    ok('card phone after phone-compact: the phone card form, its own safe area again', showuiOf(rc.args) === 'phone' &&
+        cpp.safeArg(rc.args) === '504x440+286+0' && planForm(planText()) === 'phone' && r.state === 'patched' && r.mapurl === 'phone-card' &&
+        r.safe === '504x440+286+0' && !r.pending, JSON.stringify([rc.args, r]));
     setCard('phone-compactx');
     ok('a saved value that is not phone-compact: off', cpp.turnCardWant().showui === 'eta' && cpp.turnCardWant().safe === null);
     r = await card('top');
@@ -392,10 +398,10 @@ async function main() {
     var rq = recovery.TARGETS.carplay.planArgs(null);
     setCard(null);
     var rb = recovery.TARGETS.carplay.planArgs(null);
-    ok('boot recovery\'s plan arguments: --showui map with the card on, phone for the phone\'s, with the smaller safe area for its compact one, ' +
-        'none without', ra.slice(-2).join(' ') === '--showui map' && rp.slice(-2).join(' ') === '--showui phone' && cpp.safeArg(rp) === null &&
-        rq[rq.indexOf('--showui') + 1] === 'phone' && cpp.safeArg(rq) === '400x320+338+72' && rb.indexOf('--showui') < 0 && cpp.safeArg(rb) === null,
-        JSON.stringify([ra, rp, rq, rb]));
+    ok('boot recovery\'s plan arguments: --showui map with the card on, phone with their safe areas for the phone\'s and its compact one, ' +
+        'none without', ra.slice(-2).join(' ') === '--showui map' && cpp.safeArg(ra) === null && showuiOf(rp) === 'phone' &&
+        cpp.safeArg(rp) === '504x440+286+0' && showuiOf(rq) === 'phone' && cpp.safeArg(rq) === '400x328+338+0' && rb.indexOf('--showui') < 0 &&
+        cpp.safeArg(rb) === null, JSON.stringify([ra, rp, rq, rb]));
 
     /* The phone card test where patchd may restart carplay. With no turn
      * card saved, off gives the arrival-time card's URL back. */

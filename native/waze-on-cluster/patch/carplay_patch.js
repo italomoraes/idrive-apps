@@ -966,28 +966,37 @@ function main() {
  * turn_card_state_file): a line `turn_card = off|bottom|top|phone|phone-compact`. */
 var TURN_CARD_STATE = process.env.WOC_TURN_CARD_STATE || '/var/opt/waze-on-cluster/state/turn-card.state.conf';
 
-/* The safe area the phone's compact card asks for: 400 by 320 pixels, at
- * the top of the default one and centred on it. The phone's card at the
- * top is as wide as the safe area, in a frame 41 % of its height
- * (phoneCardState); with this one the phone drew its card on one line, the
- * arrow and the distance (seen on a car with Waze; with the default safe
- * area the road shows too). */
-var PHONE_COMPACT_SAFE = '400x320+338+72';
+/* The safe areas the phone's own card asks for, from the top of the map
+ * (y 0) and centred where the default one is (x 538). The phone puts its
+ * card at the top of a frame that runs from the safe area's top to its
+ * bottom, 4 points (8 px) in where the area touches the top or the bottom
+ * of the screen, with the arrival time at the frame's bottom; the card is
+ * as wide as the area and 41 % of the frame's height (phoneCardState).
+ * PHONE_SAFE: the default's width, down to the default's bottom (y 440):
+ * the card at the top of the map, the arrival time where it always was, the
+ * card 177 px high. PHONE_COMPACT_SAFE: 400 by 328, a frame of 320 px,
+ * where the phone draws its card on one line, the arrow and the distance;
+ * the arrival time sits at its bottom (y 328), so a taller area, for an
+ * arrival time lower down, gives the card back its two lines. Seen on a car
+ * with Waze (2026-11-29, iOS 27.2.1). */
+var PHONE_SAFE = '504x440+286+0';
+var PHONE_COMPACT_SAFE = '400x328+338+0';
 
 /* What the app's turn card choice asks CarPlay's plan for: { showui, safe }
  * (cardWant). The ShowUI URL's form is 'map' while our card shows (bottom
  * or top), so the phone draws the map without a turn card of its own beside
  * ours; 'phone' while the choice is the phone's own card, which the phone
- * draws for any navigation app (phone, or phone-compact with the safe area
- * PHONE_COMPACT_SAFE); else 'eta'. safe null: the default. No choice saved,
- * or a file that does not read, is off, the shipped turn_card; any other
- * value is off too, as the render reads it (src/turn_card_setting.cpp). */
+ * draws for any navigation app (phone with the safe area PHONE_SAFE,
+ * phone-compact with PHONE_COMPACT_SAFE); else 'eta'. safe null: the
+ * default. No choice saved, or a file that does not read, is off, the
+ * shipped turn_card; any other value is off too, as the render reads it
+ * (src/turn_card_setting.cpp). */
 function turnCardWant(file) {
     var text, value = null;
     try { text = fs.readFileSync(file || TURN_CARD_STATE, 'utf8'); } catch (e) { return { showui: 'eta', safe: null }; }
     text.split('\n').forEach(function (l) { if (l.indexOf('turn_card = ') === 0) value = l.slice('turn_card = '.length); });
     if (value === 'bottom' || value === 'top') return { showui: 'map', safe: null };
-    if (value === 'phone') return { showui: 'phone', safe: null };
+    if (value === 'phone') return { showui: 'phone', safe: PHONE_SAFE };
     if (value === 'phone-compact') return { showui: 'phone', safe: PHONE_COMPACT_SAFE };
     return { showui: 'eta', safe: null };
 }
@@ -1128,7 +1137,7 @@ function foreignIn(target) {
  * apply wrote, for the tests' fixtures. */
 module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: parsePlan, overlay: overlay, againstPlan: againstPlan, planOf: planOf,
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
-    turnCardWant: turnCardWant, PHONE_COMPACT_SAFE: PHONE_COMPACT_SAFE, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
+    turnCardWant: turnCardWant, PHONE_SAFE: PHONE_SAFE, PHONE_COMPACT_SAFE: PHONE_COMPACT_SAFE, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
     phoneCard: phoneCard, phoneCardSafe: phoneCardSafe, phoneCardSafeNorm: phoneCardSafeNorm, safeArg: safeArg, cardWant: cardWant,
     withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
 

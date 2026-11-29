@@ -506,15 +506,28 @@ the arrival-time card. Seen on a car (2026-11-28, Waze and Google Maps on
 an iPhone with iOS 27.2.1): the card at the top of the safe area, as wide
 as it, and the arrival time at its bottom.
 
-The choice The phone's, compact (saved as `phone-compact`) plans the same
-form with a smaller safe area, 400x320 at 338,72 (`--safe 400x320+338+72`,
-`carplay_patch.js` `PHONE_COMPACT_SAFE`), which sets the card's size as
-the test's `safe` below does. Seen on a car (2026-11-29, Waze on an iPhone
-with iOS 27.2.1): the phone then draws its card on one line, the arrow and
-the distance without the road, 400 px wide, with the arrival time higher
-up, at the bottom of that safe area. The app counts that safe area as its
-own (no `Update needed`). The plans of both choices are on trial until
-they run healthy, as the test's are (below).
+The phone puts the card at the top of a frame that runs from the safe
+area's top to its bottom, 4 points (8 px) in where the area touches the
+top or the bottom of the screen, and the arrival time at the frame's
+bottom; the card is as wide as the area and 41 % of the frame's height (the
+test's `safe` below). With the 504x368 safe area at y 72, the card sits in
+the middle of the map, so the phone's choices advertise safe areas from the
+top of the map instead (`carplay_patch.js` `PHONE_SAFE` and
+`PHONE_COMPACT_SAFE`, centred where the default one is):
+
+- The phone's (`phone`): 504x440 at 286,0, down to the default one's
+  bottom: the card at the top of the map, 504x177 px, and the arrival time
+  where it always was.
+- The phone's, compact (`phone-compact`): 400x328 at 338,0, a frame of 320
+  px, where the phone draws its card on one line, the arrow and the
+  distance without the road, and the arrival time at the bottom of that
+  area, just below the car's arrow. A taller area, for an arrival time
+  lower down, gives the card back its two lines.
+
+Seen on a car with the phone card test's safe areas (2026-11-29, Waze on an
+iPhone with iOS 27.2.1). The app counts both safe areas as its own (no
+`Update needed`). The plans of both choices are on trial until they run
+healthy, as the test's are (below).
 
 An app's `{"cmd":"phone-card","value":...}` to patchd, a test, tries two
 ways round it, saved in `/var/opt/waze-on-cluster/phone-card.state.conf`

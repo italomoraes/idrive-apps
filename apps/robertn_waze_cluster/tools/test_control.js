@@ -45,7 +45,7 @@
  */
 const assert = require('assert');
 const fs = require('fs');
-const { WazeClusterControl, SIZE, SAFE, SAFE_COMPACT, ZOOM_STEP, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
+const { WazeClusterControl, SIZE, SAFE, SAFE_PHONE, SAFE_COMPACT, ZOOM_STEP, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
 const { LogsControl } = require('../src/logs_control.js');
 const { FakeRender, FakePatch, FakeLogs, RENDER_PAGE, RENDER_FPS } = require('./fakes.js');
 
@@ -626,14 +626,17 @@ test('an older full-frame safe area prompts CarPlay\'s Patch button, which write
     await until('applied again', () => patch.count('apply') === 2 && !patch.busy);
     assert.strictEqual(patch.safe, SAFE);
     await until('current again', () => c.statusText() === 'Status: Patched');
-    /* The smaller one CarPlay's patch writes for the phone's compact card: current. */
-    assert.strictEqual(SAFE_COMPACT, '400x320+338+72');
-    patch.safe = SAFE_COMPACT;
-    patch.announce('patched', 'high', null);
-    await until('the compact card\'s safe area', () => c.patchStatus.safe === SAFE_COMPACT);
-    await sleep(50);
-    assert.strictEqual(c.statusText(), 'Status: Patched', 'the compact card\'s safe area is current');
-    assert.strictEqual(c.canEnable(), false, 'no Patch button for it');
+    /* The ones CarPlay's patch writes for the phone's own card and its compact one,
+     * from the top of the map: current. */
+    assert.deepStrictEqual([SAFE_PHONE, SAFE_COMPACT], ['504x440+286+0', '400x328+338+0']);
+    for (const safe of [SAFE_PHONE, SAFE_COMPACT]) {
+        patch.safe = safe;
+        patch.announce('patched', 'high', null);
+        await until(`the safe area ${safe}`, () => c.patchStatus.safe === safe);
+        await sleep(50);
+        assert.strictEqual(c.statusText(), 'Status: Patched', `the phone card's safe area ${safe} is current`);
+        assert.strictEqual(c.canEnable(), false, `no Patch button for ${safe}`);
+    }
     c.close();
 });
 
