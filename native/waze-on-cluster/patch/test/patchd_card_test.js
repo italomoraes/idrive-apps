@@ -200,15 +200,17 @@ async function card(mode) {
     return status();
 }
 
-/* The phone card test set to value: patchd's reply, and the status once
- * whatever it started ends. */
-async function phoneCard(value) {
+/* The phone card test set to value (with the safe area safe, when given):
+ * patchd's reply, and the status once whatever it started ends. */
+async function phoneCard(value, safe) {
     var answer = await new Promise(function (resolve, reject) {
         var c = net.connect(SOCK), buf = '';
         var timer = setTimeout(function () { c.destroy(); reject(new Error('no phone-card-reply')); }, 30000);
         c.setEncoding('utf8');
         c.on('error', reject);
-        c.on('connect', function () { c.write(JSON.stringify({ cmd: 'phone-card', value: value }) + '\n'); });
+        c.on('connect', function () {
+            c.write(JSON.stringify(safe === undefined ? { cmd: 'phone-card', value: value } : { cmd: 'phone-card', value: value, safe: safe }) + '\n');
+        });
         c.on('data', function (d) {
             buf += d;
             var i;
@@ -373,8 +375,53 @@ async function main() {
     ok('phone card top, restart allowed: carplay killed and started, running the new plan', await diedWithin(dummy) === 'SIGKILL' &&
         started.some(function (l) { return /^start carplay\.service/.test(l); }) && memAgainst(planText()) === 'patched', JSON.stringify(started));
     r = await settled(pc.status);
-    ok('phone card top: patched, mapurl phone-card, the status says top', r.state === 'patched' && r.mapurl === 'phone-card' && r.phoneCard === 'top' && !r.pending,
-        JSON.stringify(r));
+    ok('phone card top: patched, mapurl phone-card, the status says top', r.state === 'patched' && r.mapurl === 'phone-card' && r.phoneCard === 'top' &&
+        r.phoneCardSafe === null && !r.pending, JSON.stringify(r));
+
+    /* top with a safe area: a smaller one gives the phone's card a smaller
+     * size. Saved and planned with it, written without leading zeros. */
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('top', '0400x368+338+72');
+    rc = record();
+    started = changes();
+    ok('phone card top with a safe area: saved as 400x368+338+72, planned with the phone card form and that safe area, on trial',
+        pc.reply.ok === true && pc.reply.value === 'top' && pc.reply.safe === '400x368+338+72' &&
+        fs.readFileSync(PHONE, 'utf8') === 'phone_card = top\nphone_card_safe = 400x368+338+72\n' &&
+        rc.args.indexOf('--showui') >= 0 && rc.args[rc.args.indexOf('--showui') + 1] === 'phone' && cpp.safeArg(rc.args) === '400x368+338+72' &&
+        planForm(planText()) === 'phone' && rc.trial === true, JSON.stringify([pc.reply, rc.args]));
+    ok('phone card top with a safe area, restart allowed: carplay killed and started', await diedWithin(dummy) === 'SIGKILL' &&
+        started.some(function (l) { return /^start carplay\.service/.test(l); }), JSON.stringify(started));
+    r = await settled(pc.status);
+    ok('phone card top with a safe area: patched, mapurl phone-card, 400x368+338+72 advertised, the status says top and the safe area',
+        r.state === 'patched' && r.mapurl === 'phone-card' && r.safe === '400x368+338+72' && r.phoneCard === 'top' &&
+        r.phoneCardSafe === '400x368+338+72' && !r.pending, JSON.stringify(r));
+    fs.writeFileSync(PHONE, 'phone_card = top\nphone_card_safe = 400x368+338+72\n');
+    var rs = recovery.TARGETS.carplay.planArgs(null);
+    ok('boot recovery\'s plan arguments: the test\'s safe area with top', rs.indexOf('--showui') >= 0 && rs[rs.indexOf('--showui') + 1] === 'phone' &&
+        cpp.safeArg(rs) === '400x368+338+72', JSON.stringify(rs));
+
+    /* Safe areas that are refused: nothing saved or planned. */
+    before = fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8');
+    var bad = [['top', '1000x368+100+72', /inside the 1088x480 frame/], ['top', '400x150+338+72', /at least 160/], ['top', '400x368', /WxH\+X\+Y/],
+        ['top', 400, /WxH\+X\+Y/], ['top', '400x368+338+72 --res stock', /WxH\+X\+Y/], ['tall', '400x368+338+72', /with top only/],
+        ['off', '400x368+338+72', /with top only/]];
+    for (var b = 0; b < bad.length; b++) {
+        pc = await phoneCard(bad[b][0], bad[b][1]);
+        ok('phone card ' + bad[b][0] + ' with safe ' + JSON.stringify(bad[b][1]) + ': refused, nothing saved or planned', pc.reply.ok === false &&
+            bad[b][2].test(pc.reply.reason) && fs.readFileSync(PHONE, 'utf8') === 'phone_card = top\nphone_card_safe = 400x368+338+72\n' &&
+            fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8') === before, JSON.stringify(pc.reply));
+    }
+    /* A saved safe area that does not read, or one saved without top, is not used. */
+    fs.writeFileSync(PHONE, 'phone_card = top\nphone_card_safe = 2000x368+0+0\n');
+    var w1 = cpp.cardWant(null, PHONE);
+    fs.writeFileSync(PHONE, 'phone_card = tall\nphone_card_safe = 400x368+338+72\n');
+    var w2 = cpp.cardWant(null, PHONE);
+    ok('a saved safe area out of range, or with tall, is not used', w1.showui === 'phone' && w1.safe === null && w2.showui === 'eta' &&
+        w2.safe === '504x480+286+0' && cpp.phoneCardSafe(PHONE) === null, JSON.stringify([w1, w2]));
+    fs.writeFileSync(PHONE, 'phone_card = top\nphone_card_safe = 400x368+338+72\n');
 
     dummy = dummyCarplay();
     setUnit(dummy.pid);

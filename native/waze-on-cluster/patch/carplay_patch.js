@@ -1012,15 +1012,41 @@ function withShowUi(args, form) {
  * where its rule finds room for it in the advertised geometry: top asks for
  * it at the top of the safe area (--showui phone); tall gives the safe area
  * the frame's whole height (PHONE_CARD_SAFE), room by the phone's own rule.
- * No choice saved, a file that does not read, or another value, is off. */
+ * No choice saved, a file that does not read, or another value, is off.
+ * With top, a line `phone_card_safe = WxH+X+Y` may set the safe area too
+ * (phoneCardSafeNorm): the phone's card at the top is as wide as the safe
+ * area (up to 300 points) and 41 % of its height, so a smaller safe area
+ * gives a smaller card (iOS 27.2.1, CPSInstrumentClusterCardViewController
+ * _setupConstraintsForPlatterView and _setupConstraintsForTurnCard). */
 var PHONE_CARD_STATE = process.env.WOC_PHONE_CARD_STATE || '/var/opt/waze-on-cluster/phone-card.state.conf';
 var PHONE_CARD_SAFE = '504x480+286+0';
-function phoneCard(file) {
-    var text, value = null;
-    try { text = fs.readFileSync(file || PHONE_CARD_STATE, 'utf8'); } catch (e) { return 'off'; }
-    text.split('\n').forEach(function (l) { if (l.indexOf('phone_card = ') === 0) value = l.slice('phone_card = '.length); });
-    return value === 'top' || value === 'tall' ? value : 'off';
+/* The smallest side of a safe area the test may ask for, in pixels. */
+var PHONE_SAFE_MIN = 160;
+/* A safe area for the test, as "WxH+X+Y" with no leading zeros: inside the
+ * default frame (RES_DEFAULT), each side at least PHONE_SAFE_MIN; else
+ * null. */
+function phoneCardSafeNorm(s) {
+    var m = /^([0-9]{1,4})x([0-9]{1,4})\+([0-9]{1,4})\+([0-9]{1,4})$/.exec(typeof s === 'string' ? s : '');
+    if (!m) return null;
+    var w = parseInt(m[1], 10), h = parseInt(m[2], 10), x = parseInt(m[3], 10), y = parseInt(m[4], 10);
+    if (w < PHONE_SAFE_MIN || h < PHONE_SAFE_MIN || x + w > RES_DEFAULT.w || y + h > RES_DEFAULT.h) return null;
+    return w + 'x' + h + '+' + x + '+' + y;
 }
+/* The saved test: { value: off | top | tall, safe: the safe area saved with
+ * top (phoneCardSafeNorm), else null }. */
+function phoneCardState(file) {
+    var text, value = null, safe = null;
+    try { text = fs.readFileSync(file || PHONE_CARD_STATE, 'utf8'); } catch (e) { return { value: 'off', safe: null }; }
+    text.split('\n').forEach(function (l) {
+        if (l.indexOf('phone_card = ') === 0) value = l.slice('phone_card = '.length);
+        else if (l.indexOf('phone_card_safe = ') === 0) safe = phoneCardSafeNorm(l.slice('phone_card_safe = '.length));
+    });
+    if (value !== 'top' && value !== 'tall') return { value: 'off', safe: null };
+    return { value: value, safe: value === 'top' ? safe : null };
+}
+function phoneCard(file) { return phoneCardState(file).value; }
+/* The safe area the test asks for with top, or null (the default). */
+function phoneCardSafe(file) { return phoneCardState(file).safe; }
 
 /* The safe area a plan's arguments ask for (--safe), or null for the
  * default. */
@@ -1031,12 +1057,13 @@ function safeArg(args) {
 
 /* What the cards ask CarPlay's plan for: { showui, safe } (safe null: the
  * default). The phone card test's while it is on (top: the phone's card
- * form; tall: the URL with the arrival-time card and PHONE_CARD_SAFE), else
- * the turn card's form (turnCardShowUi) and the default safe area. */
+ * form, with the safe area saved with it or the default; tall: the URL with
+ * the arrival-time card and PHONE_CARD_SAFE), else the turn card's form
+ * (turnCardShowUi) and the default safe area. */
 function cardWant(turnFile, phoneFile) {
-    var ph = phoneCard(phoneFile);
-    if (ph === 'top') return { showui: 'phone', safe: null };
-    if (ph === 'tall') return { showui: 'eta', safe: PHONE_CARD_SAFE };
+    var ph = phoneCardState(phoneFile);
+    if (ph.value === 'top') return { showui: 'phone', safe: ph.safe };
+    if (ph.value === 'tall') return { showui: 'eta', safe: PHONE_CARD_SAFE };
     return { showui: turnCardShowUi(turnFile), safe: null };
 }
 
@@ -1089,7 +1116,7 @@ function foreignIn(target) {
 module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: parsePlan, overlay: overlay, againstPlan: againstPlan, planOf: planOf,
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
     turnCardShowUi: turnCardShowUi, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
-    phoneCard: phoneCard, safeArg: safeArg, cardWant: cardWant, withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE,
-    PHONE_CARD_SAFE: PHONE_CARD_SAFE };
+    phoneCard: phoneCard, phoneCardSafe: phoneCardSafe, phoneCardSafeNorm: phoneCardSafeNorm, safeArg: safeArg, cardWant: cardWant,
+    withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
 
 if (require.main === module) main();

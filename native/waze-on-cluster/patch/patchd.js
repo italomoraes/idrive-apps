@@ -41,13 +41,16 @@
  *                                   on, is planned again with the ShowUI URL the
  *                                   card asks for, and carplay restarted where
  *                                   patchd may (cardSync)
- *                  {"cmd":"phone-card","value":"off"|"top"|"tall"}
+ *                  {"cmd":"phone-card","value":"off"|"top"|"tall"[,"safe":"WxH+X+Y"]}
  *                                   the phone card test (carplay_patch.js
  *                                   phoneCard): saved, then CarPlay's patch
  *                                   follows it as it follows the turn card
  *                                   (cardSync), until a turn-card ends it;
- *                                   phone-card-reply carries ok, value or
- *                                   reason
+ *                                   safe, with top only, is the safe area to
+ *                                   advertise (phoneCardSafeNorm), which sets
+ *                                   the size of the phone's card;
+ *                                   phone-card-reply carries ok, value and
+ *                                   safe (null: the default), or reason
  *                  {"cmd":"reboot"} activate a deferred patch with a normal
  *                                   head-unit restart through NSM (so carplay
  *                                   and aapd next start from the patched
@@ -116,7 +119,8 @@
  *                    (chosen), densities [min, max, step], changeAt (while a
  *                    density or card change is refused: when one is taken
  *                    again), error (why the last Android Auto change failed)}
- *                    phoneCard: the phone card test, off | top | tall
+ *                    phoneCard: the phone card test, off | top | tall, and
+ *                    phoneCardSafe: the safe area saved with top, else null
  *                    busy: carplay | aa | restart while an operation runs, else null
  *                    restart: {state: idle | restarting | failed, code (when
  *                    failed: refused, stayed or error), reason, possibleAt
@@ -1088,7 +1092,7 @@ function status(extra, aaExtra) {
         readAaState(function (aa) {
             var cpBusy = busy === 'carplay';
             var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safe, mapurl: st.mapurl,
-                        phoneCard: require('./carplay_patch.js').phoneCard(),
+                        phoneCard: require('./carplay_patch.js').phoneCard(), phoneCardSafe: require('./carplay_patch.js').phoneCardSafe(),
                         removable: !!(st.restorable || st.removable), busy: busy || (rebooting ? 'restart' : null), restart: restartMsg() };
             if (!cpBusy && st.reason) msg.reason = st.reason;
             if (!cpBusy && st.carplay) msg.carplay = st.carplay;
@@ -2387,19 +2391,28 @@ function endPhoneCardTest() {
     }
 }
 
-/* {"cmd":"phone-card","value":...}: the phone card test's choice saved
- * (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's patch
- * follows it (cardSync). The reply follows the write. */
+/* {"cmd":"phone-card","value":...[,"safe":...]}: the phone card test's
+ * choice saved (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's
+ * patch follows it (cardSync). A safe area goes with top only, and only one
+ * phoneCardSafeNorm takes. The reply follows the write. */
 function phoneCardCmd(msg, sock) {
-    var p = require('./carplay_patch.js'), v = msg.value;
+    var p = require('./carplay_patch.js'), v = msg.value, safe = null;
     if (v !== 'off' && v !== 'top' && v !== 'tall') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be off, top or tall' }); return; }
-    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = ' + v + '\n'); } catch (e) {
+    if (msg.safe !== undefined && msg.safe !== null) {
+        if (v !== 'top') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'safe goes with top only' }); return; }
+        safe = p.phoneCardSafeNorm(msg.safe);
+        if (!safe) {
+            reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'safe must be WxH+X+Y inside the 1088x480 frame, each side at least ' + p.PHONE_SAFE_MIN });
+            return;
+        }
+    }
+    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = ' + v + '\n' + (safe ? 'phone_card_safe = ' + safe + '\n' : '')); } catch (e) {
         try { fs.unlinkSync(p.PHONE_CARD_STATE + '.tmp'); } catch (e2) {}
         reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'not saved: ' + e.message });
         return;
     }
-    log('phone card test: ' + v);
-    reply(sock, { ev: 'phone-card-reply', ok: true, value: v });
+    log('phone card test: ' + v + (safe ? ', safe area ' + safe : ''));
+    reply(sock, { ev: 'phone-card-reply', ok: true, value: v, safe: safe });
     cardAsked = true;
     cardSync();
     status();

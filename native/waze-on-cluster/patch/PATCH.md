@@ -518,7 +518,16 @@ app's Turn card changes, which ends it:
   call site is the same. A build whose log text has a NUL, the start of
   another string or a RELA addend in those last 26 bytes gets the other
   forms but not this one (`plan --showui phone` refuses), and a dynamic
-  relocation over them likewise.
+  relocation over them likewise. With `"safe":"WxH+X+Y"` (top only: inside
+  the 1088x480 frame, each side at least 160, saved as a second line
+  `phone_card_safe = WxH+X+Y`), the plan advertises that safe area too
+  (`--safe`), which sets the card's size: at the top, the phone makes its
+  card as wide as the safe area (up to 300 points) and 41 % of its height,
+  with the arrival time at the safe area's bottom, as wide as the card; the
+  arrow and the letters keep their size (iOS 27.2.1, CarPlaySupport,
+  `-[CPSInstrumentClusterCardViewController _setupConstraintsForPlatterView]`
+  and `_setupConstraintsForTurnCard`). On the default 504x368 that is a card
+  of 504x151 px. As with `tall`, the app shows `Status: Update needed`.
 - `tall`: the URL with the arrival-time card, and the safe area as tall as
   the frame (`--safe 504x480+286+0`), where the phone's own rule finds room
   for its card at its usual size. The app then shows `Status: Update needed`
@@ -532,8 +541,9 @@ button, an install, boot recovery's plan and the command itself, carplay
 restarted where patchd may. Its plans are on trial until they run healthy,
 as they differ from the last proven one in more than the turn card's URL.
 `status` shows the top form as `showui: PATCHED, PHONE CARD (…)`, `verify`
-as `ShowUI URL phone card`, and patchd reports `mapurl: "phone-card"` and
-`phoneCard` (`off`, `top` or `tall`) in its status. Only the in-memory plan
+as `ShowUI URL phone card`, and patchd reports `mapurl: "phone-card"`,
+`phoneCard` (`off`, `top` or `tall`) and `phoneCardSafe` (the safe area
+saved with top, else null) in its status. Only the in-memory plan
 writes this form; no release writes it to the file.
 
 **Found by** requestStream (Edit 3's "Found by"). Not applicable to a build
