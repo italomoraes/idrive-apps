@@ -227,6 +227,15 @@ async function phoneCard(value, safe) {
     return { reply: answer, status: await status() };
 }
 
+/* A change carplay could not be restarted for, armed for its next start:
+ * true once its marker is written (for up to 5 s), so that nextStart(),
+ * which clears it, comes after it. card()'s status can come before that
+ * write on a slow machine. */
+async function armed() {
+    for (var i = 0; i < 200 && !fs.existsSync(PENDING); i++) await sleep(25);
+    return fs.existsSync(PENDING);
+}
+
 /* The status once patchd has settled what a change started: r again until
  * it is patched with nothing pending, for up to 5 s. card()'s status can come
  * while a restart it set off is still under way on a slow machine. */
@@ -344,6 +353,7 @@ async function main() {
     rc = record();
     ok('card phone: the plan asks for the phone\'s own turn card (--showui phone), on trial', !!rc && rc.args.slice(-2).join(' ') === '--showui phone' &&
         planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true, JSON.stringify(rc && rc.args));
+    ok('card phone: armed for the next start', await armed());
     ok('card phone: patched, mapurl phone-card once carplay runs it', (nextStart(), true) && (await status()).mapurl === 'phone-card');
 
     /* The phone's compact card: the same form with the smaller safe area,
@@ -354,14 +364,16 @@ async function main() {
         rc.args.indexOf('--showui') >= 0 && rc.args[rc.args.indexOf('--showui') + 1] === 'phone' && cpp.safeArg(rc.args) === '400x320+338+72' &&
         cpp.PHONE_COMPACT_SAFE === '400x320+338+72' && planForm(planText()) === 'phone' && rc.enabled === true && rc.trial === true,
         JSON.stringify(rc && rc.args));
+    ok('card phone-compact: armed for the next start', await armed());
     nextStart();
-    r = await status();
+    r = await settled(await status());
     ok('card phone-compact: patched, mapurl phone-card, 400x320+338+72 advertised once carplay runs it', r.state === 'patched' &&
         r.mapurl === 'phone-card' && r.safe === '400x320+338+72' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
     r = await card('phone');
     rc = record();
+    ok('card phone after phone-compact: armed for the next start', await armed());
     nextStart();
-    r = await status();
+    r = await settled(await status());
     ok('card phone after phone-compact: the phone card form, the default safe area again', rc.args.slice(-2).join(' ') === '--showui phone' &&
         cpp.safeArg(rc.args) === null && planForm(planText()) === 'phone' && r.state === 'patched' && r.mapurl === 'phone-card' &&
         r.safe === '504x368+286+72' && !r.pending, JSON.stringify([rc.args, r]));
