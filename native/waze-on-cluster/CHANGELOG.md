@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.17
+
 The phone card test takes a safe area with `top`
 (`{"cmd":"phone-card","value":"top","safe":"WxH+X+Y"}`), to try a smaller
 phone turn card: at the top of the map, the phone makes its card as wide as
