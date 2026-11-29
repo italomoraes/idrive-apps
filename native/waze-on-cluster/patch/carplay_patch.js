@@ -963,20 +963,33 @@ function main() {
 /* ---- the ShowUI URL and the turn card ---- */
 
 /* Where the render keeps the app's turn card choice (waze-on-cluster.conf's
- * turn_card_state_file): a line `turn_card = off|bottom|top|phone`. */
+ * turn_card_state_file): a line `turn_card = off|bottom|top|phone|phone-compact`. */
 var TURN_CARD_STATE = process.env.WOC_TURN_CARD_STATE || '/var/opt/waze-on-cluster/state/turn-card.state.conf';
 
-/* The ShowUI URL's form the turn card asks for: 'map' while the card shows
- * (bottom or top), so the phone draws the map without a turn card of its
- * own beside ours; 'phone' while the choice is the phone's own card, which
- * the phone draws for any navigation app; else 'eta'. No choice saved, or a
- * file that does not read, is off, the shipped turn_card; any other value is
- * off too, as the render reads it (src/turn_card_setting.cpp). */
-function turnCardShowUi(file) {
+/* The safe area the phone's compact card asks for: 400 by 320 pixels, at
+ * the top of the default one and centred on it. The phone's card at the
+ * top is as wide as the safe area, in a frame 41 % of its height
+ * (phoneCardState); with this one the phone drew its card on one line, the
+ * arrow and the distance (seen on a car with Waze; with the default safe
+ * area the road shows too). */
+var PHONE_COMPACT_SAFE = '400x320+338+72';
+
+/* What the app's turn card choice asks CarPlay's plan for: { showui, safe }
+ * (cardWant). The ShowUI URL's form is 'map' while our card shows (bottom
+ * or top), so the phone draws the map without a turn card of its own beside
+ * ours; 'phone' while the choice is the phone's own card, which the phone
+ * draws for any navigation app (phone, or phone-compact with the safe area
+ * PHONE_COMPACT_SAFE); else 'eta'. safe null: the default. No choice saved,
+ * or a file that does not read, is off, the shipped turn_card; any other
+ * value is off too, as the render reads it (src/turn_card_setting.cpp). */
+function turnCardWant(file) {
     var text, value = null;
-    try { text = fs.readFileSync(file || TURN_CARD_STATE, 'utf8'); } catch (e) { return 'eta'; }
+    try { text = fs.readFileSync(file || TURN_CARD_STATE, 'utf8'); } catch (e) { return { showui: 'eta', safe: null }; }
     text.split('\n').forEach(function (l) { if (l.indexOf('turn_card = ') === 0) value = l.slice('turn_card = '.length); });
-    return value === 'bottom' || value === 'top' ? 'map' : value === 'phone' ? 'phone' : 'eta';
+    if (value === 'bottom' || value === 'top') return { showui: 'map', safe: null };
+    if (value === 'phone') return { showui: 'phone', safe: null };
+    if (value === 'phone-compact') return { showui: 'phone', safe: PHONE_COMPACT_SAFE };
+    return { showui: 'eta', safe: null };
 }
 
 /* The ShowUI URL's form a plan's arguments ask for: 'map', 'phone' or
@@ -1058,13 +1071,13 @@ function safeArg(args) {
 /* What the cards ask CarPlay's plan for: { showui, safe } (safe null: the
  * default). The phone card test's while it is on (top: the phone's card
  * form, with the safe area saved with it or the default; tall: the URL with
- * the arrival-time card and PHONE_CARD_SAFE), else the turn card's form
- * (turnCardShowUi) and the default safe area. */
+ * the arrival-time card and PHONE_CARD_SAFE), else the turn card's
+ * (turnCardWant). */
 function cardWant(turnFile, phoneFile) {
     var ph = phoneCardState(phoneFile);
     if (ph.value === 'top') return { showui: 'phone', safe: ph.safe };
     if (ph.value === 'tall') return { showui: 'eta', safe: PHONE_CARD_SAFE };
-    return { showui: turnCardShowUi(turnFile), safe: null };
+    return turnCardWant(turnFile);
 }
 
 /* The plan's arguments `args` with the ShowUI URL's form and the safe area
@@ -1115,7 +1128,7 @@ function foreignIn(target) {
  * apply wrote, for the tests' fixtures. */
 module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: parsePlan, overlay: overlay, againstPlan: againstPlan, planOf: planOf,
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
-    turnCardShowUi: turnCardShowUi, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
+    turnCardWant: turnCardWant, PHONE_COMPACT_SAFE: PHONE_COMPACT_SAFE, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
     phoneCard: phoneCard, phoneCardSafe: phoneCardSafe, phoneCardSafeNorm: phoneCardSafeNorm, safeArg: safeArg, cardWant: cardWant,
     withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
 

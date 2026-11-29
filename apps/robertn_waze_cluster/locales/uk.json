@@ -17,6 +17,7 @@
     "Below the arrow": "Під стрілкою",
     "At the top": "Угорі",
     "The phone's": "Від телефона",
+    "The phone's, compact": "Від телефона, компактна",
     "Show an example": "Показати приклад",
     "Example street": "Вулиця для прикладу",
     "Save logs": "Зберегти журнали",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Наша картка наступного маневру видна під стрілкою карти.",
     "Our card with the next turn shows at the top of the map.": "Наша картка наступного маневру видна вгорі карти.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Картка повороту самого телефона видна вгорі карти в будь-якому навігаторі, зокрема Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Картка повороту самого телефона, менша, вгорі карти: в один рядок стрілка й відстань.",
     "Position": "Положення"
   }
 }

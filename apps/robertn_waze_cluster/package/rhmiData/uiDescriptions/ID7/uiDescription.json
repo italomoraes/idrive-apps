@@ -315,6 +315,16 @@
                 "value": "The phone's",
                 "type": "Text"
               }
+            },
+            {
+              "ItemText": {
+                "value": "The phone's, compact",
+                "type": "Text"
+              },
+              "ItemSelectionText": {
+                "value": "The phone's, compact",
+                "type": "Text"
+              }
             }
           ]
         },

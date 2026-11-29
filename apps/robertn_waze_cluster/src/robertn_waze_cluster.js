@@ -724,7 +724,7 @@ class WazeClusterApp extends OnlineApp {
         this._setSelected(GUIDE_NAME, !!hide && !unavailable);
         const card = TURN_CARD_MODES.indexOf(c.turnCard());
         this._writeCell(TURN_CARD_NAME, 'HeaderText', t('Position'), 'Text');
-        [t('Off'), t('Below the arrow'), t('At the top'), t("The phone's")].forEach((text, row) => {
+        [t('Off'), t('Below the arrow'), t('At the top'), t("The phone's"), t("The phone's, compact")].forEach((text, row) => {
             const shown = row === 0 && card < 0 ? '\u2014' : text;
             this._writeCell(TURN_CARD_NAME, 'ItemText', shown, 'Text', row);
             this._writeCell(TURN_CARD_NAME, 'ItemSelectionText', shown, 'Text', row);

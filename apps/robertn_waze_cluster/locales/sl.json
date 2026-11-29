@@ -17,6 +17,7 @@
     "Below the arrow": "Pod puščico",
     "At the top": "Zgoraj",
     "The phone's": "Od telefona",
+    "The phone's, compact": "Od telefona, kompaktna",
     "Show an example": "Prikaži primer",
     "Example street": "Primer ulice",
     "Save logs": "Shrani dnevnike",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Naša kartica z naslednjim zavojem se prikaže pod puščico zemljevida.",
     "Our card with the next turn shows at the top of the map.": "Naša kartica z naslednjim zavojem se prikaže na vrhu zemljevida.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Lastna kartica zavoja telefona se prikaže na vrhu zemljevida v vsaki navigacijski aplikaciji, tudi v Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Lastna kartica zavoja telefona, manjša, na vrhu zemljevida: v eni vrstici puščica in razdalja.",
     "Position": "Položaj"
   }
 }

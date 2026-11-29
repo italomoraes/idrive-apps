@@ -17,6 +17,7 @@
     "Below the arrow": "Under pilen",
     "At the top": "Øverst",
     "The phone's": "Telefonens",
+    "The phone's, compact": "Telefonens, kompakt",
     "Show an example": "Vis et eksempel",
     "Example street": "Eksempelgade",
     "Save logs": "Gem logfiler",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Vores kort med næste sving vises under kortets pil.",
     "Our card with the next turn shows at the top of the map.": "Vores kort med næste sving vises øverst på kortet.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kortet, i enhver navigationsapp, også Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonens eget svingkort, mindre, øverst på kortet: på én linje, pilen og afstanden.",
     "Position": "Placering"
   }
 }

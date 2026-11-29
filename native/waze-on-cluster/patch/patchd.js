@@ -38,8 +38,9 @@
  *                                   plan it again (one change per DENSITY_SPACING_MS)
  *                  {"cmd":"turn-card"}  the app's turn card changed (the render
  *                                   saves it): CarPlay's patch in memory, when
- *                                   on, is planned again with the ShowUI URL the
- *                                   card asks for, and carplay restarted where
+ *                                   on, is planned again with the ShowUI URL and
+ *                                   safe area the card asks for (carplay_patch.js
+ *                                   turnCardWant), and carplay restarted where
  *                                   patchd may (cardSync)
  *                  {"cmd":"phone-card","value":"off"|"top"|"tall"[,"safe":"WxH+X+Y"]}
  *                                   the phone card test (carplay_patch.js
@@ -763,7 +764,8 @@ function editState(text, known) {
     /* The URL edits (map URL, ShowUI URL): 'eta' (the ShowUI URL with
      * the arrival-time card), 'map-only' (the ShowUI URL asking for the
      * map alone, while the turn card is on), 'phone-card' (the ShowUI URL
-     * asking for the phone's own turn card, the phone card test's top),
+     * asking for the phone's own turn card: the turn card's phone or
+     * phone-compact, or the phone card test's top),
      * 'map' (the map URL alone, on
      * a build without the ShowUI URL edit), 'no-eta' (either in a form
      * CarPlay's Patch button replaces or completes), 'off', or null where
@@ -1785,8 +1787,10 @@ function planArgs(panel, mode, unproven) {
 /* CarPlay's plan arguments with the ShowUI URL's form and the safe area
  * the cards ask for (carplay_patch.js cardWant): the map alone while the
  * turn card shows (--showui map), so the phone draws no turn card of its own
- * beside ours, else the URL with the arrival-time card; while the phone card
- * test is on, its form and safe area instead. */
+ * beside ours; the phone's own turn card for the turn card's phone and
+ * phone-compact, the latter with a smaller safe area (PHONE_COMPACT_SAFE);
+ * else the URL with the arrival-time card; while the phone card test is on,
+ * its form and safe area instead. */
 function cpShowUi(args) {
     return require('./carplay_patch.js').withCard(args);
 }

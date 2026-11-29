@@ -17,6 +17,7 @@
     "Below the arrow": "Okun altında",
     "At the top": "Üstte",
     "The phone's": "Telefonun",
+    "The phone's, compact": "Telefonun, kompakt",
     "Show an example": "Örnek göster",
     "Example street": "Örnek sokak",
     "Save logs": "Günlükleri kaydet",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Bir sonraki dönüşü gösteren kartımız haritanın okunun altında görünür.",
     "Our card with the next turn shows at the top of the map.": "Bir sonraki dönüşü gösteren kartımız haritanın üstünde görünür.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonun kendi dönüş kartı, Waze dahil her navigasyon uygulamasında haritanın üstünde görünür.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonun kendi dönüş kartı, daha küçük, haritanın üstünde: tek satırda ok ve mesafe.",
     "Position": "Konum"
   }
 }

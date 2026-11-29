@@ -17,6 +17,7 @@
     "Below the arrow": "Abaixo da seta",
     "At the top": "No topo",
     "The phone's": "Do telemóvel",
+    "The phone's, compact": "Do telemóvel, compacto",
     "Show an example": "Mostrar um exemplo",
     "Example street": "Rua de exemplo",
     "Save logs": "Guardar registos",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "O nosso cartão com a próxima manobra aparece abaixo da seta do mapa.",
     "Our card with the next turn shows at the top of the map.": "O nosso cartão com a próxima manobra aparece no topo do mapa.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O cartão do próprio telemóvel aparece no topo do mapa, em qualquer app de navegação, incluindo o Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "O cartão do próprio telemóvel, mais pequeno, no topo do mapa: numa linha, a seta e a distância.",
     "Position": "Posição"
   }
 }

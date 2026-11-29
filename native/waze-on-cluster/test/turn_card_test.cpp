@@ -261,6 +261,18 @@ int main()
                                                              std::string(s.name()) == "phone" && !s.drawn());
     }
     ok("after a restart: phone, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Phone);
+    {
+        TurnCardSetting s("off", path);
+        ok("the app's phone-compact: saved, none of ours drawn", s.set("phone-compact") && s.mode() == TurnCardSetting::PhoneCompact &&
+                                                                     std::string(s.name()) == "phone-compact" && !s.drawn());
+        ok("phone-compact's prefix or case: refused, nothing changed", !s.set("phone-") && !s.set("phone-Compact") && !s.set("phonecompact") &&
+                                                                           s.mode() == TurnCardSetting::PhoneCompact);
+    }
+    ok("after a restart: phone-compact, over the configuration's top",
+       TurnCardSetting("top", path).mode() == TurnCardSetting::PhoneCompact);
+    ok("the configuration's phone-compact: none of ours drawn",
+       TurnCardSetting("phone-compact", "/nonexistent/woc-turn-card").mode() == TurnCardSetting::PhoneCompact &&
+           !TurnCardSetting("phone-compact", "/nonexistent/woc-turn-card").drawn());
     std::ofstream(path) << "turn_card = sideways\n";
     ok("a saved value that is none of them: off", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
     std::ofstream(path) << "garbage\n";

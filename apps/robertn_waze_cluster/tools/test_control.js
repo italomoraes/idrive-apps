@@ -45,7 +45,7 @@
  */
 const assert = require('assert');
 const fs = require('fs');
-const { WazeClusterControl, SIZE, SAFE, ZOOM_STEP, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
+const { WazeClusterControl, SIZE, SAFE, SAFE_COMPACT, ZOOM_STEP, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
 const { LogsControl } = require('../src/logs_control.js');
 const { FakeRender, FakePatch, FakeLogs, RENDER_PAGE, RENDER_FPS } = require('./fakes.js');
 
@@ -626,6 +626,14 @@ test('an older full-frame safe area prompts CarPlay\'s Patch button, which write
     await until('applied again', () => patch.count('apply') === 2 && !patch.busy);
     assert.strictEqual(patch.safe, SAFE);
     await until('current again', () => c.statusText() === 'Status: Patched');
+    /* The smaller one CarPlay's patch writes for the phone's compact card: current. */
+    assert.strictEqual(SAFE_COMPACT, '400x320+338+72');
+    patch.safe = SAFE_COMPACT;
+    patch.announce('patched', 'high', null);
+    await until('the compact card\'s safe area', () => c.patchStatus.safe === SAFE_COMPACT);
+    await sleep(50);
+    assert.strictEqual(c.statusText(), 'Status: Patched', 'the compact card\'s safe area is current');
+    assert.strictEqual(c.canEnable(), false, 'no Patch button for it');
     c.close();
 });
 
@@ -1269,8 +1277,13 @@ test('the turn card: patchd told once the render shows the new choice, so CarPla
     await until('the phone\'s', () => c.turnCard() === 'phone');
     await until('patchd told', () => patch.count('turn-card') === 3);
     assert.strictEqual(c.canShowTurnCardExample(), false, 'no example of ours while the phone\'s card shows');
+    /* its compact one: patchd told too, no example either */
     c.nextTurnCard();
-    await until('off after the phone\'s', () => c.turnCard() === 'off');
+    await until('the phone\'s, compact', () => c.turnCard() === 'phone-compact');
+    await until('patchd told', () => patch.count('turn-card') === 4);
+    assert.strictEqual(c.canShowTurnCardExample(), false, 'no example of ours while the phone\'s compact card shows');
+    c.nextTurnCard();
+    await until('off after the phone\'s compact one', () => c.turnCard() === 'off');
     c.close();
 });
 

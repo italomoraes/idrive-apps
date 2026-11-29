@@ -196,7 +196,7 @@ class FakeRender extends LineServer {
             this.cluster = Number(msg.on);
             this._broadcast(this._status());
         }
-        if (msg.cmd === 'turn_card' && ['off', 'bottom', 'top', 'phone'].indexOf(msg.mode) >= 0 && this.turnCard) {
+        if (msg.cmd === 'turn_card' && ['off', 'bottom', 'top', 'phone', 'phone-compact'].indexOf(msg.mode) >= 0 && this.turnCard) {
             this.turnCard = msg.mode;
             this._broadcast(this._status());
         }

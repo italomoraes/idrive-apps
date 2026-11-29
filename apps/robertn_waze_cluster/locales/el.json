@@ -17,6 +17,7 @@
     "Below the arrow": "Κάτω από το βέλος",
     "At the top": "Στο πάνω μέρος",
     "The phone's": "Του τηλεφώνου",
+    "The phone's, compact": "Του τηλεφώνου, συμπαγής",
     "Show an example": "Εμφάνιση παραδείγματος",
     "Example street": "Οδός παραδείγματος",
     "Save logs": "Αποθήκευση αρχείων",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται κάτω από το βέλος του χάρτη.",
     "Our card with the next turn shows at the top of the map.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται στο πάνω μέρος του χάρτη.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Η κάρτα στροφής του τηλεφώνου εμφανίζεται στο πάνω μέρος του χάρτη, σε κάθε εφαρμογή πλοήγησης, και στο Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Η κάρτα στροφής του τηλεφώνου, μικρότερη, στο πάνω μέρος του χάρτη: σε μία γραμμή, το βέλος και η απόσταση.",
     "Position": "Θέση"
   }
 }

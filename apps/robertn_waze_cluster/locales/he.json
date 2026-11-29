@@ -17,6 +17,7 @@
     "Below the arrow": "מתחת לחץ",
     "At the top": "למעלה",
     "The phone's": "של הטלפון",
+    "The phone's, compact": "של הטלפון, קומפקטי",
     "Show an example": "הצג דוגמה",
     "Example street": "רחוב לדוגמה",
     "Save logs": "שמירת יומנים",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "הכרטיס שלנו עם הפנייה הבאה מוצג מתחת לחץ של המפה.",
     "Our card with the next turn shows at the top of the map.": "הכרטיס שלנו עם הפנייה הבאה מוצג בראש המפה.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו מוצג בראש המפה, בכל אפליקציית ניווט, כולל Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "כרטיס הפניות של הטלפון עצמו, קטן יותר, בראש המפה: בשורה אחת, החץ והמרחק.",
     "Position": "מיקום"
   }
 }

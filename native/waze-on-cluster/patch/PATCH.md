@@ -506,6 +506,16 @@ the arrival-time card. Seen on a car (2026-11-28, Waze and Google Maps on
 an iPhone with iOS 27.2.1): the card at the top of the safe area, as wide
 as it, and the arrival time at its bottom.
 
+The choice The phone's, compact (saved as `phone-compact`) plans the same
+form with a smaller safe area, 400x320 at 338,72 (`--safe 400x320+338+72`,
+`carplay_patch.js` `PHONE_COMPACT_SAFE`), which sets the card's size as
+the test's `safe` below does. Seen on a car (2026-11-29, Waze on an iPhone
+with iOS 27.2.1): the phone then draws its card on one line, the arrow and
+the distance without the road, 400 px wide, with the arrival time higher
+up, at the bottom of that safe area. The app counts that safe area as its
+own (no `Update needed`). The plans of both choices are on trial until
+they run healthy, as the test's are (below).
+
 An app's `{"cmd":"phone-card","value":...}` to patchd, a test, tries two
 ways round it, saved in `/var/opt/waze-on-cluster/phone-card.state.conf`
 and taking the place of the turn card's form while it is on, until the

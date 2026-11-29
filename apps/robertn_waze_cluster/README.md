@@ -75,7 +75,9 @@ shows a picture and a few lines saying what the row does.
   no turn card of its own on the cluster map (Apple Maps does). **The
   phone's** shows none of ours and the iPhone's own turn card instead, at
   the top of the map, for any navigation app, Waze included, with the
-  arrival time below. Changing it reconnects CarPlay.
+  arrival time below. **The phone's, compact** shows it smaller, on one
+  line: the arrow and the distance, without the road. Changing it
+  reconnects CarPlay.
 - **Show an example:** an example of our turn card on the cluster for 10
   seconds, to see where it sits.
 

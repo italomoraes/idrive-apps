@@ -98,9 +98,9 @@ const RETRY_MS = 1000;
 const ZOOM_STEP = 10;
 /* The turn card over the map: where the render draws it, or 'phone' for
  * none of ours and the phone's own instead (CarPlay's patch asks the phone
- * for it), in the order the app's list shows them, and how long the example
- * stays. */
-const TURN_CARD_MODES = ['off', 'bottom', 'top', 'phone'];
+ * for it), 'phone-compact' for the phone's smaller (SAFE_COMPACT), in the
+ * order the app's list shows them, and how long the example stays. */
+const TURN_CARD_MODES = ['off', 'bottom', 'top', 'phone', 'phone-compact'];
 const TURN_CARD_EXAMPLE_MS = 10000;
 /* Why a restart failed, by patchd's code (English keys of src/i18n.js). */
 const RESTART_FAILED = { refused: 'not accepted', stayed: 'the head unit stayed on', error: 'command failed' };
@@ -110,6 +110,9 @@ const SIZE = '1088x480';
 /* The safe area CarPlay's Patch button writes: where the phone keeps its guidance UI,
  * inside the part of the map the gauges leave visible. */
 const SAFE = '504x368+286+72';
+/* The one CarPlay's patch writes for the turn card's phone-compact (waze-on-cluster's
+ * carplay_patch.js PHONE_COMPACT_SAFE): smaller, so the phone's own card is. */
+const SAFE_COMPACT = '400x320+338+72';
 /* The HUD map's size: HUD_STEP_PCT steps from HUD_MIN_PCT to HUD_MAX_PCT (85 %, the widest the HUD shows
  * whole), HUD_SIZE_STEPS of them. Standard (0) counts as HUD_STANDARD_PCT, about what the fitted box is. */
 const HUD_MIN_PCT = 30, HUD_MAX_PCT = 85, HUD_STEP_PCT = 5, HUD_STANDARD_PCT = 57;
@@ -705,17 +708,17 @@ class WazeClusterControl extends EventEmitter {
     }
 
     /* A patch other than the one CarPlay's Patch button writes: another capture sink,
-     * panel, size or safe area, from an older app, or the cluster map URL without
-     * the arrival-time card. */
+     * panel, size or safe area (SAFE, or SAFE_COMPACT, the turn card's phone-compact),
+     * from an older app, or the cluster map URL without the arrival-time card. */
     _outdated(ps) {
         return !!((ps.mode && ps.mode !== 'avb') || (ps.panel && ps.panel !== 'high') ||
-            (ps.res && ps.res !== SIZE) || (ps.safe && ps.safe !== SAFE) || ps.mapurl === 'no-eta');
+            (ps.res && ps.res !== SIZE) || (ps.safe && ps.safe !== SAFE && ps.safe !== SAFE_COMPACT) || ps.mapurl === 'no-eta');
     }
 
     /* ---- the turn card over the map ---- */
     /* Where the render draws the turn card, as it last said: 'off',
-     * 'bottom', 'top' or 'phone'; null while it has not (not connected, or a
-     * tool without the card). */
+     * 'bottom', 'top', 'phone' or 'phone-compact'; null while it has not
+     * (not connected, or a tool without the card). */
     turnCard() {
         const v = this.renderStatus && this.renderStatus.turn_card;
         return TURN_CARD_MODES.indexOf(v) >= 0 ? v : null;
@@ -1168,5 +1171,5 @@ class WazeClusterControl extends EventEmitter {
 module.exports = {
     WazeClusterControl, LineSocket,
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
-    SIZE, SAFE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, TURN_CARD_MODES
+    SIZE, SAFE, SAFE_COMPACT, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, TURN_CARD_MODES
 };

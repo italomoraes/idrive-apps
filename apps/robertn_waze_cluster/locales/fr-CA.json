@@ -17,6 +17,7 @@
     "Below the arrow": "Sous la flèche",
     "At the top": "En haut",
     "The phone's": "Du téléphone",
+    "The phone's, compact": "Du téléphone, compacte",
     "Show an example": "Afficher un exemple",
     "Example street": "Rue exemple",
     "Save logs": "Enregistrer les journaux",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Notre carte de la prochaine manœuvre s'affiche sous la flèche de la carte.",
     "Our card with the next turn shows at the top of the map.": "Notre carte de la prochaine manœuvre s'affiche en haut de la carte.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La carte de virage du téléphone s'affiche en haut de la carte, pour toute app de navigation, Waze compris.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La carte de virage du téléphone, plus petite, en haut de la carte : sur une ligne, la flèche et la distance.",
     "Position": "Position"
   }
 }

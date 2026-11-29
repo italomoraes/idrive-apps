@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Turn card's Position has a fifth choice, The phone's, compact: the iPhone's
+own turn card, smaller, on one line with the arrow and the distance.
+
 ## 0.6.21
 
 Turn card's Position has a fourth choice, The phone's: none of our card,

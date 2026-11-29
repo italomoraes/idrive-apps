@@ -21,6 +21,7 @@ module.exports = [
    "Below the arrow": "أسفل السهم",
    "At the top": "في الأعلى",
    "The phone's": "من الهاتف",
+   "The phone's, compact": "من الهاتف، مصغّرة",
    "Show an example": "عرض مثال",
    "Example street": "شارع تجريبي",
    "Save logs": "حفظ السجلات",
@@ -133,6 +134,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "تظهر بطاقتنا للانعطاف التالي أسفل سهم الخريطة.",
    "Our card with the next turn shows at the top of the map.": "تظهر بطاقتنا للانعطاف التالي أعلى الخريطة.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "تظهر بطاقة الانعطاف الخاصة بالهاتف أعلى الخريطة، لأي تطبيق ملاحة، بما فيه Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "بطاقة الانعطاف الخاصة بالهاتف، أصغر، أعلى الخريطة: في سطر واحد، السهم والمسافة.",
    "Position": "الموضع"
   }
  },
@@ -156,6 +158,7 @@ module.exports = [
    "Below the arrow": "Pod šipkou",
    "At the top": "Nahoře",
    "The phone's": "Z telefonu",
+   "The phone's, compact": "Z telefonu, kompaktní",
    "Show an example": "Zobrazit příklad",
    "Example street": "Ukázková ulice",
    "Save logs": "Uložit protokoly",
@@ -268,6 +271,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Naše karta s dalším odbočením se zobrazí pod šipkou mapy.",
    "Our card with the next turn shows at the top of the map.": "Naše karta s dalším odbočením se zobrazí nahoře na mapě.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastní karta odbočení telefonu se zobrazí nahoře na mapě, v každé navigační aplikaci, i ve Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Vlastní karta odbočení telefonu, menší, nahoře na mapě: na jednom řádku šipka a vzdálenost.",
    "Position": "Poloha"
   }
  },
@@ -291,6 +295,7 @@ module.exports = [
    "Below the arrow": "Under pilen",
    "At the top": "Øverst",
    "The phone's": "Telefonens",
+   "The phone's, compact": "Telefonens, kompakt",
    "Show an example": "Vis et eksempel",
    "Example street": "Eksempelgade",
    "Save logs": "Gem logfiler",
@@ -403,6 +408,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Vores kort med næste sving vises under kortets pil.",
    "Our card with the next turn shows at the top of the map.": "Vores kort med næste sving vises øverst på kortet.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kortet, i enhver navigationsapp, også Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonens eget svingkort, mindre, øverst på kortet: på én linje, pilen og afstanden.",
    "Position": "Placering"
   }
  },
@@ -426,6 +432,7 @@ module.exports = [
    "Below the arrow": "Unter dem Pfeil",
    "At the top": "Oben",
    "The phone's": "Vom Telefon",
+   "The phone's, compact": "Vom Telefon, kompakt",
    "Show an example": "Beispiel anzeigen",
    "Example street": "Beispielstraße",
    "Save logs": "Protokolle speichern",
@@ -538,6 +545,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Unsere Karte mit dem nächsten Abbiegen erscheint unter dem Pfeil der Karte.",
    "Our card with the next turn shows at the top of the map.": "Unsere Karte mit dem nächsten Abbiegen erscheint oben auf der Karte.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Die eigene Abbiegekarte des Telefons erscheint oben auf der Karte, in jeder Navi-App, auch Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Die eigene Abbiegekarte des Telefons, kleiner, oben auf der Karte: in einer Zeile Pfeil und Entfernung.",
    "Position": "Position"
   }
  },
@@ -561,6 +569,7 @@ module.exports = [
    "Below the arrow": "Κάτω από το βέλος",
    "At the top": "Στο πάνω μέρος",
    "The phone's": "Του τηλεφώνου",
+   "The phone's, compact": "Του τηλεφώνου, συμπαγής",
    "Show an example": "Εμφάνιση παραδείγματος",
    "Example street": "Οδός παραδείγματος",
    "Save logs": "Αποθήκευση αρχείων",
@@ -673,6 +682,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται κάτω από το βέλος του χάρτη.",
    "Our card with the next turn shows at the top of the map.": "Η κάρτα μας με την επόμενη στροφή εμφανίζεται στο πάνω μέρος του χάρτη.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Η κάρτα στροφής του τηλεφώνου εμφανίζεται στο πάνω μέρος του χάρτη, σε κάθε εφαρμογή πλοήγησης, και στο Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Η κάρτα στροφής του τηλεφώνου, μικρότερη, στο πάνω μέρος του χάρτη: σε μία γραμμή, το βέλος και η απόσταση.",
    "Position": "Θέση"
   }
  },
@@ -696,6 +706,7 @@ module.exports = [
    "Below the arrow": "Debajo de la flecha",
    "At the top": "Arriba",
    "The phone's": "Del teléfono",
+   "The phone's, compact": "Del teléfono, compacta",
    "Show an example": "Mostrar un ejemplo",
    "Example street": "Calle de ejemplo",
    "Save logs": "Guardar registros",
@@ -808,6 +819,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Nuestra tarjeta con la próxima maniobra aparece debajo de la flecha del mapa.",
    "Our card with the next turn shows at the top of the map.": "Nuestra tarjeta con la próxima maniobra aparece arriba del mapa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La tarjeta de giro propia del teléfono aparece arriba del mapa, en cualquier app de navegación, Waze incluida.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La tarjeta de giro propia del teléfono, más pequeña, arriba del mapa: en una línea, la flecha y la distancia.",
    "Position": "Posición"
   }
  },
@@ -831,6 +843,7 @@ module.exports = [
    "Below the arrow": "Debajo de la flecha",
    "At the top": "Arriba",
    "The phone's": "Del teléfono",
+   "The phone's, compact": "Del teléfono, compacta",
    "Show an example": "Mostrar un ejemplo",
    "Example street": "Calle de ejemplo",
    "Save logs": "Guardar registros",
@@ -943,6 +956,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Nuestra tarjeta con la próxima maniobra aparece debajo de la flecha del mapa.",
    "Our card with the next turn shows at the top of the map.": "Nuestra tarjeta con la próxima maniobra aparece arriba del mapa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La tarjeta de giro propia del teléfono aparece arriba del mapa, en cualquier app de navegación, Waze incluida.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La tarjeta de giro propia del teléfono, más pequeña, arriba del mapa: en una línea, la flecha y la distancia.",
    "Position": "Posición"
   }
  },
@@ -966,6 +980,7 @@ module.exports = [
    "Below the arrow": "Nuolen alla",
    "At the top": "Ylhäällä",
    "The phone's": "Puhelimen",
+   "The phone's, compact": "Puhelimen, kompakti",
    "Show an example": "Näytä esimerkki",
    "Example street": "Esimerkkikatu",
    "Save logs": "Tallenna lokit",
@@ -1078,6 +1093,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Korttimme seuraavasta käännöksestä näkyy kartan nuolen alla.",
    "Our card with the next turn shows at the top of the map.": "Korttimme seuraavasta käännöksestä näkyy kartan yläreunassa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Puhelimen oma kääntymiskortti näkyy kartan yläreunassa missä tahansa navigointisovelluksessa, myös Wazessa.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Puhelimen oma kääntymiskortti pienempänä kartan yläreunassa: yhdellä rivillä nuoli ja etäisyys.",
    "Position": "Sijainti"
   }
  },
@@ -1101,6 +1117,7 @@ module.exports = [
    "Below the arrow": "Sous la flèche",
    "At the top": "En haut",
    "The phone's": "Du téléphone",
+   "The phone's, compact": "Du téléphone, compacte",
    "Show an example": "Afficher un exemple",
    "Example street": "Rue exemple",
    "Save logs": "Enregistrer les journaux",
@@ -1213,6 +1230,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Notre carte de la prochaine manœuvre s'affiche sous la flèche de la carte.",
    "Our card with the next turn shows at the top of the map.": "Notre carte de la prochaine manœuvre s'affiche en haut de la carte.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La carte de virage du téléphone s'affiche en haut de la carte, pour toute app de navigation, Waze compris.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La carte de virage du téléphone, plus petite, en haut de la carte : sur une ligne, la flèche et la distance.",
    "Position": "Position"
   }
  },
@@ -1236,6 +1254,7 @@ module.exports = [
    "Below the arrow": "Sous la flèche",
    "At the top": "En haut",
    "The phone's": "Du téléphone",
+   "The phone's, compact": "Du téléphone, compacte",
    "Show an example": "Afficher un exemple",
    "Example street": "Rue exemple",
    "Save logs": "Enregistrer les journaux",
@@ -1348,6 +1367,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Notre carte de la prochaine manœuvre s'affiche sous la flèche de la carte.",
    "Our card with the next turn shows at the top of the map.": "Notre carte de la prochaine manœuvre s'affiche en haut de la carte.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La carte de virage du téléphone s'affiche en haut de la carte, pour toute app de navigation, Waze compris.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La carte de virage du téléphone, plus petite, en haut de la carte : sur une ligne, la flèche et la distance.",
    "Position": "Position"
   }
  },
@@ -1371,6 +1391,7 @@ module.exports = [
    "Below the arrow": "מתחת לחץ",
    "At the top": "למעלה",
    "The phone's": "של הטלפון",
+   "The phone's, compact": "של הטלפון, קומפקטי",
    "Show an example": "הצג דוגמה",
    "Example street": "רחוב לדוגמה",
    "Save logs": "שמירת יומנים",
@@ -1483,6 +1504,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "הכרטיס שלנו עם הפנייה הבאה מוצג מתחת לחץ של המפה.",
    "Our card with the next turn shows at the top of the map.": "הכרטיס שלנו עם הפנייה הבאה מוצג בראש המפה.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו מוצג בראש המפה, בכל אפליקציית ניווט, כולל Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "כרטיס הפניות של הטלפון עצמו, קטן יותר, בראש המפה: בשורה אחת, החץ והמרחק.",
    "Position": "מיקום"
   }
  },
@@ -1506,6 +1528,7 @@ module.exports = [
    "Below the arrow": "A nyíl alatt",
    "At the top": "Felül",
    "The phone's": "A telefoné",
+   "The phone's, compact": "A telefoné, kompakt",
    "Show an example": "Példa megjelenítése",
    "Example street": "Példa utca",
    "Save logs": "Naplók mentése",
@@ -1618,6 +1641,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "A következő kanyar kártyánk a térkép nyila alatt jelenik meg.",
    "Our card with the next turn shows at the top of the map.": "A következő kanyar kártyánk a térkép tetején jelenik meg.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "A telefon saját kanyarkártyája a térkép tetején jelenik meg, bármely navigációs appban, a Waze-ben is.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "A telefon saját kanyarkártyája kisebben, a térkép tetején: egy sorban a nyíl és a távolság.",
    "Position": "Pozíció"
   }
  },
@@ -1641,6 +1665,7 @@ module.exports = [
    "Below the arrow": "Di bawah panah",
    "At the top": "Di atas",
    "The phone's": "Dari ponsel",
+   "The phone's, compact": "Dari ponsel, ringkas",
    "Show an example": "Tampilkan contoh",
    "Example street": "Jalan contoh",
    "Save logs": "Simpan log",
@@ -1753,6 +1778,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Kartu kami dengan belokan berikutnya tampil di bawah panah peta.",
    "Our card with the next turn shows at the top of the map.": "Kartu kami dengan belokan berikutnya tampil di bagian atas peta.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Kartu belok milik ponsel tampil di bagian atas peta, untuk aplikasi navigasi apa pun, termasuk Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Kartu belok milik ponsel, lebih kecil, di bagian atas peta: dalam satu baris, panah dan jaraknya.",
    "Position": "Posisi"
   }
  },
@@ -1776,6 +1802,7 @@ module.exports = [
    "Below the arrow": "Sotto la freccia",
    "At the top": "In alto",
    "The phone's": "Del telefono",
+   "The phone's, compact": "Del telefono, compatta",
    "Show an example": "Mostra un esempio",
    "Example street": "Via di esempio",
    "Save logs": "Salva log",
@@ -1888,6 +1915,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "La nostra scheda con la prossima svolta appare sotto la freccia della mappa.",
    "Our card with the next turn shows at the top of the map.": "La nostra scheda con la prossima svolta appare in cima alla mappa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "La scheda di svolta del telefono appare in cima alla mappa, per qualsiasi app di navigazione, Waze compreso.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "La scheda di svolta del telefono, più piccola, in cima alla mappa: su una riga, la freccia e la distanza.",
    "Position": "Posizione"
   }
  },
@@ -1911,6 +1939,7 @@ module.exports = [
    "Below the arrow": "矢印の下",
    "At the top": "上部",
    "The phone's": "スマートフォン",
+   "The phone's, compact": "スマートフォン（コンパクト）",
    "Show an example": "例を表示",
    "Example street": "サンプル通り",
    "Save logs": "ログを保存",
@@ -2023,6 +2052,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "次の進路のカードを地図の矢印の下に出します。",
    "Our card with the next turn shows at the top of the map.": "次の進路のカードを地図の上部に出します。",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "スマートフォン自身の進路カードを地図の上部に出します。Wazeを含むどのナビアプリでも使えます。",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "スマートフォン自身の進路カードを小さくして地図の上部に出します。矢印と距離を1行で表示します。",
    "Position": "位置"
   }
  },
@@ -2046,6 +2076,7 @@ module.exports = [
    "Below the arrow": "화살표 아래",
    "At the top": "상단",
    "The phone's": "휴대폰",
+   "The phone's, compact": "휴대폰(컴팩트)",
    "Show an example": "예시 표시",
    "Example street": "예시 도로",
    "Save logs": "로그 저장",
@@ -2158,6 +2189,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "다음 회전 카드가 지도 화살표 아래에 표시됩니다.",
    "Our card with the next turn shows at the top of the map.": "다음 회전 카드가 지도 상단에 표시됩니다.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "휴대폰 자체의 방향 안내 카드가 지도 상단에 표시됩니다. Waze를 포함한 모든 내비게이션 앱에서 작동합니다.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "휴대폰 자체의 방향 안내 카드가 더 작게 지도 상단에 표시됩니다. 화살표와 거리만 한 줄로 보입니다.",
    "Position": "위치"
   }
  },
@@ -2181,6 +2213,7 @@ module.exports = [
    "Below the arrow": "Under pilen",
    "At the top": "Øverst",
    "The phone's": "Telefonens",
+   "The phone's, compact": "Telefonens, kompakt",
    "Show an example": "Vis et eksempel",
    "Example street": "Eksempelgate",
    "Save logs": "Lagre logger",
@@ -2293,6 +2326,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Vårt kort med neste sving vises under kartets pil.",
    "Our card with the next turn shows at the top of the map.": "Vårt kort med neste sving vises øverst på kartet.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kartet, i alle navigasjonsapper, også Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonens eget svingkort, mindre, øverst på kartet: på én linje, pilen og avstanden.",
    "Position": "Plassering"
   }
  },
@@ -2318,6 +2352,7 @@ module.exports = [
    "Below the arrow": "Onder de pijl",
    "At the top": "Bovenaan",
    "The phone's": "Van de telefoon",
+   "The phone's, compact": "Van de telefoon, compact",
    "Show an example": "Voorbeeld tonen",
    "Example street": "Voorbeeldstraat",
    "Save logs": "Logs opslaan",
@@ -2430,6 +2465,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Onze kaart met de volgende afslag verschijnt onder de pijl van de kaart.",
    "Our card with the next turn shows at the top of the map.": "Onze kaart met de volgende afslag verschijnt bovenaan de kaart.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "De eigen afslagkaart van de telefoon verschijnt bovenaan de kaart, in elke navigatie-app, ook Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "De eigen afslagkaart van de telefoon, kleiner, bovenaan de kaart: op één regel de pijl en de afstand.",
    "Position": "Positie"
   }
  },
@@ -2453,6 +2489,7 @@ module.exports = [
    "Below the arrow": "Pod strzałką",
    "At the top": "Na górze",
    "The phone's": "Z telefonu",
+   "The phone's, compact": "Z telefonu, kompaktowa",
    "Show an example": "Pokaż przykład",
    "Example street": "Przykładowa ulica",
    "Save logs": "Zapisz logi",
@@ -2565,6 +2602,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Nasza karta z następnym manewrem pokazuje się pod strzałką mapy.",
    "Our card with the next turn shows at the top of the map.": "Nasza karta z następnym manewrem pokazuje się na górze mapy.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Własna karta manewrów telefonu pokazuje się na górze mapy, w każdej aplikacji nawigacyjnej, także w Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Własna karta manewrów telefonu, mniejsza, na górze mapy: w jednym wierszu strzałka i odległość.",
    "Position": "Pozycja"
   }
  },
@@ -2588,6 +2626,7 @@ module.exports = [
    "Below the arrow": "Abaixo da seta",
    "At the top": "No topo",
    "The phone's": "Do celular",
+   "The phone's, compact": "Do celular, compacto",
    "Show an example": "Mostrar um exemplo",
    "Example street": "Rua de exemplo",
    "Save logs": "Salvar registros",
@@ -2700,6 +2739,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "O nosso card com a próxima manobra aparece abaixo da seta do mapa.",
    "Our card with the next turn shows at the top of the map.": "O nosso card com a próxima manobra aparece no topo do mapa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O card do próprio celular aparece no topo do mapa, em qualquer app de navegação, até no Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "O card do próprio celular, menor, no topo do mapa: em uma linha, a seta e a distância.",
    "Position": "Posição"
   }
  },
@@ -2723,6 +2763,7 @@ module.exports = [
    "Below the arrow": "Abaixo da seta",
    "At the top": "No topo",
    "The phone's": "Do telemóvel",
+   "The phone's, compact": "Do telemóvel, compacto",
    "Show an example": "Mostrar um exemplo",
    "Example street": "Rua de exemplo",
    "Save logs": "Guardar registos",
@@ -2835,6 +2876,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "O nosso cartão com a próxima manobra aparece abaixo da seta do mapa.",
    "Our card with the next turn shows at the top of the map.": "O nosso cartão com a próxima manobra aparece no topo do mapa.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "O cartão do próprio telemóvel aparece no topo do mapa, em qualquer app de navegação, incluindo o Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "O cartão do próprio telemóvel, mais pequeno, no topo do mapa: numa linha, a seta e a distância.",
    "Position": "Posição"
   }
  },
@@ -2858,6 +2900,7 @@ module.exports = [
    "Below the arrow": "Sub săgeată",
    "At the top": "Sus",
    "The phone's": "Al telefonului",
+   "The phone's, compact": "Al telefonului, compact",
    "Show an example": "Arată un exemplu",
    "Example street": "Stradă exemplu",
    "Save logs": "Salvare jurnale",
@@ -2970,6 +3013,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Cardul nostru cu virajul următor apare sub săgeata hărții.",
    "Our card with the next turn shows at the top of the map.": "Cardul nostru cu virajul următor apare în partea de sus a hărții.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Cardul de viraj propriu al telefonului apare în partea de sus a hărții, în orice aplicație de navigație, inclusiv Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Cardul de viraj propriu al telefonului, mai mic, în partea de sus a hărții: pe un rând, săgeata și distanța.",
    "Position": "Poziție"
   }
  },
@@ -2993,6 +3037,7 @@ module.exports = [
    "Below the arrow": "Под стрелкой",
    "At the top": "Вверху",
    "The phone's": "От телефона",
+   "The phone's, compact": "От телефона, компактная",
    "Show an example": "Показать пример",
    "Example street": "Улица для примера",
    "Save logs": "Сохранить журналы",
@@ -3105,6 +3150,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Наша карточка следующего манёвра видна под стрелкой карты.",
    "Our card with the next turn shows at the top of the map.": "Наша карточка следующего манёвра видна вверху карты.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Карточка поворота самого телефона видна вверху карты в любом навигаторе, включая Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Карточка поворота самого телефона, поменьше, вверху карты: в одну строку стрелка и расстояние.",
    "Position": "Положение"
   }
  },
@@ -3128,6 +3174,7 @@ module.exports = [
    "Below the arrow": "Pod šípkou",
    "At the top": "Hore",
    "The phone's": "Z telefónu",
+   "The phone's, compact": "Z telefónu, kompaktná",
    "Show an example": "Zobraziť príklad",
    "Example street": "Ukážková ulica",
    "Save logs": "Uložiť záznamy",
@@ -3240,6 +3287,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Naša karta s ďalším odbočením sa zobrazí pod šípkou mapy.",
    "Our card with the next turn shows at the top of the map.": "Naša karta s ďalším odbočením sa zobrazí hore na mape.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastná karta odbočenia telefónu sa zobrazí hore na mape v každej navigačnej aplikácii, aj vo Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Vlastná karta odbočenia telefónu, menšia, hore na mape: v jednom riadku šípka a vzdialenosť.",
    "Position": "Poloha"
   }
  },
@@ -3263,6 +3311,7 @@ module.exports = [
    "Below the arrow": "Pod puščico",
    "At the top": "Zgoraj",
    "The phone's": "Od telefona",
+   "The phone's, compact": "Od telefona, kompaktna",
    "Show an example": "Prikaži primer",
    "Example street": "Primer ulice",
    "Save logs": "Shrani dnevnike",
@@ -3375,6 +3424,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Naša kartica z naslednjim zavojem se prikaže pod puščico zemljevida.",
    "Our card with the next turn shows at the top of the map.": "Naša kartica z naslednjim zavojem se prikaže na vrhu zemljevida.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Lastna kartica zavoja telefona se prikaže na vrhu zemljevida v vsaki navigacijski aplikaciji, tudi v Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Lastna kartica zavoja telefona, manjša, na vrhu zemljevida: v eni vrstici puščica in razdalja.",
    "Position": "Položaj"
   }
  },
@@ -3398,6 +3448,7 @@ module.exports = [
    "Below the arrow": "Under pilen",
    "At the top": "Överst",
    "The phone's": "Telefonens",
+   "The phone's, compact": "Telefonens, kompakt",
    "Show an example": "Visa ett exempel",
    "Example street": "Exempelgata",
    "Save logs": "Spara loggar",
@@ -3510,6 +3561,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Vårt kort med nästa sväng visas under kartans pil.",
    "Our card with the next turn shows at the top of the map.": "Vårt kort med nästa sväng visas överst på kartan.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svängkort visas överst på kartan, i alla navigeringsappar, även Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonens eget svängkort, mindre, överst på kartan: på en rad, pilen och avståndet.",
    "Position": "Position"
   }
  },
@@ -3533,6 +3585,7 @@ module.exports = [
    "Below the arrow": "ใต้ลูกศร",
    "At the top": "ด้านบน",
    "The phone's": "ของโทรศัพท์",
+   "The phone's, compact": "ของโทรศัพท์ แบบย่อ",
    "Show an example": "แสดงตัวอย่าง",
    "Example street": "ถนนตัวอย่าง",
    "Save logs": "บันทึกล็อก",
@@ -3645,6 +3698,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "การ์ดเลี้ยวถัดไปของเราแสดงใต้ลูกศรของแผนที่",
    "Our card with the next turn shows at the top of the map.": "การ์ดเลี้ยวถัดไปของเราแสดงด้านบนของแผนที่",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เองแสดงด้านบนแผนที่ ในแอปนำทางใดก็ได้ รวมถึง Waze",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เอง ขนาดเล็กลง ด้านบนแผนที่: บรรทัดเดียว มีลูกศรและระยะทาง",
    "Position": "ตำแหน่ง"
   }
  },
@@ -3668,6 +3722,7 @@ module.exports = [
    "Below the arrow": "Okun altında",
    "At the top": "Üstte",
    "The phone's": "Telefonun",
+   "The phone's, compact": "Telefonun, kompakt",
    "Show an example": "Örnek göster",
    "Example street": "Örnek sokak",
    "Save logs": "Günlükleri kaydet",
@@ -3780,6 +3835,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Bir sonraki dönüşü gösteren kartımız haritanın okunun altında görünür.",
    "Our card with the next turn shows at the top of the map.": "Bir sonraki dönüşü gösteren kartımız haritanın üstünde görünür.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonun kendi dönüş kartı, Waze dahil her navigasyon uygulamasında haritanın üstünde görünür.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonun kendi dönüş kartı, daha küçük, haritanın üstünde: tek satırda ok ve mesafe.",
    "Position": "Konum"
   }
  },
@@ -3803,6 +3859,7 @@ module.exports = [
    "Below the arrow": "Під стрілкою",
    "At the top": "Угорі",
    "The phone's": "Від телефона",
+   "The phone's, compact": "Від телефона, компактна",
    "Show an example": "Показати приклад",
    "Example street": "Вулиця для прикладу",
    "Save logs": "Зберегти журнали",
@@ -3915,6 +3972,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Наша картка наступного маневру видна під стрілкою карти.",
    "Our card with the next turn shows at the top of the map.": "Наша картка наступного маневру видна вгорі карти.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Картка повороту самого телефона видна вгорі карти в будь-якому навігаторі, зокрема Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Картка повороту самого телефона, менша, вгорі карти: в один рядок стрілка й відстань.",
    "Position": "Положення"
   }
  },
@@ -3938,6 +3996,7 @@ module.exports = [
    "Below the arrow": "Dưới mũi tên",
    "At the top": "Ở trên cùng",
    "The phone's": "Của điện thoại",
+   "The phone's, compact": "Của điện thoại, thu gọn",
    "Show an example": "Hiện ví dụ",
    "Example street": "Đường ví dụ",
    "Save logs": "Lưu nhật ký",
@@ -4050,6 +4109,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "Thẻ rẽ tiếp theo của chúng tôi hiện dưới mũi tên của bản đồ.",
    "Our card with the next turn shows at the top of the map.": "Thẻ rẽ tiếp theo của chúng tôi hiện ở trên cùng bản đồ.",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Thẻ chỉ hướng riêng của điện thoại hiện ở trên cùng bản đồ, trong mọi ứng dụng dẫn đường, kể cả Waze.",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Thẻ chỉ hướng riêng của điện thoại, nhỏ hơn, ở trên cùng bản đồ: trên một dòng, mũi tên và khoảng cách.",
    "Position": "Vị trí"
   }
  },
@@ -4075,6 +4135,7 @@ module.exports = [
    "Below the arrow": "箭头下方",
    "At the top": "顶部",
    "The phone's": "手机的",
+   "The phone's, compact": "手机的（紧凑）",
    "Show an example": "显示示例",
    "Example street": "示例街道",
    "Save logs": "保存日志",
@@ -4187,6 +4248,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "我们的下一个转向卡片显示在地图箭头下方。",
    "Our card with the next turn shows at the top of the map.": "我们的下一个转向卡片显示在地图顶部。",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手机自带的转向卡片显示在地图顶部，适用于任何导航应用，包括 Waze。",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "手机自带的转向卡片，更小，显示在地图顶部：一行显示箭头和距离。",
    "Position": "位置"
   }
  },
@@ -4212,6 +4274,7 @@ module.exports = [
    "Below the arrow": "箭頭下方",
    "At the top": "頂部",
    "The phone's": "手機的",
+   "The phone's, compact": "手機的（精簡）",
    "Show an example": "顯示範例",
    "Example street": "範例街道",
    "Save logs": "儲存記錄檔",
@@ -4324,6 +4387,7 @@ module.exports = [
    "Our card with the next turn shows below the map's arrow.": "我們的下一個轉彎卡片顯示在地圖箭頭下方。",
    "Our card with the next turn shows at the top of the map.": "我們的下一個轉彎卡片顯示在地圖頂部。",
    "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手機自帶的轉向卡片顯示在地圖頂部，適用於任何導航應用程式，包括 Waze。",
+   "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "手機自帶的轉向卡片，較小，顯示在地圖頂部：一行顯示箭頭和距離。",
    "Position": "位置"
   }
  }

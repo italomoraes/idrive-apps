@@ -17,6 +17,7 @@
     "Below the arrow": "Pod šipkou",
     "At the top": "Nahoře",
     "The phone's": "Z telefonu",
+    "The phone's, compact": "Z telefonu, kompaktní",
     "Show an example": "Zobrazit příklad",
     "Example street": "Ukázková ulice",
     "Save logs": "Uložit protokoly",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Naše karta s dalším odbočením se zobrazí pod šipkou mapy.",
     "Our card with the next turn shows at the top of the map.": "Naše karta s dalším odbočením se zobrazí nahoře na mapě.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastní karta odbočení telefonu se zobrazí nahoře na mapě, v každé navigační aplikaci, i ve Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Vlastní karta odbočení telefonu, menší, nahoře na mapě: na jednom řádku šipka a vzdálenost.",
     "Position": "Poloha"
   }
 }

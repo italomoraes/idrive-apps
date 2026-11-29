@@ -19,6 +19,7 @@
     "Below the arrow": "箭頭下方",
     "At the top": "頂部",
     "The phone's": "手機的",
+    "The phone's, compact": "手機的（精簡）",
     "Show an example": "顯示範例",
     "Example street": "範例街道",
     "Save logs": "儲存記錄檔",
@@ -131,6 +132,7 @@
     "Our card with the next turn shows below the map's arrow.": "我們的下一個轉彎卡片顯示在地圖箭頭下方。",
     "Our card with the next turn shows at the top of the map.": "我們的下一個轉彎卡片顯示在地圖頂部。",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手機自帶的轉向卡片顯示在地圖頂部，適用於任何導航應用程式，包括 Waze。",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "手機自帶的轉向卡片，較小，顯示在地圖頂部：一行顯示箭頭和距離。",
     "Position": "位置"
   }
 }

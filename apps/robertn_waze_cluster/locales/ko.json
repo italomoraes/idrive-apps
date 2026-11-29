@@ -17,6 +17,7 @@
     "Below the arrow": "화살표 아래",
     "At the top": "상단",
     "The phone's": "휴대폰",
+    "The phone's, compact": "휴대폰(컴팩트)",
     "Show an example": "예시 표시",
     "Example street": "예시 도로",
     "Save logs": "로그 저장",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "다음 회전 카드가 지도 화살표 아래에 표시됩니다.",
     "Our card with the next turn shows at the top of the map.": "다음 회전 카드가 지도 상단에 표시됩니다.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "휴대폰 자체의 방향 안내 카드가 지도 상단에 표시됩니다. Waze를 포함한 모든 내비게이션 앱에서 작동합니다.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "휴대폰 자체의 방향 안내 카드가 더 작게 지도 상단에 표시됩니다. 화살표와 거리만 한 줄로 보입니다.",
     "Position": "위치"
   }
 }

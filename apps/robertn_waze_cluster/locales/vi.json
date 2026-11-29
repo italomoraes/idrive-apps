@@ -17,6 +17,7 @@
     "Below the arrow": "Dưới mũi tên",
     "At the top": "Ở trên cùng",
     "The phone's": "Của điện thoại",
+    "The phone's, compact": "Của điện thoại, thu gọn",
     "Show an example": "Hiện ví dụ",
     "Example street": "Đường ví dụ",
     "Save logs": "Lưu nhật ký",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Thẻ rẽ tiếp theo của chúng tôi hiện dưới mũi tên của bản đồ.",
     "Our card with the next turn shows at the top of the map.": "Thẻ rẽ tiếp theo của chúng tôi hiện ở trên cùng bản đồ.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Thẻ chỉ hướng riêng của điện thoại hiện ở trên cùng bản đồ, trong mọi ứng dụng dẫn đường, kể cả Waze.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Thẻ chỉ hướng riêng của điện thoại, nhỏ hơn, ở trên cùng bản đồ: trên một dòng, mũi tên và khoảng cách.",
     "Position": "Vị trí"
   }
 }

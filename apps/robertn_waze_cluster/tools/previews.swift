@@ -116,7 +116,7 @@ let drawings: [(String, (CGContext) -> Void)] = [
         stroke(c, white, 8, lines([[130, 60, 130, 120, 175, 120], [160, 135, 178, 120, 160, 105]]))
         slash(c)
     }),
-    /* the turn card's choices: our card at the top, below the arrow, the phone's, or none */
+    /* the turn card's choices: our card at the top, below the arrow, the phone's (compact or not), or none */
     ("turn-card-top", { c in
         stroke(c, white, 7, rounded(70, 25, 160, 170, 16))
         stroke(c, red, 6, rounded(85, 140, 130, 40, 8))
@@ -135,6 +135,14 @@ let drawings: [(String, (CGContext) -> Void)] = [
         stroke(c, red, 7, arrow(150, 50, 30, 60))
         stroke(c, white, 6, rounded(80, 132, 140, 50, 10))
         stroke(c, white, 4, lines([[95, 148, 95, 166, 110, 166], [104, 172, 110, 166, 104, 160], [125, 164, 200, 164], [125, 149, 175, 149]]))
+        stroke(c, red, 6, rounded(244, 70, 42, 82, 10))
+    }),
+    /* the phone's compact card: narrower, on one line (the arrow and the distance) */
+    ("turn-card-phone-compact", { c in
+        stroke(c, white, 7, rounded(70, 25, 160, 170, 16))
+        stroke(c, red, 7, arrow(150, 50, 30, 60))
+        stroke(c, white, 6, rounded(96, 146, 108, 34, 9))
+        stroke(c, white, 4, lines([[110, 155, 110, 170, 122, 170], [117, 175, 122, 170, 117, 165], [136, 163, 188, 163]]))
         stroke(c, red, 6, rounded(244, 70, 42, 82, 10))
     }),
     ("turn-card-off", { c in

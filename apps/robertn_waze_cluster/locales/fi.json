@@ -17,6 +17,7 @@
     "Below the arrow": "Nuolen alla",
     "At the top": "Ylhäällä",
     "The phone's": "Puhelimen",
+    "The phone's, compact": "Puhelimen, kompakti",
     "Show an example": "Näytä esimerkki",
     "Example street": "Esimerkkikatu",
     "Save logs": "Tallenna lokit",
@@ -129,6 +130,7 @@
     "Our card with the next turn shows below the map's arrow.": "Korttimme seuraavasta käännöksestä näkyy kartan nuolen alla.",
     "Our card with the next turn shows at the top of the map.": "Korttimme seuraavasta käännöksestä näkyy kartan yläreunassa.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Puhelimen oma kääntymiskortti näkyy kartan yläreunassa missä tahansa navigointisovelluksessa, myös Wazessa.",
+    "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Puhelimen oma kääntymiskortti pienempänä kartan yläreunassa: yhdellä rivillä nuoli ja etäisyys.",
     "Position": "Sijainti"
   }
 }

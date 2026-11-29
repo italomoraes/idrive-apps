@@ -129,7 +129,10 @@ hosted, not on the HUD). The app's **Turn card** sets where, kept in
 the map alone, so a phone that draws a turn card of its own (Apple Maps)
 does not draw a second one; its arrival-time card goes too. A change of
 the setting restarts CarPlay where the tool may, so the phone follows it at
-once, else from CarPlay's next start (PATCH.md, Edit 6). The arrows follow BMW's own: a heavy white way to
+once, else from CarPlay's next start (PATCH.md, Edit 6). Its choices phone
+and phone-compact draw none of ours: CarPlay's patch asks the phone for its
+own turn card at the top of the map instead, smaller and on one line for
+phone-compact (PATCH.md, "The phone's own turn card"). The arrows follow BMW's own: a heavy white way to
 go, the roads not taken (a fork's other branch, the motorway left, a
 roundabout's ring) grey. The text is antialiased Roboto drawn ahead of time
 (`src/card_font.h`, `tools/card_font.py`; Apache License 2.0,

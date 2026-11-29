@@ -24,6 +24,8 @@ bool known(const std::string &value, TurnCardSetting::Mode *out)
         *out = TurnCardSetting::Top;
     else if (value == "phone")
         *out = TurnCardSetting::Phone;
+    else if (value == "phone-compact")
+        *out = TurnCardSetting::PhoneCompact;
     else
         return false;
     return true;
@@ -35,7 +37,7 @@ TurnCardSetting::Mode parse(const std::string &value, const std::string &from)
 {
     TurnCardSetting::Mode m = TurnCardSetting::Off;
     if (!known(value, &m))
-        log_warn("%s: %s must be off, bottom, top or phone, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
+        log_warn("%s: %s must be off, bottom, top, phone or phone-compact, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
     return m;
 }
 
@@ -62,7 +64,13 @@ TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &sta
 
 const char *TurnCardSetting::name() const
 {
-    return mode_ == Bottom ? "bottom" : mode_ == Top ? "top" : mode_ == Phone ? "phone" : "off";
+    switch (mode_) {
+    case Bottom: return "bottom";
+    case Top: return "top";
+    case Phone: return "phone";
+    case PhoneCompact: return "phone-compact";
+    default: return "off";
+    }
 }
 
 bool TurnCardSetting::set(const std::string &value)
