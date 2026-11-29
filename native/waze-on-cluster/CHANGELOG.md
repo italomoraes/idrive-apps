@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.19
+
 The phone's own turn card sits at the top of the cluster map, out of the
 way of the map's middle: CarPlay's patch advertises safe areas that start
 at the top of the map for the turn card's phone (504x440 at 286,0, the

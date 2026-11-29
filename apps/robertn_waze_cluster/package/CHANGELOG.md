@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.6.23
+
 The Turn card's The phone's and The phone's, compact put the iPhone's card
 at the top of the cluster map, out of the way of the map's middle.
 
