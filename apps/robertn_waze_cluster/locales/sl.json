@@ -21,7 +21,6 @@
     "Show an example": "Prikaži primer",
     "Example street": "Primer ulice",
     "Save logs": "Shrani dnevnike",
-    "Not supported on this car": "V tem vozilu ni podprto",
     "Unavailable": "Ni na voljo",
     "Changed by another tool": "Spremenilo drugo orodje",
     "(after restart)": "(po ponovnem zagonu)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Naša kartica z naslednjim zavojem se prikaže na vrhu zemljevida.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Lastna kartica zavoja telefona se prikaže na vrhu zemljevida v vsaki navigacijski aplikaciji, tudi v Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Lastna kartica zavoja telefona, manjša, na vrhu zemljevida: v eni vrstici puščica in razdalja.",
-    "Position": "Položaj"
+    "Position": "Položaj",
+    "Not supported on this head unit": "Ta enota ni podprta",
+    "Not supported — no cluster display": "Ni podprto — brez zaslona armature",
+    "Not supported — this cluster": "Ni podprto — ta armatura",
+    "Built in": "Vgrajeno",
+    "Not supported — this CarPlay version": "Ni podprto — ta različica CarPlay",
+    "Not supported — this Android Auto version": "Ni podprto — ta različica Android Auto",
+    "Removed": "Odstranjen",
+    "Failed — press Patch to try again": "Ni uspelo — za ponovni poskus pritisnite Uveljavi popravek",
+    "Driver profile can't be read": "Profila voznika ni mogoče prebrati"
   }
 }

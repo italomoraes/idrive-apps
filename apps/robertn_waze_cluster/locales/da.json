@@ -21,7 +21,6 @@
     "Show an example": "Vis et eksempel",
     "Example street": "Eksempelgade",
     "Save logs": "Gem logfiler",
-    "Not supported on this car": "Understøttes ikke i denne bil",
     "Unavailable": "Ikke tilgængelig",
     "Changed by another tool": "Ændret af et andet værktøj",
     "(after restart)": "(efter genstart)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Vores kort med næste sving vises øverst på kortet.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonens eget svingkort vises øverst på kortet, i enhver navigationsapp, også Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonens eget svingkort, mindre, øverst på kortet: på én linje, pilen og afstanden.",
-    "Position": "Placering"
+    "Position": "Placering",
+    "Not supported on this head unit": "Understøttes ikke af denne hovedenhed",
+    "Not supported — no cluster display": "Understøttes ikke — intet instrumentdisplay",
+    "Not supported — this cluster": "Understøttes ikke — dette instrumentpanel",
+    "Built in": "Indbygget",
+    "Not supported — this CarPlay version": "Understøttes ikke — denne version af CarPlay",
+    "Not supported — this Android Auto version": "Understøttes ikke — denne version af Android Auto",
+    "Removed": "Fjernet",
+    "Failed — press Patch to try again": "Mislykkedes — tryk på Anvend patch for at prøve igen",
+    "Driver profile can't be read": "Førerprofilen kan ikke læses"
   }
 }

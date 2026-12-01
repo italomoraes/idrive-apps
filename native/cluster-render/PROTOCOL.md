@@ -56,6 +56,7 @@ lacks.
 | `edit` | `ref` (a scene), `lines` ([below](#scene-edits)) |
 | `host` | `ref` (a scene with `layers` 1) or `into` (a target this client's layers are on, [below](#hosting-from-layers)), `target`, `x`, `y`, `w`, `h`, `src_x`, `src_y`, `src_w`, `src_h`, `shown`; optional `edge_top`, `edge_bottom`, `edge_fade`, `edge_dim`, `edge_blur` ([below](#hosting-another-target)) |
 | `unhost` | `ref` or `into`, `target`: that host of `target` ends; to a service whose hello has `host_layers` 1 |
+| `cutout` | `target`, `id` (0-255, default 0), `x`, `y`, `w`, `h`: none of the service's layers on the target draw inside the rect ([below](#cut-outs)); the same `id` again moves it; without `w` and `h`, or either 0, it goes; to a service whose hello has `cutout` 1 |
 | `drop` | `ref`: a layer, a scene, an asset no layer samples and no font is over (else refused: `asset in use`), a font no text layer draws from (else refused: `font in use`), a canvas nothing draws in or samples (else refused: `canvas in use`), or a value (its links undone) |
 | `repeat` | `ref` (a video layer): a frame whose atlas is the layer's last frame's, byte for byte, in place of that frame; to a service whose hello has `repeat` 1 |
 | `shm` | `ref` (a video layer), `slots` (1-4), with a descriptor passed on the message (SCM_RIGHTS): the layer's [shared frame buffer](#shared-frames); answered by a `shm` event; to a service whose hello has `shm_frames` 1 |
@@ -131,6 +132,7 @@ Kind fields:
 | | `pan_blocks` | 1 | fast motion as packed 4x4 blocks |
 | | `always_packed` | 0 | optional; 1: every write as packed 4x4 blocks, never the exact atlas. Each update is planned as an exact one (`dirty_threshold`, `settle_ms`, the tiles), and only the blocks in its tiles that changed are written, in place; the whole packed buffer goes only with the layer's first write in a scene or after a failed one, and a still picture writes nothing. Needs `pan_blocks` 1 and `vh` a multiple of 4, else it is off. A target's shared video has it only when all of its videos do. Send it only to a service whose hello has `always_packed` 1 (a service without it ignores it and writes the layer exact); a layer without it is written exact |
 | | `stall_ms` | 6000 | no frame for this long: the layer is stalled (not drawn) |
+| | `fresh_ms` | 0 | optional, 0-1000; when the target is written again after it was not (parked, waiting, locked, released), a frame that came before, once the layer has written one, waits up to this long for a newer frame before it is written, so a client that sends its newest picture when its layer is shown again (the `layer` event) is drawn with that first, never with an older one, unless the target waits on this layer meanwhile (tiles of it that a change uncovers, its buffer left half written): then the older frame is written at once, so the target's other layers are never held up. Not for a video drawn through its target's composite. Send it only to a service whose hello has `fresh_ms` 1 (a service without it ignores it) |
 | image | `iw`, `ih` | the rect | the image size, up to 1920x720 |
 | | `fps` | 30 | writes a second at most |
 | | `sampling` | `nearest` | or `bilinear` (a rect of another size than the image) |
@@ -526,7 +528,7 @@ video, image or mesh layer's `set` they are ignored.
 A `blend_*` field changes the preset it is sent with (or the look the layer
 has) into a custom one; with `blend` `none` it is refused. The factors are
 the ones RAMSES 19 has: no colour or constant factors, on iDrive 7 and
-iDrive 8 alike. A quad tests no depth and culls nothing; an effect layer's
+iDrive 8 alike. A quad tests no depth (but see [cut-outs](#cut-outs)) and culls nothing; an effect layer's
 `depth` and `cull` fields are ignored. Every value is checked before the
 renderer sees it: a name outside these is refused with an `error` event
 and nothing is made.
@@ -537,7 +539,8 @@ part covers, as an opaque layer there would. A part's depth test sees only
 its own layer's depth: each mesh layer's pass clears depth first.
 
 Stencil fields on screen, or in a canvas without `depth`, are refused: the
-display's stencil belongs to every scene it draws.
+display's stencil belongs to every scene it draws ([cut-outs](#cut-outs)
+mark it).
 
 ### Mipmaps and samplers
 
@@ -778,7 +781,7 @@ most 256 characters; numbers are separated by commas.
 | `--pass-off RE`, `--pass-on RE` | a render pass disabled, enabled |
 | `--uniform RE:NAME=v[,v...]` | the uniform `NAME` of each matching mesh's appearance: as many whole elements as given and it has (float, vec2-4, mat2-4; int and ivec2-4 rounded); one bound to a data object is not set (`--set` it) |
 | `--set NAME=v[,v...]` | the data object called `NAME` (the name, not a pattern): float, int, vec2-4 |
-| `--play NAME`, `--skip NAME` | to a service whose hello has `scene_anim` 1: the animation sequence called `NAME` (the name, not a pattern) of an animation system the file has, interpolated by the renderer ([below](#playing-a-files-animations)). `--play` starts it from its start (from there again when it is playing or has played); `--skip` shows its end at once (it is started as long ago as it lasts) |
+| `--play NAME`, `--skip NAME` | to a service whose hello has `scene_anim` 1: the animation sequence called `NAME` (the name, not a pattern) of an animation system the file has, interpolated by the renderer ([below](#playing-a-files-animations)). `--play` starts it from its start (from there again when it is playing or has played); `--skip` shows its end: at once in a system without a clock of its own (it is started as long ago as it lasts), within 250 ms in a real-time one |
 
 A line replaces the kept line with the same key, its kind (`--show` counts
 as `--hide`, `--pass-on` as `--pass-off`, `--skip` as `--play`) and what
@@ -814,10 +817,16 @@ What a sequence does at play depends on its animation system:
   while it plays, but the renderer plays it on its own clock, against a
   start the service stamps from the head unit's clock plus
   `scene_realtime_offset_ms` (cluster-render.conf, default 0; the time used
-  is logged). A display whose clock is not the head unit's, nor kept in step
-  with it, starts it that much early (its start partly skipped, or only its
-  end shown) or late (nothing moving until then). Use the kind above on such
-  a display.
+  is logged). The renderer takes a start only while the sequence's end is
+  still ahead of its clock, so `--skip` starts it to end 250 ms after the
+  stamp: its last 250 ms play (a sequence that lasts no longer plays whole
+  and ends as long after the stamp as it lasts). A sequence already in its
+  last 250 ms, or ended, is left as it is. A skip that reaches the display
+  after that end is not taken: a sequence playing stops where it is until
+  the next `--play`. A display whose clock is not the head unit's, nor kept
+  in step with it, starts it that much early (its start partly skipped, or
+  not taken once its end has passed) or late (nothing moving until then).
+  Use the kind above on such a display.
 
 For a rest state that is right whatever happens (a renderer that never
 plays it, a play cut short, the scene published again), save the file with
@@ -917,7 +926,7 @@ target's name, so the service knows it.
 
 - **Live.** A client's host is *eligible* while it is shown (`shown` 1:
   with `shown` 0 it would show the picture nowhere, so it is not live and
-  the picture stays on its own target), `into` is on screen (its scene
+  the picture stays on its own target, unless the host has `hide`, below), `into` is on screen (its scene
   published, and the target `shown`, `lingering`, or kept through a lock
   with its last flush), `into`'s layers are not waiting for a scene file (one with
   `layers` 1 keeps them drawn), and the client has a layer drawn and seen
@@ -944,6 +953,26 @@ target's name, so the service knows it.
   suspended, the stock HMI taking `into`, or a scene file without `layers`
   coming takes the picture back to its own target; when that ends, it is
   hosted again.
+- **Hidden (`hide`).** A host with `hide` 1 and `shown` 0 is eligible
+  while `into` is on screen, its layers do not wait for a scene file, and
+  the client has a layer drawn and seen anywhere on `into` (as an app in
+  the foreground has; not one over the rect, since nothing is drawn
+  there): the picture is then hosted and shown nowhere. A background app
+  whose layers are all hidden, or that has none on `into`, has no hidden
+  host that counts, as a shown host from a background app loses. The
+  `host` event carries `into` with `shown` 0, as for a scene's host, so a
+  producer that follows it draws nothing and its own target's slot is let
+  go (waze-on-cluster then makes about one picture a second).
+  A shown host wins over every hidden one, on its `into` or any other: a
+  hidden host is live only while no shown host of the target is eligible
+  (among hidden hosts, the rules above, with the client's topmost layer on
+  `into` in place of its topmost over the rect). When `into` goes off
+  screen, the stock HMI takes it, the client's layers there all hide, or
+  the host ends (`unhost`, the client gone), the picture goes back to its
+  own target as without `hide`; so does a hidden host refused. With
+  `shown` 1, `hide` changes nothing. Send it only to a service whose hello
+  has `host_hide` 1; an older one ignores it, and its `shown` 0 puts the
+  picture back on its own target.
 - **Stacking.** The live host's producer's videos (another client's on
   `into` with `hosted` the hosted target) are drawn just under the anchor,
   or just over it when the anchor is `exclusive`, so no exclusive layer of
@@ -960,13 +989,15 @@ target's name, so the service knows it.
   or whose host is not eligible, never moves the picture.
 - **`hosting` event.** The client is told whether its host is live, and
   while it is not, why: `it shows the target nowhere (shown 0)`, `no layer
-  of the client is drawn over its rect on P`, `P is not on screen
-  (STATE)`, `P's layers wait for a scene file there`, `target T is hosted
-  by a scene`, `target T is hosted by another client's layers, drawn higher
-  over it`, or `target T is hosted by another client's layers on P2, there
-  first` (with `by`, that client's name). It comes when the state or the
-  reason changes, after the service has first decided, and again from the
-  start for a new host.
+  of the client is drawn over its rect on P`, `no layer of the client is
+  drawn on P` (a hidden host), `P is not on screen (STATE)`, `P's layers
+  wait for a scene file there`, `target T is hosted by a scene`, `target T
+  is hosted by another client's layers, drawn higher over it`, `target T
+  is hosted by another client's layers on P2, there first`, or `target T
+  is shown by another client's layers on P2` (a hidden host, which any
+  shown host wins over; with `by`, that client's name). It comes when the
+  state or the reason changes, after the service has first decided, and
+  again from the start for a new host.
 - **Several hosts.** A client has one host from layers a target; sending
   it again replaces it, also into another target. Another client's host of
   the same target is never refused for it: it waits. Other clients may have
@@ -1022,6 +1053,20 @@ F ref 1, the theme's artwork, transparent where the map shows
  "src_x":184,"src_y":0,"src_w":720,"src_h":480}
 ```
 
+The same theme on a page without the map widget, the map hidden rather
+than drawn on its own slot under the panel, and the widget back:
+
+```
+{"op":"host","into":"panel","target":"map","x":600,"y":120,"w":720,"h":480,
+ "src_x":184,"src_y":0,"src_w":720,"src_h":480,"shown":0,"hide":1}
+{"op":"host","into":"panel","target":"map","x":600,"y":120,"w":720,"h":480,
+ "src_x":184,"src_y":0,"src_w":720,"src_h":480}
+```
+
+In the client libraries: `host.hide = true` with `host.shown = false`
+(C++, `takes_host_hide()`), `cr.host('panel', { ..., shown: false, hide:
+true })` (JS, `cr.hostHide`).
+
 ### Bandwidth for a layer
 
 While a layer with `others_fps` is `shown`, every video layer of the other
@@ -1044,13 +1089,45 @@ pictures no faster than they are written; a client never held gets none.
 The same on iDrive 7 and iDrive 8: the budget and the videos' clocks are
 the service's on both.
 
+### Cut-outs
+
+A `cutout` opens a window through every layer of the service on a target,
+every client's, so what the display draws below them shows there: a pop-up
+of the cluster's own, say, over a layout that covers the whole panel. A
+client has its own cut-outs on a target, by `id`; the target cuts all of
+them, at most 8 (more are refused). Only the client that set one clears it,
+and its connection closing clears all of its. They are kept across the
+target's scenes. The rect is in target pixels, cut to the target.
+
+They are drawn with the stencil and the depth buffer (`graph.h`
+`Graph::cutout`): first in each 2D pass of the target, a quad over each rect
+writes the stencil value 0xc5 and a depth nearer than every layer's, its
+colour never written, and every quad drawn on the target skips those pixels
+by either test, a mesh layer's parts by the stencil. While there are
+cut-outs, every 2D pass after the first starts from the far depth over the
+target, so a mesh layer's depth hides no layer above it, and those tests
+replace a quad's own stencil and depth [render state](#render-state). Layers
+in [canvases](#canvases) are not cut; the canvas's picture on the target is.
+A scene file's own drawing is not cut either, but a pass of it drawn over
+the layers that tests depth is, inside the rects. On the iDrive 7 KOMBI
+(G20, November 2026) the stencil alone cut nothing and the depth test cuts:
+a Check Control pop-up of the cluster's own showed through a layout covering
+the panel. Where the display has no stencil buffer, as there, depth alone
+cuts: a quad whose `translate` or `scale` animation brings it nearer (a
+translate's third value of 0.5 or more, or a scale's of 0.5 or less) draws
+in the cut-out, and a mesh layer's parts are cut only by their own depth
+test, where the display keeps the cut-outs' depth for their pass (a part
+that tests no depth is not cut). Refused with `this display can't cut
+layers` on iDrive 8, whose hello has `cutout` 0. An error names the target
+when it is unknown.
+
 ## Service to client
 
 Every JSON message has `ev`.
 
 | ev | Fields | When |
 |---|---|---|
-| `hello` | `proto`, `backend` (`id7`, or `id8` on iDrive 8), `targets` (`map:1088x480,panel:1920x720,hud:800x480`; on iDrive 8 `map:874x749,hud:353x203,guide:702x213,widget:2240x896,popup:2240x896`, then any a drop-in adds, README.md "iDrive 8"), `repeat` (1: takes `repeat`), `always_packed` (1: takes a video layer's `always_packed`; absent from older services), `host_edge` (1: takes a `host`'s `edge_*`; absent from older services), `preload` (1: knows a layer's `preload`; absent from older services), `others_fps` (1: knows a layer's `others_fps`; absent from older services), `render_state` (1: takes the [render state](#render-state) fields), `samplers` (1: takes the [mipmaps and samplers](#mipmaps-and-samplers) fields), `host_layers` (1: takes `host` with `into`, `unhost` and a layer's `hosted`; absent from older services), `canvas` (1: takes [canvases](#canvases) and the stencil fields), `curves` (1: takes the eased `interp`s, [above](#animations)), `nodes` (1: takes [pivots and parents](#part-hierarchies)), `draw` (1: takes [draw modes](#draw-modes-and-instances)), `instances` (1: takes instances above 1, [same place](#draw-modes-and-instances)), `cube` (1: takes [cube maps](#cube-maps)), `values` (1: takes [shared values](#shared-values)), `text` (1: takes [fonts and text layers](#text); 0 where the renderer refused their shaders; absent from older services), `shm_frames` (1: takes [shared frames](#shared-frames); absent from older services and off Linux), `scene_anim` (1: takes the [edit lines](#scene-edits) `--play` and `--skip`, the display able to play a file's animation sequences; 0 where it cannot; absent from older services), `over_order` (1: takes a `scene`'s `over_order`; absent from older services) | after the client's hello |
+| `hello` | `proto`, `backend` (`id7`, or `id8` on iDrive 8), `targets` (`map:1088x480,panel:1920x720,hud:800x480`; on iDrive 8 `map:874x749,hud:353x203,guide:702x213,widget:2240x896,popup:2240x896`, then any a drop-in adds, README.md "iDrive 8"), `repeat` (1: takes `repeat`), `always_packed` (1: takes a video layer's `always_packed`; absent from older services), `host_edge` (1: takes a `host`'s `edge_*`; absent from older services), `preload` (1: knows a layer's `preload`; absent from older services), `others_fps` (1: knows a layer's `others_fps`; absent from older services), `render_state` (1: takes the [render state](#render-state) fields), `samplers` (1: takes the [mipmaps and samplers](#mipmaps-and-samplers) fields), `host_layers` (1: takes `host` with `into`, `unhost` and a layer's `hosted`; absent from older services), `host_hide` (1: takes a host's `hide`, [Hosting from layers](#hosting-from-layers); absent from older services), `fresh_ms` (1: takes a video layer's `fresh_ms`; absent from older services), `canvas` (1: takes [canvases](#canvases) and the stencil fields), `curves` (1: takes the eased `interp`s, [above](#animations)), `nodes` (1: takes [pivots and parents](#part-hierarchies)), `draw` (1: takes [draw modes](#draw-modes-and-instances)), `instances` (1: takes instances above 1, [same place](#draw-modes-and-instances)), `cube` (1: takes [cube maps](#cube-maps)), `values` (1: takes [shared values](#shared-values)), `text` (1: takes [fonts and text layers](#text); 0 where the renderer refused their shaders; absent from older services), `shm_frames` (1: takes [shared frames](#shared-frames); absent from older services and off Linux), `scene_anim` (1: takes the [edit lines](#scene-edits) `--play` and `--skip`, the display able to play a file's animation sequences; 0 where it cannot; absent from older services), `over_order` (1: takes a `scene`'s `over_order`; absent from older services), `cutout` (1: takes [cut-outs](#cut-outs); 0 where the display can't cut layers (iDrive 8); absent from older services, which answer `unknown op`) | after the client's hello |
 | `layer` | `ref`, `state`, `reason` | the layer's state changed |
 | `target` | `target`, `state`, `holder`, `reason`, `retry_in_ms`, `rendering`, `guide_disabled`, `disabled` | a target's state changed |
 | `budget` | `cap_kb_per_s`, `max_kb_per_s`, `floor_kb_per_s`, `reason` | the upload cap changed |

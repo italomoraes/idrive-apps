@@ -21,7 +21,6 @@
     "Show an example": "Tampilkan contoh",
     "Example street": "Jalan contoh",
     "Save logs": "Simpan log",
-    "Not supported on this car": "Tidak didukung di mobil ini",
     "Unavailable": "Tidak tersedia",
     "Changed by another tool": "Diubah oleh alat lain",
     "(after restart)": "(setelah mulai ulang)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Kartu kami dengan belokan berikutnya tampil di bagian atas peta.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Kartu belok milik ponsel tampil di bagian atas peta, untuk aplikasi navigasi apa pun, termasuk Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Kartu belok milik ponsel, lebih kecil, di bagian atas peta: dalam satu baris, panah dan jaraknya.",
-    "Position": "Posisi"
+    "Position": "Posisi",
+    "Not supported on this head unit": "Tidak didukung di head unit ini",
+    "Not supported — no cluster display": "Tidak didukung — tanpa layar instrumen",
+    "Not supported — this cluster": "Tidak didukung — panel instrumen ini",
+    "Built in": "Bawaan",
+    "Not supported — this CarPlay version": "Tidak didukung — versi CarPlay ini",
+    "Not supported — this Android Auto version": "Tidak didukung — versi Android Auto ini",
+    "Removed": "Dihapus",
+    "Failed — press Patch to try again": "Gagal — tekan Terapkan patch untuk mencoba lagi",
+    "Driver profile can't be read": "Profil pengemudi tidak dapat dibaca"
   }
 }

@@ -21,7 +21,6 @@
     "Show an example": "Zobrazit příklad",
     "Example street": "Ukázková ulice",
     "Save logs": "Uložit protokoly",
-    "Not supported on this car": "V tomto voze nepodporováno",
     "Unavailable": "Nedostupné",
     "Changed by another tool": "Změněno jiným nástrojem",
     "(after restart)": "(po restartu)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Naše karta s dalším odbočením se zobrazí nahoře na mapě.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Vlastní karta odbočení telefonu se zobrazí nahoře na mapě, v každé navigační aplikaci, i ve Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Vlastní karta odbočení telefonu, menší, nahoře na mapě: na jednom řádku šipka a vzdálenost.",
-    "Position": "Poloha"
+    "Position": "Poloha",
+    "Not supported on this head unit": "Tato jednotka není podporována",
+    "Not supported — no cluster display": "Nepodporováno — bez displeje přístrojů",
+    "Not supported — this cluster": "Nepodporováno — tento přístrojový panel",
+    "Built in": "Vestavěno",
+    "Not supported — this CarPlay version": "Nepodporováno — tato verze CarPlay",
+    "Not supported — this Android Auto version": "Nepodporováno — tato verze Android Auto",
+    "Removed": "Odebráno",
+    "Failed — press Patch to try again": "Selhalo — zkuste znovu „Použít opravu“",
+    "Driver profile can't be read": "Profil řidiče nelze načíst"
   }
 }

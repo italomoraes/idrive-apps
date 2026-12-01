@@ -21,7 +21,6 @@
     "Show an example": "Örnek göster",
     "Example street": "Örnek sokak",
     "Save logs": "Günlükleri kaydet",
-    "Not supported on this car": "Bu araçta desteklenmiyor",
     "Unavailable": "Kullanılamıyor",
     "Changed by another tool": "Başka bir araç değiştirdi",
     "(after restart)": "(yeniden başlatınca)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Bir sonraki dönüşü gösteren kartımız haritanın üstünde görünür.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Telefonun kendi dönüş kartı, Waze dahil her navigasyon uygulamasında haritanın üstünde görünür.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Telefonun kendi dönüş kartı, daha küçük, haritanın üstünde: tek satırda ok ve mesafe.",
-    "Position": "Konum"
+    "Position": "Konum",
+    "Not supported on this head unit": "Bu ana ünitede desteklenmiyor",
+    "Not supported — no cluster display": "Desteklenmiyor — gösterge ekranı yok",
+    "Not supported — this cluster": "Desteklenmiyor — bu gösterge paneli",
+    "Built in": "Yerleşik",
+    "Not supported — this CarPlay version": "Desteklenmiyor — bu CarPlay sürümü",
+    "Not supported — this Android Auto version": "Desteklenmiyor — bu Android Auto sürümü",
+    "Removed": "Kaldırıldı",
+    "Failed — press Patch to try again": "Başarısız — yeniden denemek için Yamala’ya basın",
+    "Driver profile can't be read": "Sürücü profili okunamıyor"
   }
 }

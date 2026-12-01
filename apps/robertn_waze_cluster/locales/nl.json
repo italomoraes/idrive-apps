@@ -23,7 +23,6 @@
     "Show an example": "Voorbeeld tonen",
     "Example street": "Voorbeeldstraat",
     "Save logs": "Logs opslaan",
-    "Not supported on this car": "Niet ondersteund in deze auto",
     "Unavailable": "Niet beschikbaar",
     "Changed by another tool": "Gewijzigd door andere tool",
     "(after restart)": "(na herstart)",
@@ -133,6 +132,15 @@
     "Our card with the next turn shows at the top of the map.": "Onze kaart met de volgende afslag verschijnt bovenaan de kaart.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "De eigen afslagkaart van de telefoon verschijnt bovenaan de kaart, in elke navigatie-app, ook Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "De eigen afslagkaart van de telefoon, kleiner, bovenaan de kaart: op één regel de pijl en de afstand.",
-    "Position": "Positie"
+    "Position": "Positie",
+    "Not supported on this head unit": "Niet ondersteund door deze headunit",
+    "Not supported — no cluster display": "Niet ondersteund — geen instrumentdisplay",
+    "Not supported — this cluster": "Niet ondersteund — dit instrumentenpaneel",
+    "Built in": "Ingebouwd",
+    "Not supported — this CarPlay version": "Niet ondersteund — deze CarPlay-versie",
+    "Not supported — this Android Auto version": "Niet ondersteund — deze Android Auto-versie",
+    "Removed": "Verwijderd",
+    "Failed — press Patch to try again": "Mislukt — druk op Patchen om het opnieuw te proberen",
+    "Driver profile can't be read": "Bestuurdersprofiel kan niet worden gelezen"
   }
 }

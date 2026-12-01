@@ -21,7 +21,6 @@
     "Show an example": "Pokaż przykład",
     "Example street": "Przykładowa ulica",
     "Save logs": "Zapisz logi",
-    "Not supported on this car": "Nieobsługiwane w tym samochodzie",
     "Unavailable": "Niedostępne",
     "Changed by another tool": "Zmienione przez inne narzędzie",
     "(after restart)": "(po restarcie)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Nasza karta z następnym manewrem pokazuje się na górze mapy.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Własna karta manewrów telefonu pokazuje się na górze mapy, w każdej aplikacji nawigacyjnej, także w Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Własna karta manewrów telefonu, mniejsza, na górze mapy: w jednym wierszu strzałka i odległość.",
-    "Position": "Pozycja"
+    "Position": "Pozycja",
+    "Not supported on this head unit": "Nieobsługiwane przez tę jednostkę",
+    "Not supported — no cluster display": "Nieobsługiwane — brak wyświetlacza zegarów",
+    "Not supported — this cluster": "Nieobsługiwane — ten zestaw wskaźników",
+    "Built in": "Wbudowane",
+    "Not supported — this CarPlay version": "Nieobsługiwane — ta wersja CarPlay",
+    "Not supported — this Android Auto version": "Nieobsługiwane — ta wersja Android Auto",
+    "Removed": "Usunięta",
+    "Failed — press Patch to try again": "Niepowodzenie — naciśnij Zastosuj poprawkę, aby ponowić",
+    "Driver profile can't be read": "Nie można odczytać profilu kierowcy"
   }
 }

@@ -14,7 +14,8 @@
  * over it, hosting the map, shown and hidden, the other client told, and the
  * host ended when it is dropped; a host from a theme's layers (no scene),
  * kept before the connection and sent after the hello, live while a layer
- * of it is visible (the hosting event saying so, and why not), refused, a
+ * of it is visible (the hosting event saying so, and why not), hidden with
+ * hide (hosted, shown 0) and without it (not hosted), refused, a
  * refused move ending it on both sides, a host sent after a refused move
  * kept on both, unhosted, kept but not sent to an older service, ended when
  * the theme closes; a layer's hosted mark; a hidden preload layer keeping its target
@@ -303,6 +304,14 @@ async function main() {
     ok('layer host: refused: the client forgets it, the service ends it', await until(() =>
         !thm.layerHosts.has('map') && hosted[hosted.length - 1] === 'map:-' &&
         et.refused.some((r) => r.indexOf('host: x, y, w, h must lie inside panel') === 0), 2000));
+    thm.host('panel', { target: 'map', x: 700, y: 160, w: 560, h: 400, shown: false, hide: true });
+    ok('layer host: shown false with hide: sent with hide, the map hosted in the panel and hidden, the theme live',
+        thm.hostHide === true && thm.layerHosts.get('map').msg.hide === 1 &&
+        await until(() => hosted[hosted.length - 1] === 'map:panel:0:560', 2000) &&
+        await until(() => hostingThm[hostingThm.length - 1] === 'map:live', 2000));
+    thm.host('panel', { target: 'map', x: 700, y: 160, w: 560, h: 400, shown: false });
+    ok('layer host: shown false without hide: not hosted, the map on its own target',
+        !('hide' in thm.layerHosts.get('map').msg) && await until(() => hosted[hosted.length - 1] === 'map:-', 2000));
     thm.host('panel', { target: 'map', x: 700, y: 160, w: 560, h: 400, edge_top: 30 });
     ok('layer host: hosted again, with an edge',
         await until(() => hosted[hosted.length - 1] === 'map:panel:1:560', 2000) &&
@@ -348,6 +357,29 @@ async function main() {
     await until(() => hosted[hosted.length - 1] === 'map:panel:0:560', 2000);
     thm.host('panel', { target: 'map', x: 700, y: 160, w: 560, h: 400 });
     ok('layer host: shown', await until(() => hosted[hosted.length - 1] === 'map:panel:1:560', 2000));
+    /* Cut-outs: the service takes them; kept, and sent once a hello says so. */
+    ok('cut-out: the service\'s hello says it takes them', waze.cuts === true);
+    const cutSent = () => sentByThm.filter((m) => m.op === 'cutout');
+    const c0 = cutSent().length;
+    thm.cutout('panel', { x: 760, y: 590, w: 530, h: 130 });
+    thm.cutout('panel', { x: 0, y: 0, w: 1920, h: 40 }, 1);
+    thm.cutout('panel', null, 1);
+    ok('cut-out: to an older service nothing sent; kept by id, a closed one forgotten',
+        cutSent().length === c0 && thm.cutouts.size === 1 && thm.cutouts.has('panel 0'));
+    thm._event({ ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720', cutout: 1 });
+    ok('cut-out: a hello with cutout sends the kept one', cutSent().length === c0 + 1 && cutSent()[c0].w === 530);
+    thm.cutout('panel', { x: 0, y: 0, w: 1920, h: 40 }, 1);
+    thm.cutout('panel', null, 1);
+    ok('cut-out: then sent at once, a closed one without its rect',
+        cutSent().length === c0 + 3 && cutSent()[c0 + 1].id === 1 && !('w' in cutSent()[c0 + 2]));
+    const r0 = et.refused.length;
+    thm._send({ op: 'cutout', target: 'panel', id: 256, x: 0, y: 0, w: 8, h: 8 });
+    thm._send({ op: 'cutout', target: 'panel', id: 1.5, x: 0, y: 0, w: 8, h: 8 });
+    thm._send({ op: 'cutout', target: 'nowhere', x: 0, y: 0, w: 8, h: 8 });
+    ok('cut-out: an id past 255 or not whole, and an unknown target, refused',
+        await until(() => et.refused.length === r0 + 3, 2000) &&
+        et.refused[r0].indexOf('id must be a number from 0 to 255') >= 0 &&
+        et.refused[r0 + 1].indexOf('id is a whole number') >= 0 && et.refused[r0 + 2].indexOf('unknown target') >= 0);
     thm.close();
     ok('layer host: the theme closed: the map not hosted', await until(() => hosted[hosted.length - 1] === 'map:-', 2000));
 

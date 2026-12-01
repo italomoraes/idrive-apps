@@ -21,7 +21,6 @@
     "Show an example": "Näytä esimerkki",
     "Example street": "Esimerkkikatu",
     "Save logs": "Tallenna lokit",
-    "Not supported on this car": "Ei tuettu tässä autossa",
     "Unavailable": "Ei saatavilla",
     "Changed by another tool": "Toisen työkalun muuttama",
     "(after restart)": "(uudelleenkäynnistyksen jälkeen)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Korttimme seuraavasta käännöksestä näkyy kartan yläreunassa.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Puhelimen oma kääntymiskortti näkyy kartan yläreunassa missä tahansa navigointisovelluksessa, myös Wazessa.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Puhelimen oma kääntymiskortti pienempänä kartan yläreunassa: yhdellä rivillä nuoli ja etäisyys.",
-    "Position": "Sijainti"
+    "Position": "Sijainti",
+    "Not supported on this head unit": "Ei tuettu tässä pääyksikössä",
+    "Not supported — no cluster display": "Ei tuettu — ei mittaristonäyttöä",
+    "Not supported — this cluster": "Ei tuettu — tämä mittaristo",
+    "Built in": "Sisäänrakennettu",
+    "Not supported — this CarPlay version": "Ei tuettu — tämä CarPlay-versio",
+    "Not supported — this Android Auto version": "Ei tuettu — tämä Android Auto -versio",
+    "Removed": "Poistettu",
+    "Failed — press Patch to try again": "Epäonnistui — yritä uudelleen valitsemalla Asenna korjaus",
+    "Driver profile can't be read": "Kuljettajaprofiilia ei voi lukea"
   }
 }

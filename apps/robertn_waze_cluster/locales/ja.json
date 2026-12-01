@@ -21,7 +21,6 @@
     "Show an example": "例を表示",
     "Example street": "サンプル通り",
     "Save logs": "ログを保存",
-    "Not supported on this car": "この車両は非対応",
     "Unavailable": "利用不可",
     "Changed by another tool": "他のツールが変更",
     "(after restart)": "（再起動後）",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "次の進路のカードを地図の上部に出します。",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "スマートフォン自身の進路カードを地図の上部に出します。Wazeを含むどのナビアプリでも使えます。",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "スマートフォン自身の進路カードを小さくして地図の上部に出します。矢印と距離を1行で表示します。",
-    "Position": "位置"
+    "Position": "位置",
+    "Not supported on this head unit": "このヘッドユニットは非対応",
+    "Not supported — no cluster display": "非対応 — メーターディスプレイなし",
+    "Not supported — this cluster": "非対応 — このメーター",
+    "Built in": "標準搭載",
+    "Not supported — this CarPlay version": "非対応 — このCarPlayバージョン",
+    "Not supported — this Android Auto version": "非対応 — このAndroid Autoバージョン",
+    "Removed": "解除",
+    "Failed — press Patch to try again": "失敗 — 「パッチを適用」で再試行",
+    "Driver profile can't be read": "ドライバープロファイルを読み取れません"
   }
 }

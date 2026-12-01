@@ -18,6 +18,7 @@
   },
   "files": [
     "config",
+    "locales",
     "rhmiData",
     "previews",
     "package.json",

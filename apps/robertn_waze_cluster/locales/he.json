@@ -21,7 +21,6 @@
     "Show an example": "הצג דוגמה",
     "Example street": "רחוב לדוגמה",
     "Save logs": "שמירת יומנים",
-    "Not supported on this car": "לא נתמך ברכב זה",
     "Unavailable": "לא זמין",
     "Changed by another tool": "שונה על ידי כלי אחר",
     "(after restart)": "(לאחר הפעלה מחדש)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "הכרטיס שלנו עם הפנייה הבאה מוצג בראש המפה.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו מוצג בראש המפה, בכל אפליקציית ניווט, כולל Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "כרטיס הפניות של הטלפון עצמו, קטן יותר, בראש המפה: בשורה אחת, החץ והמרחק.",
-    "Position": "מיקום"
+    "Position": "מיקום",
+    "Not supported on this head unit": "לא נתמך במערכת זו",
+    "Not supported — no cluster display": "לא נתמך — אין צג מחוונים",
+    "Not supported — this cluster": "לא נתמך — לוח מחוונים זה",
+    "Built in": "מובנה",
+    "Not supported — this CarPlay version": "לא נתמך — גרסת CarPlay זו",
+    "Not supported — this Android Auto version": "לא נתמך — גרסת Android Auto זו",
+    "Removed": "הוסר",
+    "Failed — press Patch to try again": "נכשל — הקש על החלת תיקון כדי לנסות שוב",
+    "Driver profile can't be read": "לא ניתן לקרוא את פרופיל הנהג"
   }
 }

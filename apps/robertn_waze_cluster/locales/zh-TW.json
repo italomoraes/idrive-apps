@@ -23,7 +23,6 @@
     "Show an example": "顯示範例",
     "Example street": "範例街道",
     "Save logs": "儲存記錄檔",
-    "Not supported on this car": "此車輛不支援",
     "Unavailable": "無法使用",
     "Changed by another tool": "已被其他工具變更",
     "(after restart)": "（重新啟動後）",
@@ -133,6 +132,15 @@
     "Our card with the next turn shows at the top of the map.": "我們的下一個轉彎卡片顯示在地圖頂部。",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手機自帶的轉向卡片顯示在地圖頂部，適用於任何導航應用程式，包括 Waze。",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "手機自帶的轉向卡片，較小，顯示在地圖頂部：一行顯示箭頭和距離。",
-    "Position": "位置"
+    "Position": "位置",
+    "Not supported on this head unit": "此主機不支援",
+    "Not supported — no cluster display": "不支援 — 無儀表顯示器",
+    "Not supported — this cluster": "不支援 — 此儀表",
+    "Built in": "內建",
+    "Not supported — this CarPlay version": "不支援 — 此 CarPlay 版本",
+    "Not supported — this Android Auto version": "不支援 — 此 Android Auto 版本",
+    "Removed": "已移除",
+    "Failed — press Patch to try again": "失敗 — 按「套用修補」重試",
+    "Driver profile can't be read": "無法讀取駕駛設定檔"
   }
 }

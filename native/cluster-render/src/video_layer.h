@@ -74,6 +74,9 @@ struct VideoParams {
     /* Every write packed, the first and a still picture's too, never the
      * exact atlas; needs pan_blocks (without, off). */
     bool always_packed = false;
+    /* Its target on screen again (on_screen_again): a frame that came before
+     * waits up to this long for a newer one before it is written (0: none). */
+    int fresh_ms = 0;
 };
 
 /* A host's edge (PROTOCOL.md "host"): the picture's rows kEdgeInset in
@@ -108,6 +111,7 @@ public:
 
     VideoLayer(uint32_t id, int target, uint64_t seq, crk::UploadPacer &pacer, int atlas_effect, int block_effect,
                const VideoParams &p, int64_t now_ms);
+    LayerKind layer_kind() const override { return LayerKind::Video; }
     const char *kind() const override { return "video"; }
     static const char *size_error(uint32_t w, uint32_t h);
     size_t frame_bytes() const { return atlas_bytes_; }
@@ -119,6 +123,10 @@ public:
      * counted and kept live as that frame would be, with nothing to copy and
      * no plan to make unless tiles are due to settle. */
     void repeat(int64_t now_ms);
+    /* The target flushes again after it did not: a frame waiting since
+     * before, once this layer has written one, waits up to fresh_ms for a
+     * newer one (PROTOCOL.md "fresh_ms"). Not for a composite's source. */
+    void on_screen_again(int64_t now_ms);
 
     bool ready(int64_t now_ms) const override;
     bool attach(Graph *g, int64_t now_ms, std::string *err) override;
@@ -132,10 +140,8 @@ public:
     int64_t wake_in_ms(int64_t now_ms) const override;
     std::string stats() const override;
     WriteStats write_stats() const override;
-    size_t buffer_bytes() const override
-    {
-        return g_ ? atlas_bytes_ + (p_.pan_blocks ? 2 * packed_.size() : 0) : 0;
-    }
+    uint64_t budget_holds() const override { return held_budget_; }
+    size_t buffer_bytes() const override;
     bool fades() const override { return true; }
 
     const VideoParams &video() const { return p_; }
@@ -251,6 +257,7 @@ private:
 
     Stage stage_exact(int64_t now_ms, bool fresh);
     Stage stage_blocks(int64_t now_ms, bool fresh);
+    bool ensure_block_resources();
     size_t write_packed(const std::vector<crk::PixelRect> &rects, bool whole, bool fill, bool *written);
     void show_blocks(bool on);
     void drop_objects();
@@ -275,6 +282,10 @@ private:
      * front_stale_: a whole write swapped the newest frame into shown_. */
     bool repeated_ = false, front_stale_ = false;
     int64_t front_ms_ = -1, shown_ms_ = -1, last_frame_ms_ = -1;
+    int64_t picture_ms_ = -1;   /* when front_'s picture came (offer, canvas_changed; not repeat) */
+    bool wrote_ = false;        /* written in a scene before the one it is attached to */
+    /* on_screen_again: the picture of picture_ms_ hold_from_ms_ waits until hold_until_ms_ (-1: none) */
+    int64_t hold_from_ms_ = -1, hold_until_ms_ = -1;
     bool have_ = false;
 
     int atlas_quad_ = 0, block_quad_ = 0;
@@ -290,6 +301,8 @@ private:
     bool buffer_stale_ = false, parked_ = false, first_ = false, source_ = false;
     std::vector<uint8_t> block_src_, packed_;
     std::vector<uint8_t> block_mask_, block_scratch_;   /* always_packed's blocks to write, packed */
+    std::vector<crk::PixelRect> packed_out_;
+    std::vector<size_t> packed_open_, packed_next_;
     /* hidden_: the tiles hidden this tick (hiding_: any is). held_: tiles a
      * plan left unwritten under cover that differ from the frame past the
      * threshold (held_n_ of them); held_plan_ the last plan's. */

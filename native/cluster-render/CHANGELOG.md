@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+## 0.8.19
+
+Build checks guard against timed-wait clock mismatches on iDrive 7.
+On iDrive 7, apps can open windows through every layer on the cluster with the new `cutout` op, so the cluster's own pop-ups (Check Control messages) show through a layout that covers the panel.
+
+## 0.8.18
+
+The cluster keeps every app's layers on screen again on iDrive 7, instead of dropping them about 10 seconds after they appear and showing them again 30 seconds later.
+
+## 0.8.17
+
+Cluster video, text, and scene rendering use less CPU, GPU, and memory while drawing and idling, with smaller installed binaries and fixes for animation cleanup on iDrive 7 and logging/shutdown races.
+
+## 0.8.16
+
+A drive that starts at an upload ceiling remembered from earlier drives writes within that ceiling from the first frame, which keeps the cluster from dropping the map every minute or so.
+
+## 0.8.15
+
+The cluster renderer uses less CPU and memory while drawing and idling, writes logs without stalling frames, and installs a smaller package.
+
+## 0.8.14
+
+A host from layers sent with `hide` and `shown` 0 hides the hosted picture
+while its target is on screen with a layer of the app drawn there, rather
+than putting it back on its own slot under the app's layers: a cluster
+theme on a page without the map widget then has the map shown nowhere,
+and Maps on cluster sends no frames for it. Any app's shown host of the
+same picture wins over it, on any target. It goes back to its own slot, as
+without `hide`, when that target leaves the screen, the app's layers there
+all hide, or the host ends. The hello's `host_hide` 1 says the service
+takes it.
+
+A video layer's `fresh_ms`: when its target is written again after it was
+not, a frame that came before waits up to that long for a newer one, so a
+map shown again is drawn with its newest picture first; the target's
+other layers are written meanwhile. The hello's
+`fresh_ms` 1 says the service takes it.
+
+## 0.8.13
+
+The service runs in the head unit's slice for standard services, level
+with the HMI.
+
+## 0.8.12
+
+`--skip` shows a scene file's animation sequence at its end on iDrive 7: at
+once in an animation system without a clock of its own, also when nothing
+plays in it, and within 250 ms in a real-time one (its last 250 ms play; one
+already in its last 250 ms, or ended, is left as it is).
+
 ## 0.8.11
 
 Text layers: an app sends a font once (an `r8` atlas and its glyph table)

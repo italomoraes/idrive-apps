@@ -23,7 +23,6 @@
     "Show an example": "显示示例",
     "Example street": "示例街道",
     "Save logs": "保存日志",
-    "Not supported on this car": "本车不支持",
     "Unavailable": "不可用",
     "Changed by another tool": "已被其他工具更改",
     "(after restart)": "（重启后）",
@@ -133,6 +132,15 @@
     "Our card with the next turn shows at the top of the map.": "我们的下一个转向卡片显示在地图顶部。",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "手机自带的转向卡片显示在地图顶部，适用于任何导航应用，包括 Waze。",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "手机自带的转向卡片，更小，显示在地图顶部：一行显示箭头和距离。",
-    "Position": "位置"
+    "Position": "位置",
+    "Not supported on this head unit": "本主机不支持",
+    "Not supported — no cluster display": "不支持 — 无仪表显示屏",
+    "Not supported — this cluster": "不支持 — 此仪表",
+    "Built in": "内置",
+    "Not supported — this CarPlay version": "不支持 — 此 CarPlay 版本",
+    "Not supported — this Android Auto version": "不支持 — 此 Android Auto 版本",
+    "Removed": "已移除",
+    "Failed — press Patch to try again": "失败 — 按“应用补丁”重试",
+    "Driver profile can't be read": "无法读取驾驶员档案"
   }
 }

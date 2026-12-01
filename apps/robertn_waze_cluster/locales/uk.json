@@ -21,7 +21,6 @@
     "Show an example": "Показати приклад",
     "Example street": "Вулиця для прикладу",
     "Save logs": "Зберегти журнали",
-    "Not supported on this car": "Не підтримується в цьому авто",
     "Unavailable": "Недоступно",
     "Changed by another tool": "Змінено іншим інструментом",
     "(after restart)": "(після перезапуску)",
@@ -131,6 +130,15 @@
     "Our card with the next turn shows at the top of the map.": "Наша картка наступного маневру видна вгорі карти.",
     "The phone's own turn card shows at the top of the map, for any navigation app, Waze included.": "Картка повороту самого телефона видна вгорі карти в будь-якому навігаторі, зокрема Waze.",
     "The phone's own turn card, smaller, at the top of the map: on one line, the arrow and the distance.": "Картка повороту самого телефона, менша, вгорі карти: в один рядок стрілка й відстань.",
-    "Position": "Положення"
+    "Position": "Положення",
+    "Not supported on this head unit": "Не підтримується цим пристроєм",
+    "Not supported — no cluster display": "Не підтримується — немає дисплея приладів",
+    "Not supported — this cluster": "Не підтримується — ця панель приладів",
+    "Built in": "Вбудовано",
+    "Not supported — this CarPlay version": "Не підтримується — ця версія CarPlay",
+    "Not supported — this Android Auto version": "Не підтримується — ця версія Android Auto",
+    "Removed": "Видалено",
+    "Failed — press Patch to try again": "Помилка — натисніть «Застосувати патч», щоб повторити",
+    "Driver profile can't be read": "Не вдається прочитати профіль водія"
   }
 }
