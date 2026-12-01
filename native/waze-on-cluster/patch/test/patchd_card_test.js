@@ -92,8 +92,10 @@ fs.writeFileSync(path.join(BIN, 'systemctl'), '#!' + process.execPath + '\n' + [
     "var st = JSON.parse(fs.readFileSync(ST, 'utf8')), a = process.argv.slice(2);",
     "fs.appendFileSync(" + JSON.stringify(CALLS) + ", a.join(' ') + '\\n');",
     "if (a[0] === 'show' && a.indexOf('DropInPaths') >= 0) process.stdout.write('DropInPaths=' + " + JSON.stringify(DROPIN) + " + '\\n');",
-    "else if (a[0] === 'show' && a.indexOf('Environment') >= 0) process.stdout.write('Environment=LD_PRELOAD=/usr/lib/libschedconfig.so.1\\n');",
-    "else if (a[0] === 'show' && a.indexOf('User') >= 0) process.stdout.write('User=cia_13002\\n');",
+    "else if (a[0] === 'show' && (a.indexOf('Environment') >= 0 || a.indexOf('User') >= 0)) {",
+    "    if (a.indexOf('Environment') >= 0) process.stdout.write('Environment=LD_PRELOAD=/usr/lib/libschedconfig.so.1\\n');",
+    "    if (a.indexOf('User') >= 0) process.stdout.write('User=cia_13002\\n');",
+    "}",
     "else if (a[0] === 'show') process.stdout.write('MainPID=' + st.pid + '\\nInvocationID=inv-' + st.pid + '\\nExecMainStartTimestampMonotonic=5\\n');",
     "else if (a[0] === 'start') proc.start(P, st.pid, T, RUN);",
     "else if (a[0] === 'is-active') process.stdout.write('active\\n');",
@@ -329,7 +331,7 @@ async function main() {
     var h = cp.spawnSync(process.execPath, [PATCHD, 'activate'], { env: Object.assign({}, process.env, ENV), encoding: 'utf8', timeout: 60000 });
     rc = record();
     ok('install with the card on: planned with the map alone, the user\'s arguments kept, carplay untouched', h.status === 0 &&
-        rc.args.slice(0, 2).join(' ') === '--panel high' && rc.args.indexOf('--unproven') >= 0 && rc.args.slice(-2).join(' ') === '--showui map' &&
+        rc.args.slice(0, 2).join(' ') === '--panel high' && rc.args.indexOf('--unproven') < 0 && rc.args.slice(-2).join(' ') === '--showui map' &&
         planForm(planText()) === 'map' && changes().length === 0 && memAgainst(etaPlan) === 'patched', h.stdout + h.stderr + JSON.stringify(rc && rc.args));
 
     /* Remove patch: a card change leaves the patch off; the Patch button
