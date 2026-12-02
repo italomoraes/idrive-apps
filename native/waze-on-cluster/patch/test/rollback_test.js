@@ -131,8 +131,10 @@ function group(v) {
 /* The first release whose patchers decide a build they know by its edit
  * sites alone, bytes elsewhere in the file left out (parts 6b and 7). */
 var SITES_DECIDE = '0.14.3';
-/* The first release that reads a v 2 record (inmem.js readRecord). */
-var READS_V2 = '0.14.19';
+/* The first release that reads a v 2 record (inmem.js readRecord). Robert's
+ * 0.14.19 does; in this fork the tag 0.14.19 is the fork's own release, made
+ * before that, so the first one here is Robert's 0.14.20. */
+var READS_V2 = '0.14.20';
 /* The first release whose patchers use none of a known build's shipped
  * bytes at its sites to decide: the locator's checks alone (part 6b). */
 var LOCATOR_DECIDES = '0.14.7';
