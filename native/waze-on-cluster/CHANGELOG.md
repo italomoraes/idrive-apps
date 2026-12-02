@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.27
+
 **This fork, a test:** the cluster's view areas, switched without a CarPlay
 restart. The phone card test takes `areas`
 (`{"cmd":"phone-card","value":"areas"}`): the phone's own turn card at the
