@@ -230,6 +230,25 @@ async function phoneCard(value, safe) {
     return { reply: answer, status: await status() };
 }
 
+async function viewArea(value) {
+    return new Promise(function (resolve, reject) {
+        var c = net.connect(SOCK), buf = '';
+        var timer = setTimeout(function () { c.destroy(); reject(new Error('no view-area-reply')); }, 30000);
+        c.setEncoding('utf8');
+        c.on('error', reject);
+        c.on('connect', function () { c.write(JSON.stringify({ cmd: 'view-area', value: value }) + '\n'); });
+        c.on('data', function (d) {
+            buf += d;
+            var i;
+            while ((i = buf.indexOf('\n')) >= 0) {
+                var m = JSON.parse(buf.slice(0, i));
+                buf = buf.slice(i + 1);
+                if (m.ev === 'view-area-reply') { clearTimeout(timer); c.destroy(); resolve(m); return; }
+            }
+        });
+    });
+}
+
 /* A change carplay could not be restarted for, armed for its next start:
  * true once its marker is written (for up to 5 s), so that nextStart(),
  * which clears it, comes after it. card()'s status can come before that
@@ -492,9 +511,37 @@ async function main() {
     fs.writeFileSync(PHONE, 'phone_card = tall\n');
     before = fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8');
     pc = await phoneCard('left');
-    ok('phone card "left": refused, nothing saved or planned', pc.reply.ok === false && /off, top or tall/.test(pc.reply.reason) &&
+    ok('phone card "left": refused, nothing saved or planned', pc.reply.ok === false && /off, top, tall or areas/.test(pc.reply.reason) &&
         fs.readFileSync(PHONE, 'utf8') === 'phone_card = tall\n' && fs.readFileSync(path.join(STATE, 'inmem-carplay.json'), 'utf8') === before,
         JSON.stringify(pc.reply));
+
+    /* The view areas test: areas plans the phone's card form with
+     * PHONE_SAFE and the plan's viewareas line; view-area writes the area
+     * for libwocpatch.so in carplay, and refuses one out of range. */
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('areas');
+    rc = record();
+    var VAF = path.join(RUN, 'carplay.viewarea');
+    var vline = (planText() || '').split('\n').filter(function (l) { return /^viewareas /.test(l); });
+    ok('phone card areas: planned with the phone card form, 504x440+286+0 and the view areas line', pc.reply.ok === true &&
+        showuiOf(rc.args) === 'phone' && cpp.safeArg(rc.args) === '504x440+286+0' && rc.args.indexOf('--viewareas') >= 0 && planForm(planText()) === 'phone' &&
+        vline.length === 1 && vline[0] === 'viewareas dd44b566-fa53-4893-b573-b6344b262958 ' + VAF + ' 400x328+338+0 504x368+286+72',
+        JSON.stringify([rc && rc.args, vline]));
+    r = await settled(pc.status);
+    ok('phone card areas: patched, the status says areas', r.state === 'patched' && r.phoneCard === 'areas' && !r.pending, JSON.stringify(r));
+    var va = await viewArea(2);
+    ok('view-area 2: written for carplay, readable by its user', va.ok === true && va.value === 2 && fs.readFileSync(VAF, 'utf8') === '2\n' &&
+        (fs.statSync(VAF).mode & 0o777) === 0o644 && !fs.existsSync(VAF + '.tmp'), JSON.stringify(va));
+    var va3 = await viewArea(3), vas = await viewArea('1'), vaf = await viewArea(0.5);
+    ok('view-area 3, "1" or 0.5: refused, the file as it was', va3.ok === false && /0 to 2/.test(va3.reason) && vas.ok === false && vaf.ok === false &&
+        fs.readFileSync(VAF, 'utf8') === '2\n', JSON.stringify([va3, vas, vaf]));
+    fs.writeFileSync(PHONE, 'phone_card = areas\n');
+    var ra = recovery.TARGETS.carplay.planArgs(null);
+    ok('boot recovery\'s plan arguments with the test areas: --showui phone, --safe 504x440+286+0, --viewareas',
+        ra.indexOf('--viewareas') >= 0 && showuiOf(ra) === 'phone' && cpp.safeArg(ra) === '504x440+286+0', JSON.stringify(ra));
 
     fs.writeFileSync(PHONE, 'phone_card = top\n');
     var rt = recovery.TARGETS.carplay.planArgs(null);

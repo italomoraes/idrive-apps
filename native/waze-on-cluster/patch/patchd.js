@@ -43,7 +43,7 @@
  *                                   safe area the card asks for (carplay_patch.js
  *                                   turnCardWant), and carplay restarted where
  *                                   patchd may (cardSync)
- *                  {"cmd":"phone-card","value":"off"|"top"|"tall"[,"safe":"WxH+X+Y"]}
+ *                  {"cmd":"phone-card","value":"off"|"top"|"tall"|"areas"[,"safe":"WxH+X+Y"]}
  *                                   the phone card test (carplay_patch.js
  *                                   phoneCard): saved, then CarPlay's patch
  *                                   follows it as it follows the turn card
@@ -52,7 +52,16 @@
  *                                   advertise (phoneCardSafeNorm), which sets
  *                                   the size of the phone's card;
  *                                   phone-card-reply carries ok, value and
- *                                   safe (null: the default), or reason
+ *                                   safe (null: the default), or reason;
+ *                                   areas is the view areas test (carplay_patch.js
+ *                                   viewAreasLine)
+ *                  {"cmd":"view-area","value":0|1|2}
+ *                                   the view areas test: the cluster's area
+ *                                   to switch to, written to
+ *                                   carplay_patch.js VIEWAREA_FILE, which
+ *                                   libwocpatch.so in carplay reads (no
+ *                                   restart); view-area-reply carries ok
+ *                                   and value, or reason
  *                  {"cmd":"reboot"} activate a deferred patch with a normal
  *                                   head-unit restart through NSM (so carplay
  *                                   and aapd next start from the patched
@@ -2606,7 +2615,7 @@ function cardSync() {
     if (p.cardIs(rec.args, want)) return;
     log('cards changed: CarPlay\'s patch is planned again, ShowUI asking the phone for ' +
         (want.showui === 'map' ? 'the map alone' : want.showui === 'phone' ? 'its own turn card at the top' : 'the arrival-time card') +
-        (want.safe ? ', safe area ' + want.safe : ''));
+        (want.safe ? ', safe area ' + want.safe : '') + (want.viewareas ? ', with the view areas test' : ''));
     operate('carplay', 'applying', function (cb) {
         inmemApply(CP, p.withCard(rec.args, want), false, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
     });
@@ -2622,13 +2631,39 @@ function endPhoneCardTest() {
     }
 }
 
+/* {"cmd":"view-area","value":N}: the view areas test's area, 0 (the plan's
+ * own) to the number of VIEWAREA_SAFES, written by rename to VIEWAREA_FILE
+ * for libwocpatch.so in carplay, which asks Cinemo for it each time the file
+ * is written (while the phone card test is areas and CarPlay runs its
+ * plan). The folder is the preload's: no file is written without it. */
+function viewAreaCmd(msg, sock) {
+    var p = require('./carplay_patch.js'), v = msg.value;
+    if (typeof v !== 'number' || v !== Math.floor(v) || v < 0 || v > p.VIEWAREA_SAFES.length) {
+        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'value must be 0 to ' + p.VIEWAREA_SAFES.length });
+        return;
+    }
+    var tmp = p.VIEWAREA_FILE + '.tmp';
+    try {
+        if (!fs.existsSync(path.dirname(p.VIEWAREA_FILE))) throw new Error('no ' + path.dirname(p.VIEWAREA_FILE) + ': CarPlay runs no plan');
+        fs.writeFileSync(tmp, v + '\n', { mode: 0o644 });
+        fs.chmodSync(tmp, 0o644);
+        fs.renameSync(tmp, p.VIEWAREA_FILE);
+    } catch (e) {
+        try { fs.unlinkSync(tmp); } catch (e2) {}
+        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'not written: ' + e.message });
+        return;
+    }
+    log('view areas test: area ' + v + (p.phoneCard() === 'areas' ? '' : ' (the phone card test is not areas: CarPlay does not read it)'));
+    reply(sock, { ev: 'view-area-reply', ok: true, value: v });
+}
+
 /* {"cmd":"phone-card","value":...[,"safe":...]}: the phone card test's
  * choice saved (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's
  * patch follows it (cardSync). A safe area goes with top only, and only one
  * phoneCardSafeNorm takes. The reply follows the write. */
 function phoneCardCmd(msg, sock) {
     var p = require('./carplay_patch.js'), v = msg.value, safe = null;
-    if (v !== 'off' && v !== 'top' && v !== 'tall') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be off, top or tall' }); return; }
+    if (v !== 'off' && v !== 'top' && v !== 'tall' && v !== 'areas') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be off, top, tall or areas' }); return; }
     if (msg.safe !== undefined && msg.safe !== null) {
         if (v !== 'top') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'safe goes with top only' }); return; }
         safe = p.phoneCardSafeNorm(msg.safe);
@@ -2764,6 +2799,8 @@ function handle(line, sock) {
     if (msg.cmd === 'turn-card') { endPhoneCardTest(); cardAsked = true; cardSync(); return; }
     /* The phone card test: saved, then CarPlay's patch follows it. */
     if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
+    /* The view areas test: the area, read by carplay, no operation. */
+    if (msg.cmd === 'view-area') { viewAreaCmd(msg, sock); return; }
 
     /* A command not taken changes no state: only the asker hears why. */
     function refuse(why) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: why }); }

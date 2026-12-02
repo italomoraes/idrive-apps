@@ -133,9 +133,45 @@ ifs_id=$(readelf -n "$IFS_BIN" | sed -n 's/.*Build ID: *\([0-9a-f]*\).*/\1/p')
 out=$(WOC_PATCH_PLAN=$W/p12 WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$IFS_BIN" "$W/from" 2> "$W/err")
 [ "$out" = "ifstream the copy" ] && grep -q '"applied":true' "$W/result" && ok "redirect: std::ifstream reads the copy" || bad "ifstream: '$out' $(cat "$W/err" "$W/result")"
 
-# Only the linker's own symbols (_init, _fini, the section bounds) and the
-# open functions the redirects take.
+# The view areas test (va.c, fakesdk.c): CarPlay's object made through the
+# library; its info's cluster display advertised with the extra areas, put
+# back afterwards; the file's index asked for again until the session takes
+# it (the fake refuses the first call, as Cinemo does without a session).
+VA_BIN=$(dirname "$BIN")/va
+va_id=$(readelf -n "$VA_BIN" | sed -n 's/.*Build ID: *\([0-9a-f]*\).*/\1/p')
+CL=dd44b566-fa53-4893-b573-b6344b262958
+va_plan() {   # va_plan <file> [viewareas line]
+    { echo "wocplan 1"; echo "build-id $va_id"; echo "edit header 0 7f454c46 7f454c46"
+      [ -n "${2:-}" ] && echo "$2"; echo "end 1"; } > "$1"
+}
+va_run() {   # va_run <plan> <index>
+    rm -f "$W/va.ctl"; : > "$W/result"
+    WOC_PATCH_PLAN=$1 WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$VA_BIN" "$2" "$W/va.ctl" 2> "$W/err"
+}
+va_plan "$W/v1" "viewareas $CL $W/va.ctl 504x440+286+0 400x328+338+0"
+out=$(va_run "$W/v1" 2)
+[ "$out" = "info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0
+info $CL 3 1088x480+0+0/504x368+286+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
+set 0, after: 1 own
+update $CL 0 2" ] && ok "view areas: three advertised on the cluster, its own put back, area 2 asked for" || bad "view areas: '$out' $(cat "$W/err")"
+grep -q "UpdateViewArea($CL, 0, 2) 13" "$W/err" && grep -q "UpdateViewArea($CL, 0, 2) 0" "$W/err" && grep -q 'own 1088x480+0+0, safe 504x368+286+72 flag 1' "$W/err" \
+    && ok "view areas: refused without a session, asked again; stderr says so" || bad "view areas stderr: $(cat "$W/err")"
+va_plan "$W/v2"
+out=$(va_run "$W/v2" 1)
+[ "$out" = "info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0
+info $CL 1 1088x480+0+0/504x368+286+72:1:1
+set 0, after: 1 own" ] && ! grep -q 'view areas' "$W/err" && ok "view areas: none without the line, the object as the SDK made it" || bad "no view areas: '$out' $(cat "$W/err")"
+va_plan "$W/v3" "viewareas $CL $W/va.ctl 0x440+286+0"
+out=$(va_run "$W/v3" 1)
+echo "$out" | grep -q "info $CL 1 " && grep -q 'bad safe area' "$W/err" && ok "view areas: a bad safe area refuses the plan" || bad "bad safe area: '$out' $(cat "$W/err")"
+va_plan "$W/v4" "viewareas 11111111-0000-0000-0000-000000000000 $W/va.ctl 504x440+286+0"
+out=$(va_run "$W/v4" 1)
+echo "$out" | grep -q "info $CL 1 " && grep -q 'no display 11111111' "$W/err" && ok "view areas: another display's uuid: the info as it is" || bad "other uuid: '$out' $(cat "$W/err")"
+
+# Only the linker's own symbols (_init, _fini, the section bounds), the
+# open functions the redirects take and the view areas test's
+# CinemoCreateCarPlay.
 OPENS='open|open64|openat|openat64|__open_2|__open64_2|__openat_2|__openat64_2|fopen|fopen64|freopen|freopen64'
-nm -D --defined-only "$LIB" | grep -v -E " (__bss_start|_edata|_end|_init|_fini|$OPENS)\$" | grep -q . && bad "exports: $(nm -D --defined-only "$LIB")" || ok "exports the open functions only"
+nm -D --defined-only "$LIB" | grep -v -E " (__bss_start|_edata|_end|_init|_fini|CinemoCreateCarPlay|$OPENS)\$" | grep -q . && bad "exports: $(nm -D --defined-only "$LIB")" || ok "exports the open functions and CinemoCreateCarPlay only"
 [ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($OPENS)\$")" -eq 12 ] && ok "exports each open function" || bad "open functions: $(nm -D --defined-only "$LIB")"
 [ $fails -eq 0 ] && echo "preload_test: all passed" || { echo "preload_test: $fails failed"; exit 1; }

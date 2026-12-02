@@ -447,10 +447,10 @@ function result(name) {
     return r && r.v === 1 ? r : null;
 }
 
-/* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]])
- * and build-id, or { err }. */
+/* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]]),
+ * view areas test ({uuid, file, safes}, or null) and build-id, or { err }. */
 function parsePlan(text) {
-    var lines = text.split('\n'), edits = [], redirects = [], id = null, ended = false;
+    var lines = text.split('\n'), edits = [], redirects = [], viewareas = null, id = null, ended = false;
     if (lines.pop() !== '' || lines[0] !== 'wocplan 1') return { err: 'not a version 1 plan' };
     for (var i = 1; i < lines.length; i++) {
         var f = lines[i].split(' ');
@@ -458,10 +458,11 @@ function parsePlan(text) {
         if (f[0] === 'build-id' && f.length === 2) id = f[1];
         else if (f[0] === 'edit' && f.length === 5) edits.push({ name: f[1], va: parseInt(f[2], 16), stock: Buffer.from(f[3], 'hex'), patched: Buffer.from(f[4], 'hex') });
         else if (f[0] === 'redirect' && f.length === 3 && f[1][0] === '/' && f[2][0] === '/') redirects.push([f[1], f[2]]);
+        else if (f[0] === 'viewareas' && f.length >= 4 && f.length <= 6 && !viewareas && f[2][0] === '/') viewareas = { uuid: f[1], file: f[2], safes: f.slice(3) };
         else if (f[0] === 'end' && f.length === 2 && Number(f[1]) === edits.length) ended = true;
         else return { err: 'bad line ' + (i + 1) };
     }
-    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects } : { err: 'cut short' };
+    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects, viewareas: viewareas } : { err: 'cut short' };
 }
 
 /* Parses `systemctl show` properties for one unit into run identity and state. */

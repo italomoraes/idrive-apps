@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+**This fork, a test:** the cluster's view areas, switched without a CarPlay
+restart. The phone card test takes `areas`
+(`{"cmd":"phone-card","value":"areas"}`): the phone's own turn card at the
+top, with 504x440 at 286,0, and CarPlay's plan with a `viewareas` line, so
+the cluster display offers the phone two more view areas, each with its
+own safe area (400x328 at 338,0 and the default 504x368 at 286,72); CarPlay
+restarts that once, where the tool may. `{"cmd":"view-area","value":0|1|2}`
+then asks CarPlay for one of them while it runs (`libwocpatch.so`, which
+now also takes Cinemo's `CinemoCreateCarPlay` in carplay, PATCH.md "The
+view areas test"). Whether the phone takes the change on the cluster is
+what the test is for. Nothing changes until an app asks for it.
+
 ## 0.14.26
 
 Robert's releases up to 0.14.25, brought into this fork, with this fork's own changes, which it released as 0.14.13 to 0.14.19 (numbers Robert's releases also use, for other changes):

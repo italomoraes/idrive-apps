@@ -867,8 +867,9 @@ update, until the Patch button; one boot recovery turned off stays off
 for the file it turned off, and the next install plans another build
 again, on trial.
 
-**The library.** `libwocpatch.so` (C, libc and libdl only, exporting only
-the open functions its redirects take, below) runs as
+**The library.** `libwocpatch.so` (C, libc, libdl and libpthread only,
+exporting only the open functions its redirects take and the view areas
+test's `CinemoCreateCarPlay`, below) runs as
 a constructor of a preloaded library, after the libraries' own
 constructors and before carplay's: its static initialisers (Edit 5's site
 is one) and `main` have not run. It reads the plan and applies every edit
@@ -913,6 +914,41 @@ and one where the plan was not applied go through unchanged. Android
 Auto's plan redirects `/etc/aapd.conf` ("Android Auto in memory"); carplay's
 has none. A library of an earlier release refuses a plan with a redirect
 whole (a kind of line it does not know), so the program runs as it ships.
+
+**The view areas test (this fork, a test build).** A plan may hold one
+`viewareas <uuid> <file> <WxH+X+Y> ...` line (one to three safe areas),
+which carplay's plan gets with `--viewareas` while the phone card test is
+`areas` (`{"cmd":"phone-card","value":"areas"}`: the phone's card form,
+the safe area 504x440+286+0). CarPlay then offers the phone three view
+areas on the cluster display instead of one, and switches between them
+while the session runs, with no restart. Cinemo's `ICinemoCarPlay` has
+both halves; BMW's carplay uses neither on the cluster (CarPlay 22.28.3,
+NmeCarPlay r15):
+
+- `SetInitialInfoResponse(info)`, slot 0xb0 of the interface's table of
+  methods: the displays carplay declares (`info`+0x38, count +0x40, 0x70
+  bytes each; in a display the uuid at +0x28, the view areas at +0x40,
+  count +0x48, 32 bytes each: width, height, x, y, a pointer to the safe
+  area of 20 bytes (width, height, x, y, a flag), a byte). Cinemo copies
+  the info before it returns (it logs each view area as `viewAreas[n]
+  origin: (x, y) size: (w, h)`).
+- `UpdateViewArea(uuid, duration ms, index)`, slot 0xf8: calls Apple's
+  `AirPlayReceiverSessionViewAreaUpdate`; 0x0d without a session.
+
+The library exports `CinemoCreateCarPlay` (the SDK's, which carplay takes
+from its GOT): it calls the SDK's own (`dlsym(RTLD_NEXT)`) and, in a
+process whose plan was applied with a `viewareas` line, gives the object a
+copy of its table of methods with `SetInitialInfoResponse` replaced: the
+display `<uuid>` (the cluster's, `dd44b566-…` in 22.28.3) gets its own view
+area and one more per safe area of the line, each with the same frame and
+flags, for that call only (the display's own areas are put back after it).
+A thread reads `<file>` (`/run/woc-preload/carplay.viewarea`, which
+patchd's `{"cmd":"view-area","value":N}` writes) every 300 ms and calls
+`UpdateViewArea(<uuid>, 0, N)` each time it is written, again every 300 ms
+until it returns 0. Everything it does goes to the journal (`wocpatch: view
+areas: ...`). Without the line, the SDK's object is left as it is. Not
+known yet: whether the phone takes a view area change on the cluster.
+Tests: `preload/test/va.c` against a stand-in SDK (`fakesdk.c`).
 
 **Arming.** The tool's drop-in for `carplay.service` has
 `EnvironmentFile=-/run/woc-preload/carplay.env`. Without that file carplay

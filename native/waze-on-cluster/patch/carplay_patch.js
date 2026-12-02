@@ -785,14 +785,15 @@ function regionNames(c) {
  * check tells a process running another mode's sink apart). Each region
  * lies in one file-backed PT_LOAD part. { text, edits (the regions that
  * change) } or { err }. */
-function planText(buf, out, c, showui) { return planOf(buf, out, regions(c, showui), regionNames(c), c.loc.buildId); }
+function planText(buf, out, c, showui, extra) { return planOf(buf, out, regions(c, showui), regionNames(c), c.loc.buildId, undefined, extra); }
 
 /* The plan of the edit regions rs ([[offset, length]], named by `names`)
  * between `buf` and its edited image `out`, for the build `id` (aapd's
  * plan is made here too), with a `redirect <from> <to>` line for each of
  * `redirects` ([[from, to]], absolute paths: a read of `from` opens `to`
- * once the edits are applied). { text, edits } or { err }. */
-function planOf(buf, out, rs, names, id, redirects) {
+ * once the edits are applied), and the lines `extra` (the view areas
+ * test's) before its end. { text, edits } or { err }. */
+function planOf(buf, out, rs, names, id, redirects, extra) {
     var elf = locator.elf.parseElf(buf), lines = ['wocplan 1', 'build-id ' + id], edits = [];
     if (!elf.load || !id) return { err: 'no ELF load segments or no build-id' };
     for (var i = 0; i < rs.length; i++) {
@@ -808,6 +809,7 @@ function planOf(buf, out, rs, names, id, redirects) {
         if (!redirects[r].every(function (f) { return /^\/[^\s\0]{1,126}$/.test(f); })) return { err: 'redirect ' + redirects[r].join(' ') + ': not two absolute paths' };
         lines.push('redirect ' + redirects[r].join(' '));
     }
+    (extra || []).forEach(function (l) { lines.push(l); });
     lines.push('end ' + rs.length);
     return { text: lines.join('\n') + '\n', edits: edits };
 }
@@ -864,11 +866,12 @@ function overlay(buf, text) {
  * map alone, without the phone's own cards); phone, the phone's card form
  * (its own turn card at the top), or, where the log text has no room for
  * it, the URL with the arrival-time card (writes.showui says which); eta,
- * the default, the URL with the arrival-time card. Writes the plan to
+ * the default, the URL with the arrival-time card. --viewareas adds the
+ * view areas test's line (viewAreasLine). Writes the plan to
  * `outFile` by rename and prints one JSON line: build, version, sha256,
  * size, edits, coding ('ok', 'unreadable'), variant (the coding read, null
  * when unreadable), writes, planSha256. */
-function cmdPlan(target, panel, capture, sink, res, safe, showui, codingFile, outFile) {
+function cmdPlan(target, panel, capture, sink, res, safe, showui, codingFile, outFile, viewareas) {
     var hu = headUnit.refused();
     if (hu) die('refusing: ' + hu);
     if (!outFile) die('plan needs --out <file>');
@@ -888,7 +891,7 @@ function cmdPlan(target, panel, capture, sink, res, safe, showui, codingFile, ou
     if (showui === 'phone' && !c.showui.phoneSites) showui = 'eta';
     var e = edited(buf, c, buf, panel, sinkUrl, wantRes, showui);
     if (e.wrong) die('refusing: the edited image does not verify (' + e.wrong + ')');
-    var p = planText(buf, e.out, c, showui);
+    var p = planText(buf, e.out, c, showui, viewareas ? [viewAreasLine()] : []);
     if (p.err) die('refusing: ' + p.err);
     var o = overlay(buf, p.text);
     if (o.err || !o.buf.equals(e.out)) die('refusing: the plan does not reproduce the edited image (' + (o.err || 'bytes differ') + ')');
@@ -898,7 +901,7 @@ function cmdPlan(target, panel, capture, sink, res, safe, showui, codingFile, ou
     fs.renameSync(tmp, outFile);
     process.stdout.write(JSON.stringify({ build: c.loc.buildId, version: c.loc.version ? 'carplay ' + c.loc.version : label(c), sha256: sha256(buf), size: buf.length, edits: p.edits,
         coding: coding.err ? 'unreadable' : 'ok', variant: coding.err ? null : coding.variant, writes: { mapurl: e.writes.mapurl, showui: e.writes.showui, res: e.writes.res ? resKey(e.writes.res) : null },
-        planSha256: sha256(Buffer.from(p.text)) }) + '\n');
+        viewareas: !!viewareas, planSha256: sha256(Buffer.from(p.text)) }) + '\n');
 }
 
 /* `overlay`: the edit lines of `status` for the file with the plan laid
@@ -943,6 +946,7 @@ function parseArgs(argv) {
         else if (t === '--force') a.force = true;
         else if (t === '--drop-backup') a.dropBackup = true;
         else if (t === '--unproven') a.unproven = true;
+        else if (t === '--viewareas') a.viewareas = true;
         else if (t === '--target') a.target = argv[++i];
         else if (t === '--coding') a.coding = argv[++i];
         else if (t === '--panel') a.panel = argv[++i];
@@ -973,9 +977,9 @@ function main() {
     else if (cmd === 'probe') cmdProbe(a.target || a._[1] || '/usr/bin/carplay');
     else if (cmd === 'revert') cmdRevert(target, a.yes, a.force, a.dropBackup);
     else if (cmd === 'verify') cmdVerify(target);
-    else if (cmd === 'plan') cmdPlan(target, a.panel, a.capture, a.sink, a.res, a.safe, a.showui, coding, a.out);
+    else if (cmd === 'plan') cmdPlan(target, a.panel, a.capture, a.sink, a.res, a.safe, a.showui, coding, a.out, a.viewareas);
     else if (cmd === 'overlay') { cmdOverlay(target, a.plan); line('end', 'complete'); }
-    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--coding <shm>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map|phone] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
+    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--coding <shm>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--showui eta|map|phone] [--viewareas] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
 }
 
 /* ---- the ShowUI URL and the turn card ---- */
@@ -1044,6 +1048,21 @@ function withShowUi(args, form) {
     return form === 'map' || form === 'phone' ? out.concat(['--showui', form]) : out;
 }
 
+/* ---- the view areas test ---- */
+
+/* The cluster's display in CarPlay 22.28.3 (its alternate display, a
+ * constant of the build; the main display is 13997179-...). A build whose
+ * cluster has another uuid: the library finds no such display and hands the
+ * info on as it is (wocpatch.c, "the view areas test"). */
+var VIEWAREA_UUID = 'dd44b566-fa53-4893-b573-b6344b262958';
+/* The file whose index picks the area (patchd's {"cmd":"view-area"}): in
+ * the preload folder, readable by carplay's user. */
+var VIEWAREA_FILE = path.join(require('./inmem.js').RUN_DIR, 'carplay.viewarea');
+/* The view areas besides the plan's own (index 0, PHONE_SAFE in the test):
+ * 1 the compact card's, 2 the default safe area. */
+var VIEWAREA_SAFES = [PHONE_COMPACT_SAFE, '504x368+286+72'];
+function viewAreasLine() { return ['viewareas', VIEWAREA_UUID, VIEWAREA_FILE].concat(VIEWAREA_SAFES).join(' '); }
+
 /* ---- the phone card test ---- */
 
 /* Where patchd keeps the phone card test's choice ({"cmd":"phone-card"}): a
@@ -1052,6 +1071,9 @@ function withShowUi(args, form) {
  * where its rule finds room for it in the advertised geometry: top asks for
  * it at the top of the safe area (--showui phone); tall gives the safe area
  * the frame's whole height (PHONE_CARD_SAFE), room by the phone's own rule.
+ * areas is the view areas test: the phone's card form with PHONE_SAFE, and
+ * the plan's --viewareas, so the cluster offers VIEWAREA_SAFES too and
+ * {"cmd":"view-area"} switches between them without a restart.
  * No choice saved, a file that does not read, or another value, is off.
  * With top, a line `phone_card_safe = WxH+X+Y` may set the safe area too
  * (phoneCardSafeNorm): the phone's card at the top is as wide as the safe
@@ -1081,7 +1103,7 @@ function phoneCardState(file) {
         if (l.indexOf('phone_card = ') === 0) value = l.slice('phone_card = '.length);
         else if (l.indexOf('phone_card_safe = ') === 0) safe = phoneCardSafeNorm(l.slice('phone_card_safe = '.length));
     });
-    if (value !== 'top' && value !== 'tall') return { value: 'off', safe: null };
+    if (value !== 'top' && value !== 'tall' && value !== 'areas') return { value: 'off', safe: null };
     return { value: value, safe: value === 'top' ? safe : null };
 }
 function phoneCard(file) { return phoneCardState(file).value; }
@@ -1104,18 +1126,22 @@ function cardWant(turnFile, phoneFile) {
     var ph = phoneCardState(phoneFile);
     if (ph.value === 'top') return { showui: 'phone', safe: ph.safe };
     if (ph.value === 'tall') return { showui: 'eta', safe: PHONE_CARD_SAFE };
+    if (ph.value === 'areas') return { showui: 'phone', safe: PHONE_SAFE, viewareas: true };
     return turnCardWant(turnFile);
 }
 
-/* The plan's arguments `args` with the ShowUI URL's form and the safe area
- * `want` asks for (cardWant() by default). */
+/* The plan's arguments `args` with the ShowUI URL's form, the safe area
+ * and the view areas test `want` asks for (cardWant() by default). */
 function withCard(args, want) {
-    var w = want || cardWant(), out = withShowUi(without(args, '--safe'), w.showui);
-    return w.safe ? out.concat(['--safe', w.safe]) : out;
+    var w = want || cardWant(), out = withShowUi(without(args, '--safe').filter(function (a) { return a !== '--viewareas'; }), w.showui);
+    if (w.safe) out = out.concat(['--safe', w.safe]);
+    return w.viewareas ? out.concat(['--viewareas']) : out;
 }
 
 /* Whether a plan's arguments are what `want` asks for. */
-function cardIs(args, want) { return showUiArg(args) === want.showui && safeArg(args) === want.safe; }
+function cardIs(args, want) {
+    return showUiArg(args) === want.showui && safeArg(args) === want.safe && ((args || []).indexOf('--viewareas') >= 0) === !!want.viewareas;
+}
 
 /* The plan text with the ShowUI URL's log text (its region showui-1) in the
  * other form, or null when it holds neither: what carplay runs when it
@@ -1159,6 +1185,6 @@ module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: pa
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
     turnCardWant: turnCardWant, PHONE_SAFE: PHONE_SAFE, PHONE_COMPACT_SAFE: PHONE_COMPACT_SAFE, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
     phoneCard: phoneCard, phoneCardSafe: phoneCardSafe, phoneCardSafeNorm: phoneCardSafeNorm, safeArg: safeArg, cardWant: cardWant,
-    withCard: withCard, cardIs: cardIs, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
+    withCard: withCard, cardIs: cardIs, VIEWAREA_FILE: VIEWAREA_FILE, VIEWAREA_SAFES: VIEWAREA_SAFES, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
 
 if (require.main === module) main();
