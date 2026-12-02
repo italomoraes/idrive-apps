@@ -46,6 +46,7 @@ While the turn card shows, CarPlay's patch asks the phone for the map
 alone, so Apple Maps does not draw its own turn card, nor its arrival-time
 card, below ours. A change of the app's Turn card takes effect at CarPlay's
 next start; nothing restarts for it.
+The HUD map fits the F Series HUD (480x240) once the cluster renderer finds it: the map is placed again for the HUD size the renderer reports when it reconnects.
 
 ## 0.14.25
 
