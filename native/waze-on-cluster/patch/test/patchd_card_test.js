@@ -563,6 +563,39 @@ async function main() {
     ok('phone card off: patched, mapurl eta, the default safe area, the status says off', r.state === 'patched' && r.mapurl === 'eta' &&
         r.safe === '504x368+286+72' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
 
+    /* The view areas line changes no byte: with the turn card phone running
+     * (PHONE_SAFE, the same bytes as areas), areas must still restart
+     * carplay, and so must off after it, by the start's plan. */
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    await card('phone');
+    await diedWithin(dummy);
+    r = await settled(await status());
+    var phoneBytes = planText();
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('areas');
+    started = changes();
+    ok('phone card areas over the turn card phone (same bytes): carplay killed and started with the view areas', await diedWithin(dummy) === 'SIGKILL' &&
+        started.some(function (l) { return /^start carplay\.service/.test(l); }) && /^viewareas /m.test(planText()) && planText() !== phoneBytes,
+        JSON.stringify([started, pc.reply]));
+    r = await settled(pc.status);
+    ok('phone card areas over the turn card phone: patched, nothing pending', r.state === 'patched' && r.phoneCard === 'areas' && !r.pending, JSON.stringify(r));
+    dummy = dummyCarplay();
+    setUnit(dummy.pid);
+    nextStart();
+    changes();
+    pc = await phoneCard('off');
+    started = changes();
+    ok('phone card off after areas (same bytes): carplay killed and started without the view areas', await diedWithin(dummy) === 'SIGKILL' &&
+        started.some(function (l) { return /^start carplay\.service/.test(l); }) && planText() === phoneBytes, JSON.stringify([started, pc.reply]));
+    r = await settled(pc.status);
+    ok('phone card off after areas: patched, nothing pending', r.state === 'patched' && r.phoneCard === 'off' && !r.pending, JSON.stringify(r));
+
     var all = fs.readFileSync(CALLS, 'utf8');
     ok('never systemctl restart or stop', !/^(restart|stop|try-restart|reload-or-restart)\b/m.test(all), all);
     dummy.kill();

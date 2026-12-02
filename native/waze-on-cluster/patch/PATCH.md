@@ -948,6 +948,14 @@ patchd's `{"cmd":"view-area","value":N}` writes) every 300 ms and calls
 until it returns 0. Everything it does goes to the journal (`wocpatch: view
 areas: ...`). Without the line, the SDK's object is left as it is. Not
 known yet: whether the phone takes a view area change on the cluster.
+
+The line changes no byte at the edit sites, so carplay's memory reads
+patched with or without it (the turn card `phone` has the same bytes as
+`areas`). A start armed with it gets `WOC_VIEWAREAS=1` in its env file,
+and while carplay's plan has the line or the running carplay was started
+with it, patchd counts carplay as running the patch only when its
+`WOC_PATCH_ID` is the record's, as for aapd: turning the test on or off
+restarts carplay where patchd may.
 Tests: `preload/test/va.c` against a stand-in SDK (`fakesdk.c`).
 
 **Arming.** The tool's drop-in for `carplay.service` has

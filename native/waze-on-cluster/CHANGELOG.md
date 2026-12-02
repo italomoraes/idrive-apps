@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**This fork, a test:** the view areas test (0.14.27) now restarts CarPlay
+when it is turned on or off even when the turn card was already the
+phone's with the same safe area. 0.14.27 skipped that restart, because the
+patch's bytes were the same, so the test never ran.
+
 ## 0.14.27
 
 **This fork, a test:** the cluster's view areas, switched without a CarPlay

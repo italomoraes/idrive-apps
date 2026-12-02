@@ -401,7 +401,7 @@ function arm(name, opts) {
             if (process.getuid && process.getuid() === 0) fs.chownSync(p.result, ids.uid, ids.gid);
         }
         writeWhole(p.env, 'LD_PRELOAD=' + (pre ? pre + ' ' : '') + LIB + '\nWOC_PATCH_PLAN=' + p.runPlan + '\nWOC_PATCH_RESULT=' + p.result +
-            '\nWOC_PATCH_ID=' + patchId(rec) + '\n', 0o644, false);
+            '\nWOC_PATCH_ID=' + patchId(rec) + '\n' + (planViewAreas(name) ? 'WOC_VIEWAREAS=1\n' : ''), 0o644, false);
         try { fs.unlinkSync(p.armError); } catch (e) {}
         return { armed: true };
     } catch (e) {
@@ -427,6 +427,16 @@ function runningId(pid) {
     if (env === null) return null;
     var m = /(?:^|\0)WOC_PATCH_ID=([0-9a-f]{64})(?:\0|$)/.exec(env);
     return m ? m[1] : null;
+}
+
+/* The view areas test: whether the service's plan has a viewareas line,
+ * and whether the process pid was started with one (the env file says so,
+ * WOC_VIEWAREAS=1). That line changes no byte, so a plan that adds or drops
+ * it reads patched either way: the start's plan tells them apart. */
+function planViewAreas(name) { return /^viewareas /m.test(readOr(paths(name).plan, 'utf8') || ''); }
+function runsViewAreas(pid) {
+    var env = readOr(path.join(PROC, String(pid), 'environ'), 'latin1');
+    return env !== null && /(?:^|\0)WOC_VIEWAREAS=1(?:\0|$)/.test(env);
 }
 
 /* Whether the process pid runs the record's patch: its memory holds the
@@ -530,6 +540,6 @@ function memState(name, pid, planText) {
 module.exports = {
     TARGETS: TARGETS, paths: paths, readRecord: readRecord, current: current, kind: kind, describes: describes, update: update,
     makePlan: makePlan, refusal: refusal, refusalConflict: refusalConflict, armError: armError, adopt: adopt, planFailed: planFailed, buildOf: buildOf, disable: disable, remove: remove, arm: arm, armed: armed, disarm: disarm, result: result, memState: memState,
-    patchId: patchId, runningId: runningId, runsCurrent: runsCurrent, parsePlan: parsePlan, parseShow: parseShow,
+    patchId: patchId, runningId: runningId, runsCurrent: runsCurrent, planViewAreas: planViewAreas, runsViewAreas: runsViewAreas, parsePlan: parsePlan, parseShow: parseShow,
     LIB: LIB, RUN_DIR: RUN_DIR,
 };

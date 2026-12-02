@@ -1999,9 +1999,10 @@ function memOf(t, cb, planText) {
 /* Whether the running process (pid, its memory mem) runs t's enabled patch:
  * the plan's bytes at every site and, for aapd, the start that armed it with
  * the copy of aapd.conf the record names (a density or turn-card change
- * plans a new copy). */
+ * plans a new copy). carplay with the view areas test, wanted or running,
+ * needs the start's plan too: that line changes no byte. */
 function runsPatch(t, pid, mem) {
-    return mem === 'patched' && (t !== AA || inmem.runsCurrent(t.name, pid, mem) === true);
+    return mem === 'patched' && (t !== AA && !inmem.planViewAreas(t.name) && !inmem.runsViewAreas(pid) || inmem.runsCurrent(t.name, pid, mem) === true);
 }
 
 /* Whether carplay (pid, its memory mem) runs the plan but for the ShowUI
