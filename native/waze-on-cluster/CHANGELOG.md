@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.26
+
 Robert's releases up to 0.14.25, brought into this fork, with this fork's own changes, which it released as 0.14.13 to 0.14.19 (numbers Robert's releases also use, for other changes):
 
 **This fork, 0.14.19:** The phone's own turn card sits at the top of the cluster map, out of the
