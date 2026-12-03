@@ -2,8 +2,8 @@
 /* A stand-in for Cinemo's SDK, for preload_test.sh's view areas test:
  * CinemoCreateCarPlay makes an object whose table of methods has
  * SetInitialInfoResponse at 0xb0 (it prints the view areas of every display
- * it gets) and UpdateViewArea at 0xf8 (it prints the call), as NmeCarPlay
- * r15 lays them out. */
+ * it gets), UpdateViewArea at 0xf8, ShowUI at 0x58 and ForceKeyframe at
+ * 0x38 (each prints the call), as NmeCarPlay r15 lays them out. */
 #include <stdint.h>
 #include <stdio.h>
 
@@ -39,12 +39,28 @@ static int update(void *self, const char *uuid, uint32_t ms, uint32_t idx) {
     return 0;
 }
 
+static int show_ui(void *self, const char *url, const char *uuid) {
+    (void)self;
+    printf("showui %s %s\n", url, uuid);
+    fflush(stdout);
+    return 0;
+}
+
+static int keyframe(void *self, const char *uuid) {
+    (void)self;
+    printf("keyframe %s\n", uuid);
+    fflush(stdout);
+    return 0;
+}
+
 static void *table[2 + 40] = { 0, 0 };
 static struct { void **vt; } object;
 
 int CinemoCreateCarPlay(void **pp) {
     table[2 + 0xb0 / 8] = (void *)set_info;
     table[2 + 0xf8 / 8] = (void *)update;
+    table[2 + 0x58 / 8] = (void *)show_ui;
+    table[2 + 0x38 / 8] = (void *)keyframe;
     object.vt = table + 2;
     *pp = &object;
     return 0;

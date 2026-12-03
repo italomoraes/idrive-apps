@@ -144,9 +144,9 @@ va_plan() {   # va_plan <file> [viewareas line]
     { echo "wocplan 1"; echo "build-id $va_id"; echo "edit header 0 7f454c46 7f454c46"
       [ -n "${2:-}" ] && echo "$2"; echo "end 1"; } > "$1"
 }
-va_run() {   # va_run <plan> <index>
+va_run() {   # va_run <plan> <index[ url]> [show]
     rm -f "$W/va.ctl"; : > "$W/result"
-    WOC_PATCH_PLAN=$1 WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$VA_BIN" "$2" "$W/va.ctl" 2> "$W/err"
+    WOC_PATCH_PLAN=$1 WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$VA_BIN" "$2" "$W/va.ctl" ${3:-} 2> "$W/err"
 }
 va_plan "$W/v1" "viewareas $CL $W/va.ctl 504x440+286+0 400x328+338+0"
 out=$(va_run "$W/v1" 2)
@@ -156,6 +156,21 @@ set 0, after: 1 own
 update $CL 0 2" ] && ok "view areas: three advertised on the cluster, its own put back, area 2 asked for" || bad "view areas: '$out' $(cat "$W/err")"
 grep -q "UpdateViewArea($CL, 0, 2) 13" "$W/err" && grep -q "UpdateViewArea($CL, 0, 2) 0" "$W/err" && grep -q 'own 1088x480+0+0, safe 504x368+286+72 flag 1' "$W/err" \
     && ok "view areas: refused without a session, asked again; stderr says so" || bad "view areas stderr: $(cat "$W/err")"
+# The address test: a URL after the area goes to the phone with ShowUI on
+# the display CarPlay's own ShowUI named, then ForceKeyframe; a file whose
+# URL is not maps: is refused whole.
+out=$(va_run "$W/v1" "1 maps:/car/instrumentcluster/map" show)
+[ "$out" = "info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0
+info $CL 3 1088x480+0+0/504x368+286+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
+set 0, after: 1 own
+showui maps:/car/instrumentcluster $CL
+update $CL 0 1
+showui maps:/car/instrumentcluster/map $CL
+keyframe $CL" ] && grep -q "CarPlay's ShowUI(maps:/car/instrumentcluster, $CL) 0" "$W/err" && grep -q "ShowUI(maps:/car/instrumentcluster/map, $CL) 0" "$W/err" \
+    && ok "view areas: the area, then the URL with ShowUI and ForceKeyframe on CarPlay's display" || bad "view areas URL: '$out' $(cat "$W/err")"
+out=$(va_run "$W/v1" "1 http://x" show)
+! echo "$out" | grep -q '^update\|^showui maps:/car/instrumentcluster/' && grep -q 'holds no area 0 to 2' "$W/err" \
+    && ok "view areas: a URL that is not maps: refuses the file" || bad "bad URL: '$out' $(cat "$W/err")"
 va_plan "$W/v2"
 out=$(va_run "$W/v2" 1)
 [ "$out" = "info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0

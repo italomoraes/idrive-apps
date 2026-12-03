@@ -949,6 +949,20 @@ until it returns 0. Everything it does goes to the journal (`wocpatch: view
 areas: ...`). Without the line, the SDK's object is left as it is. Not
 known yet: whether the phone takes a view area change on the cluster.
 
+**The address test.** `{"cmd":"view-area","value":N,"url":name}` writes
+the ShowUI URL of that name after the area (`eta`, `map` or `phone`:
+`maps:/car/instrumentcluster?showETA=yes`, `.../map` or the phone card's,
+carplay_patch.js `VIEWAREA_URLS`). Once the area is asked for, the thread
+sends the phone that URL with Cinemo's `ShowUI(url, uuid)` (slot 0x58) on
+the display carplay's own ShowUI named, then `ForceKeyframe(uuid)` (slot
+0x38), as carplay's `requestStream` does (`0x18188f`: `rdi` the object,
+`rsi` the URL, `rdx` the uuid; `0x1818c1`: the object and the uuid). The
+copied table also logs carplay's own ShowUI (`wocpatch: view areas:
+CarPlay's ShowUI(...)`). A file whose URL does not start with `maps:` is
+refused whole. Not known yet: whether the phone takes a second ShowUI with
+another URL while the session runs, so that the turn card choices switch
+without a restart.
+
 The line changes no byte at the edit sites, so carplay's memory reads
 patched with or without it (the turn card `phone` has the same bytes as
 `areas`). A start armed with it gets `WOC_VIEWAREAS=1` in its env file,

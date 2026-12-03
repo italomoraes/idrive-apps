@@ -230,13 +230,13 @@ async function phoneCard(value, safe) {
     return { reply: answer, status: await status() };
 }
 
-async function viewArea(value) {
+async function viewArea(value, url) {
     return new Promise(function (resolve, reject) {
         var c = net.connect(SOCK), buf = '';
         var timer = setTimeout(function () { c.destroy(); reject(new Error('no view-area-reply')); }, 30000);
         c.setEncoding('utf8');
         c.on('error', reject);
-        c.on('connect', function () { c.write(JSON.stringify({ cmd: 'view-area', value: value }) + '\n'); });
+        c.on('connect', function () { c.write(JSON.stringify(url === undefined ? { cmd: 'view-area', value: value } : { cmd: 'view-area', value: value, url: url }) + '\n'); });
         c.on('data', function (d) {
             buf += d;
             var i;
@@ -538,6 +538,12 @@ async function main() {
     var va3 = await viewArea(3), vas = await viewArea('1'), vaf = await viewArea(0.5);
     ok('view-area 3, "1" or 0.5: refused, the file as it was', va3.ok === false && /0 to 2/.test(va3.reason) && vas.ok === false && vaf.ok === false &&
         fs.readFileSync(VAF, 'utf8') === '2\n', JSON.stringify([va3, vas, vaf]));
+    var vu = await viewArea(1, 'map');
+    ok('view-area 1 with url map: the area and the map-only ShowUI URL written', vu.ok === true && vu.url === 'map' &&
+        fs.readFileSync(VAF, 'utf8') === '1 ' + cpp.VIEWAREA_URLS.map + '\n' && /^maps:\/car\/instrumentcluster\/map$/.test(cpp.VIEWAREA_URLS.map), JSON.stringify(vu));
+    var vb = await viewArea(1, 'http://x'), vp = await viewArea(0, 'phone');
+    ok('view-area with an unknown url: refused, the file as it was; phone takes the phone card URL', vb.ok === false && /eta, map, phone/.test(vb.reason) &&
+        vp.ok === true && fs.readFileSync(VAF, 'utf8') === '0 ' + cpp.VIEWAREA_URLS.phone + '\n', JSON.stringify([vb, vp]));
     fs.writeFileSync(PHONE, 'phone_card = areas\n');
     var ra = recovery.TARGETS.carplay.planArgs(null);
     ok('boot recovery\'s plan arguments with the test areas: --showui phone, --safe 504x440+286+0, --viewareas',

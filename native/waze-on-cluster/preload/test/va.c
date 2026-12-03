@@ -3,8 +3,10 @@
  * into: it makes the CarPlay object as carplay does (CinemoCreateCarPlay,
  * fakesdk.c), hands it an info with two displays, prints the cluster
  * display's areas afterwards (they must be its own again), then writes the
- * index in argv[1] to the file argv[2] and waits for the switch.
- *   va <index> <file>   */
+ * index in argv[1] to the file argv[2] and waits for the switch. With a
+ * third argument it first calls ShowUI on the cluster as carplay's
+ * requestStream does.
+ *   va <index>[ <url>] <file> [show]   */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +38,7 @@ int main(int argc, char **argv) {
     printf("set %d, after: %zu %s\n", r, *(size_t *)(disp + 0x70 + 0x48),
            *(struct area **)(disp + 0x70 + 0x40) == &cl_area ? "own" : "NOT own");
     fflush(stdout);
+    if (argc > 3) ((int (*)(void *, const char *, const char *))vt[0x58 / 8])(obj, "maps:/car/instrumentcluster", "dd44b566-fa53-4893-b573-b6344b262958");
     FILE *f = fopen(argv[2], "w");
     if (!f) return 4;
     fprintf(f, "%s\n", argv[1]);

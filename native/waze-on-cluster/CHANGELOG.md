@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**This fork, a test:** the address test. `{"cmd":"view-area"}` may also
+carry `"url":"eta"`, `"map"` or `"phone"`: after the area, CarPlay sends
+the phone that cluster address again (Cinemo's `ShowUI`, then
+`ForceKeyframe`), with no restart, to find out whether the turn card
+choices can switch without one (PATCH.md, "The address test").
+
 ## 0.14.28
 
 **This fork, a test:** the view areas test (0.14.27) now restarts CarPlay

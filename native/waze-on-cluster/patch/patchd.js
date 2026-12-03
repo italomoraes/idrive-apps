@@ -55,9 +55,11 @@
  *                                   safe (null: the default), or reason;
  *                                   areas is the view areas test (carplay_patch.js
  *                                   viewAreasLine)
- *                  {"cmd":"view-area","value":0|1|2}
+ *                  {"cmd":"view-area","value":0|1|2[,"url":"eta"|"map"|"phone"]}
  *                                   the view areas test: the cluster's area
- *                                   to switch to, written to
+ *                                   to switch to, and with url the ShowUI
+ *                                   URL to send the phone after it (the
+ *                                   address test), written to
  *                                   carplay_patch.js VIEWAREA_FILE, which
  *                                   libwocpatch.so in carplay reads (no
  *                                   restart); view-area-reply carries ok
@@ -2632,8 +2634,9 @@ function endPhoneCardTest() {
     }
 }
 
-/* {"cmd":"view-area","value":N}: the view areas test's area, 0 (the plan's
- * own) to the number of VIEWAREA_SAFES, written by rename to VIEWAREA_FILE
+/* {"cmd":"view-area","value":N[,"url":name]}: the view areas test's area, 0
+ * (the plan's own) to the number of VIEWAREA_SAFES, and the ShowUI URL of
+ * that name (VIEWAREA_URLS), if any, written by rename to VIEWAREA_FILE
  * for libwocpatch.so in carplay, which asks Cinemo for it each time the file
  * is written (while the phone card test is areas and CarPlay runs its
  * plan). The folder is the preload's: no file is written without it. */
@@ -2643,10 +2646,15 @@ function viewAreaCmd(msg, sock) {
         reply(sock, { ev: 'view-area-reply', ok: false, reason: 'value must be 0 to ' + p.VIEWAREA_SAFES.length });
         return;
     }
+    var url = msg.url === undefined || msg.url === null ? null : msg.url;
+    if (url !== null && !Object.prototype.hasOwnProperty.call(p.VIEWAREA_URLS, url)) {
+        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'url must be ' + Object.keys(p.VIEWAREA_URLS).join(', ') });
+        return;
+    }
     var tmp = p.VIEWAREA_FILE + '.tmp';
     try {
         if (!fs.existsSync(path.dirname(p.VIEWAREA_FILE))) throw new Error('no ' + path.dirname(p.VIEWAREA_FILE) + ': CarPlay runs no plan');
-        fs.writeFileSync(tmp, v + '\n', { mode: 0o644 });
+        fs.writeFileSync(tmp, v + (url ? ' ' + p.VIEWAREA_URLS[url] : '') + '\n', { mode: 0o644 });
         fs.chmodSync(tmp, 0o644);
         fs.renameSync(tmp, p.VIEWAREA_FILE);
     } catch (e) {
@@ -2654,8 +2662,8 @@ function viewAreaCmd(msg, sock) {
         reply(sock, { ev: 'view-area-reply', ok: false, reason: 'not written: ' + e.message });
         return;
     }
-    log('view areas test: area ' + v + (p.phoneCard() === 'areas' ? '' : ' (the phone card test is not areas: CarPlay does not read it)'));
-    reply(sock, { ev: 'view-area-reply', ok: true, value: v });
+    log('view areas test: area ' + v + (url ? ', ShowUI ' + url : '') + (p.phoneCard() === 'areas' ? '' : ' (the phone card test is not areas: CarPlay does not read it)'));
+    reply(sock, { ev: 'view-area-reply', ok: true, value: v, url: url });
 }
 
 /* {"cmd":"phone-card","value":...[,"safe":...]}: the phone card test's

@@ -1061,6 +1061,10 @@ var VIEWAREA_FILE = path.join(require('./inmem.js').RUN_DIR, 'carplay.viewarea')
 /* The view areas besides the plan's own (index 0, PHONE_SAFE in the test):
  * 1 the compact card's, 2 the default safe area. */
 var VIEWAREA_SAFES = [PHONE_COMPACT_SAFE, '504x368+286+72'];
+/* The address test: the ShowUI URLs {"cmd":"view-area"} may send the phone
+ * with the area, by name (libwocpatch.so calls ShowUI with it, no restart):
+ * the arrival-time card's, the map alone, the phone's own card. */
+var VIEWAREA_URLS = { eta: SHOWUI_URL, map: SHOWUI_MAP_URL, phone: SHOWUI_PHONE_URL };
 function viewAreasLine() { return ['viewareas', VIEWAREA_UUID, VIEWAREA_FILE].concat(VIEWAREA_SAFES).join(' '); }
 
 /* ---- the phone card test ---- */
@@ -1185,6 +1189,6 @@ module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: pa
     foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor,
     turnCardWant: turnCardWant, PHONE_SAFE: PHONE_SAFE, PHONE_COMPACT_SAFE: PHONE_COMPACT_SAFE, showUiArg: showUiArg, withShowUi: withShowUi, otherShowUiPlan: otherShowUiPlan, onlyShowUiDiffers: onlyShowUiDiffers,
     phoneCard: phoneCard, phoneCardSafe: phoneCardSafe, phoneCardSafeNorm: phoneCardSafeNorm, safeArg: safeArg, cardWant: cardWant,
-    withCard: withCard, cardIs: cardIs, VIEWAREA_FILE: VIEWAREA_FILE, VIEWAREA_SAFES: VIEWAREA_SAFES, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
+    withCard: withCard, cardIs: cardIs, VIEWAREA_FILE: VIEWAREA_FILE, VIEWAREA_SAFES: VIEWAREA_SAFES, VIEWAREA_URLS: VIEWAREA_URLS, PHONE_CARD_STATE: PHONE_CARD_STATE, PHONE_CARD_SAFE: PHONE_CARD_SAFE, PHONE_SAFE_MIN: PHONE_SAFE_MIN };
 
 if (require.main === module) main();
