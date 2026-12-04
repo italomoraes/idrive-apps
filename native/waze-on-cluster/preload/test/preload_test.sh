@@ -153,7 +153,7 @@ out=$(va_run "$W/v1" 2)
 [ "$out" = "info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0
 info $CL 3 1088x480+0+0/504x368+286+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
 set 0, after: 1 own
-update $CL 0 2" ] && ok "view areas: three advertised on the cluster, its own put back, area 2 asked for" || bad "view areas: '$out' $(cat "$W/err")"
+update $CL 0 2 adjacent 0 1" ] && ok "view areas: three advertised on the cluster, its own put back, area 2 asked for" || bad "view areas: '$out' $(cat "$W/err")"
 grep -q "UpdateViewArea($CL, 0, 2) 13" "$W/err" && grep -q "UpdateViewArea($CL, 0, 2) 0" "$W/err" && grep -q 'own 1088x480+0+0, safe 504x368+286+72 flag 1' "$W/err" \
     && ok "view areas: refused without a session, asked again; stderr says so" || bad "view areas stderr: $(cat "$W/err")"
 # The address test: a URL after the area goes to the phone with ShowUI on
@@ -165,7 +165,7 @@ out=$(va_run "$W/v1" "1 maps:/car/instrumentcluster/map" show)
 info $CL 3 1088x480+0+0/504x368+286+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
 set 0, after: 1 own
 showui maps:/car/instrumentcluster $CL
-update $CL 0 1
+update $CL 0 1 adjacent 0 2
 showui maps:/car/instrumentcluster/map $CL
 keyframe $CL" ] && ! grep -q "CarPlay's ShowUI" "$W/err" \
     && [ "$(grep -o 'calling [A-Za-z]*\|[A-Za-z]*(dd44[^)]*) 0\|[A-Za-z]*(maps:[^)]*) 0' "$W/err" | sed 's/(.*//' | tr '\n' ' ')" = "calling UpdateViewArea UpdateViewArea calling ShowUI ShowUI calling ForceKeyframe ForceKeyframe " ] \

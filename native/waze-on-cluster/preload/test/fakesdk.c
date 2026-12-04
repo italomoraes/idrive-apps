@@ -36,8 +36,9 @@ static int sessions;
 static int update(void *self, const char *uuid, uint32_t ms, uint32_t idx, uint32_t n, const uint32_t *adjacent) {
     (void)self;
     if (!sessions++) return 13;     /* no session yet, once */
-    if (n || adjacent) printf("update %s %u %u with %u adjacent at %p\n", uuid, ms, idx, n, (const void *)adjacent);
-    else printf("update %s %u %u\n", uuid, ms, idx);
+    printf("update %s %u %u adjacent", uuid, ms, idx);
+    for (uint32_t k = 0; k < n; k++) printf(" %u", adjacent[k]);
+    printf("\n");
     fflush(stdout);
     return 0;
 }

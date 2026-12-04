@@ -947,7 +947,7 @@ area and one more per safe area of the line, each with the same frame and
 flags, for that call only (the display's own areas are put back after it).
 A thread reads `<file>` (`/run/woc-preload/carplay.viewarea`, which
 patchd's `{"cmd":"view-area","value":N}` writes) every 300 ms and calls
-`UpdateViewArea(<uuid>, 0, N, 0, NULL)` each time it is written, again every 300 ms
+`UpdateViewArea(<uuid>, 0, N, n, list)`, with every other area as adjacent, each time it is written, again every 300 ms
 until it returns 0. Everything it does goes to the journal (`wocpatch: view
 areas: ...`). Without the line, the SDK's object is left as it is. Not
 known yet: whether the phone takes a view area change on the cluster.
@@ -972,8 +972,12 @@ with a count of about 3.3 billion); in 0.14.29 it most likely hung the
 same way, in the message with the object's lock held, until the systemd
 watchdog aborted it; the head unit restarted, and the
 journal lost the last lines before it (also the `calling` ones). 0.14.27
-and 0.14.28 got away with it on the car by chance. Since 0.14.31 the
-thread passes no adjacent areas (0, NULL). 0.14.29 also took over carplay's
+and 0.14.28 got away with it on the car by chance. 0.14.31 passed no
+adjacent areas (0, NULL): carplay no longer crashed, Cinemo returned 0, and
+1.5 s later the phone ended the CarPlay session (it came back once the test
+was off). Since 0.14.32 the list holds every other area advertised (for
+area 0 of three: 1 and 2), as some list did, by chance, in 0.14.28, where
+the phone took areas 0, 1 and 2. 0.14.29 also took over carplay's
 own ShowUI in the copied table, which 0.14.30 dropped. Not known yet:
 whether the phone takes a second ShowUI with
 another URL while the session runs, so that the turn card choices switch

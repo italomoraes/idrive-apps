@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**This fork, a test:** the view areas test gives Cinemo's `UpdateViewArea`
+every other area as adjacent. 0.14.31 gave it none, and the phone ended
+the CarPlay session at once; whether a list keeps it is what this tries.
+
 ## 0.14.31
 
 **This fork, a test:** the view areas test no longer makes CarPlay crash,

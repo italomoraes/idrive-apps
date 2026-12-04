@@ -638,7 +638,8 @@ static void resolve_all(void) { INTERPOSERS(RESOLVE) }
  *   - UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
  *     indexes) (slot VT_UPDATE_VIEW_AREA) is Cinemo's own, called by a
  *     thread that reads <file> every 300 ms and asks for the area again
- *     each time the file is written, with no adjacent areas (0, NULL).
+ *     each time the file is written, with every other area advertised as
+ *     adjacent. The phone ended the session on an empty list (0.14.31).
  *     NmeCarPlay's updateViewArea message reads that many indexes from that
  *     list (0x93158): 0.14.27 to 0.14.30 passed only the first four, and
  *     whatever the registers held made carplay crash or hang.
@@ -755,8 +756,11 @@ static void *va_loop(void *arg) {
         void *obj = __atomic_load_n(&va_obj, __ATOMIC_ACQUIRE);
         if (pending < 0 || !obj) continue;
         if (pending < 100) {
-            if (logged == -2) say("wocpatch: view areas: calling UpdateViewArea(%s, 0, %d)\n", va_uuid, pending);
-            int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending, 0, NULL);
+            uint32_t adj[1 + VA_EXTRA_MAX];
+            uint32_t na = 0;
+            for (int k = 0; k <= va_on; k++) if (k != pending) adj[na++] = (uint32_t)k;
+            if (logged == -2) say("wocpatch: view areas: calling UpdateViewArea(%s, 0, %d), adjacent %u of them\n", va_uuid, pending, na);
+            int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending, na, adj);
             if (r == 0 || r != logged) say("wocpatch: view areas: UpdateViewArea(%s, 0, %d) %d\n", va_uuid, pending, r);
             logged = r;
             if (r != 0) continue;       /* again in 300 ms: no session yet */
