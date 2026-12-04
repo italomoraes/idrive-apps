@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**This fork, a test:** the view areas test no longer makes CarPlay crash,
+and the head unit restart, when an area is asked for: it now gives
+Cinemo's `UpdateViewArea` all its arguments, with no adjacent areas. Up to
+0.14.30 it left out the last two, the count and list of adjacent areas,
+which Cinemo then read from whatever was left in place.
+
 ## 0.14.30
 
 **This fork, a test:** the address test (0.14.29) no longer takes over

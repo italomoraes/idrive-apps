@@ -932,8 +932,11 @@ NmeCarPlay r15):
   area of 20 bytes (width, height, x, y, a flag), a byte). Cinemo copies
   the info before it returns (it logs each view area as `viewAreas[n]
   origin: (x, y) size: (w, h)`).
-- `UpdateViewArea(uuid, duration ms, index)`, slot 0xf8: calls Apple's
-  `AirPlayReceiverSessionViewAreaUpdate`; 0x0d without a session.
+- `UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
+  indexes)`, slot 0xf8: calls Apple's `AirPlayReceiverSessionViewAreaUpdate`;
+  0x0d without a session. NmeCarPlay (0xa8950) locks the object's mutex
+  at `+0x7a8` and builds the `updateViewArea` message (0x93080), which reads
+  `count` 32-bit indexes from the list into `adjacentViewAreas`.
 
 The library exports `CinemoCreateCarPlay` (the SDK's, which carplay takes
 from its GOT): it calls the SDK's own (`dlsym(RTLD_NEXT)`) and, in a
@@ -944,7 +947,7 @@ area and one more per safe area of the line, each with the same frame and
 flags, for that call only (the display's own areas are put back after it).
 A thread reads `<file>` (`/run/woc-preload/carplay.viewarea`, which
 patchd's `{"cmd":"view-area","value":N}` writes) every 300 ms and calls
-`UpdateViewArea(<uuid>, 0, N)` each time it is written, again every 300 ms
+`UpdateViewArea(<uuid>, 0, N, 0, NULL)` each time it is written, again every 300 ms
 until it returns 0. Everything it does goes to the journal (`wocpatch: view
 areas: ...`). Without the line, the SDK's object is left as it is. Not
 known yet: whether the phone takes a view area change on the cluster.
@@ -959,12 +962,20 @@ the cluster display, then `ForceKeyframe(uuid)` (slot 0x38), as carplay's
 the uuid; `0x1818c1`: the object and the uuid). Each call is logged
 before it is made (`wocpatch: view areas: calling ...`), so one that never
 returns shows. A file whose URL does not start with `maps:` is refused
-whole. 0.14.29 also took over carplay's own ShowUI in the copied table; on
-the car, carplay then hung at the first session: nothing more came from the
-preload, and the systemd watchdog aborted carplay with its main thread and
-one of Cinemo's waiting on the CarPlay object's lock (NmeCarPlay's mutex at
-`+0x7a8`). The core dump was cut short, so the thread that held the lock
-is not known. Since 0.14.30 the table no longer takes ShowUI. Not known yet: whether the phone takes a second ShowUI with
+whole.
+
+Up to 0.14.30 the thread called `UpdateViewArea` with the first four
+arguments only, so the adjacent count and list were whatever the registers
+held. On the car (0.14.29 and 0.14.30), the first request after the test
+was turned on made carplay crash in 0x93158, reading the list (a NULL list
+with a count of about 3.3 billion); in 0.14.29 it most likely hung the
+same way, in the message with the object's lock held, until the systemd
+watchdog aborted it; the head unit restarted, and the
+journal lost the last lines before it (also the `calling` ones). 0.14.27
+and 0.14.28 got away with it on the car by chance. Since 0.14.31 the
+thread passes no adjacent areas (0, NULL). 0.14.29 also took over carplay's
+own ShowUI in the copied table, which 0.14.30 dropped. Not known yet:
+whether the phone takes a second ShowUI with
 another URL while the session runs, so that the turn card choices switch
 without a restart.
 
