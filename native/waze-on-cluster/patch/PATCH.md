@@ -954,12 +954,17 @@ the ShowUI URL of that name after the area (`eta`, `map` or `phone`:
 `maps:/car/instrumentcluster?showETA=yes`, `.../map` or the phone card's,
 carplay_patch.js `VIEWAREA_URLS`). Once the area is asked for, the thread
 sends the phone that URL with Cinemo's `ShowUI(url, uuid)` (slot 0x58) on
-the display carplay's own ShowUI named, then `ForceKeyframe(uuid)` (slot
-0x38), as carplay's `requestStream` does (`0x18188f`: `rdi` the object,
-`rsi` the URL, `rdx` the uuid; `0x1818c1`: the object and the uuid). The
-copied table also logs carplay's own ShowUI (`wocpatch: view areas:
-CarPlay's ShowUI(...)`). A file whose URL does not start with `maps:` is
-refused whole. Not known yet: whether the phone takes a second ShowUI with
+the cluster display, then `ForceKeyframe(uuid)` (slot 0x38), as carplay's
+`requestStream` does (`0x18188f`: `rdi` the object, `rsi` the URL, `rdx`
+the uuid; `0x1818c1`: the object and the uuid). Each call is logged
+before it is made (`wocpatch: view areas: calling ...`), so one that never
+returns shows. A file whose URL does not start with `maps:` is refused
+whole. 0.14.29 also took over carplay's own ShowUI in the copied table; on
+the car, carplay then hung at the first session: nothing more came from the
+preload, and the systemd watchdog aborted carplay with its main thread and
+one of Cinemo's waiting on the CarPlay object's lock (NmeCarPlay's mutex at
+`+0x7a8`). The core dump was cut short, so the thread that held the lock
+is not known. Since 0.14.30 the table no longer takes ShowUI. Not known yet: whether the phone takes a second ShowUI with
 another URL while the session runs, so that the turn card choices switch
 without a restart.
 

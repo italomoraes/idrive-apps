@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**This fork, a test:** the address test (0.14.29) no longer takes over
+CarPlay's own `ShowUI`: with it, CarPlay hung at the first session on a
+lock of Cinemo's until the watchdog aborted it and the head unit restarted. Each call
+the test makes to Cinemo is logged before it is made.
+
 ## 0.14.29
 
 **This fork, a test:** the address test. `{"cmd":"view-area"}` may also

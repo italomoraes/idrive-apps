@@ -663,7 +663,6 @@ static int (*va_real_set_info)(void *, void *);
 static int (*va_real_update)(void *, const char *, uint32_t, uint32_t);
 static int (*va_real_show_ui)(void *, const char *, const char *);
 static int (*va_real_keyframe)(void *, const char *);
-static char va_show_uuid[UUID_MAX_];    /* the display CarPlay's own ShowUI named */
 #define VA_URL_MAX 160
 static void *va_obj;
 static int va_thread_started;
@@ -715,19 +714,12 @@ static int va_set_info(void *self, void *info) {
     return va_real_set_info(self, info);
 }
 
-/* ShowUI(url, uuid) (slot VT_SHOW_UI), CarPlay's own call (requestStream):
- * logged, and the display it names kept for the address test. */
-static int va_show_ui(void *self, const char *url, const char *uuid) {
-    if (uuid && strlen(uuid) < sizeof va_show_uuid) memcpy(va_show_uuid, uuid, strlen(uuid) + 1);
-    int r = va_real_show_ui(self, url, uuid);
-    say("wocpatch: view areas: CarPlay's ShowUI(%s, %s) %d\n", url ? url : "(null)", uuid ? uuid : "(null)", r);
-    return r;
-}
-
 /* The address test: <file> may hold, after the area, a URL (maps:...),
- * which the thread sends the phone with ShowUI on the display CarPlay's own
- * ShowUI named (else <uuid>), then ForceKeyframe, as CarPlay's
- * requestStream does, once the area is asked for. */
+ * which the thread sends the phone with ShowUI on <uuid>, then
+ * ForceKeyframe, as CarPlay's requestStream does, once the area is asked
+ * for. CarPlay's own ShowUI is not taken over: 0.14.29 did, and CarPlay
+ * hung on a lock of Cinemo's at the first session. Each call to Cinemo is
+ * logged before it is made, so a call that never returns shows in the log. */
 static void *va_loop(void *arg) {
     (void)arg;
     struct timespec seen = { 0, 0 };
@@ -759,6 +751,7 @@ static void *va_loop(void *arg) {
         void *obj = __atomic_load_n(&va_obj, __ATOMIC_ACQUIRE);
         if (pending < 0 || !obj) continue;
         if (pending < 100) {
+            if (logged == -2) say("wocpatch: view areas: calling UpdateViewArea(%s, 0, %d)\n", va_uuid, pending);
             int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending);
             if (r == 0 || r != logged) say("wocpatch: view areas: UpdateViewArea(%s, 0, %d) %d\n", va_uuid, pending, r);
             logged = r;
@@ -766,11 +759,13 @@ static void *va_loop(void *arg) {
             if (!url[0]) { pending = -1; continue; }
             pending += 100;             /* the area is done; the URL next */
         }
-        const char *d = va_show_uuid[0] ? va_show_uuid : va_uuid;
+        const char *d = va_uuid;
+        if (url_logged == -2) say("wocpatch: view areas: calling ShowUI(%s, %s)\n", url, d);
         int r = va_real_show_ui(obj, url, d);
         if (r == 0 || r != url_logged) say("wocpatch: view areas: ShowUI(%s, %s) %d\n", url, d, r);
         url_logged = r;
         if (r != 0) continue;
+        say("wocpatch: view areas: calling ForceKeyframe(%s)\n", d);
         say("wocpatch: view areas: ForceKeyframe(%s) %d\n", d, va_real_keyframe(obj, d));
         pending = -1;
     }
@@ -786,7 +781,6 @@ static void va_wrap(void *obj) {
     va_real_show_ui = (int (*)(void *, const char *, const char *))vt[VT_SHOW_UI];
     va_real_keyframe = (int (*)(void *, const char *))vt[VT_FORCE_KEYFRAME];
     va_table[2 + VT_SET_INFO] = (void *)va_set_info;
-    va_table[2 + VT_SHOW_UI] = (void *)va_show_ui;
     *(void ***)obj = va_table + 2;
     __atomic_store_n(&va_obj, obj, __ATOMIC_RELEASE);
     say("wocpatch: view areas: CarPlay object %p wrapped\n", obj);
