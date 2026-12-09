@@ -18,9 +18,8 @@
  * with relocSink, relocUrl, pointSpare, relocShow or pointShow, a dynamic
  * relocation over the sink slot, the initial URL's lea or the ShowUI call
  * site, or one storing an address inside the spare string or the ShowUI log
- * text (pointShow: true, 30 bytes in; a number, that many bytes in). Code
- * and data sit in two segments whose addresses differ from their file
- * offsets by different amounts.
+ * text. Code and data sit in two segments whose addresses differ from their
+ * file offsets by different amounts.
  *
  *   build({ pad, codeVa, dataVa, dataAt, highViaJne, midFirst, twoSinks,
  *           twoConverters, noEhFrame, relocSink, relocUrl, pointSpare,
@@ -242,7 +241,7 @@ function build(o) {
     if (o.relocUrl) relas.push({ at: 'sinit.url' });
     if (o.pointSpare) relas.push({ at: 'g.dso', addend: 's.spare', plus: 4 });
     if (o.relocShow) relas.push({ at: 'rs.showui' });
-    if (o.pointShow) relas.push({ at: 'g.dso', addend: 's.show', plus: o.pointShow === true ? 30 : o.pointShow });
+    if (o.pointShow) relas.push({ at: 'g.dso', addend: 's.show', plus: 30 });
     if (relas.length) {
         pd = (pd + 7) & ~7;
         labels.rela = pd;

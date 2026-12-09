@@ -110,7 +110,7 @@ public:
         } else if (cmd == "turn_card" && msg.count("mode") && card_->set(msg.at("mode"))) {
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
-            feeds_->set_turn_card(card_->drawn(), card_->mode() == TurnCardSetting::Top);
+            feeds_->set_turn_card(card_->mode() != TurnCardSetting::Off, card_->mode() == TurnCardSetting::Top);
         } else if (cmd == "maneuver" && msg.count("kind")) {
             /* a manoeuvre for the turn card, the app's example: shown over
              * the navigation's until kind none comes, or for
@@ -349,7 +349,7 @@ int serve(Config cfg)
     VideoProducer producer(vc);
     MapFeeds feed(fc, cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
     TurnCardSetting card(cfg.str("turn_card"), cfg.str("turn_card_state_file"));
-    feed.set_turn_card(card.drawn(), card.mode() == TurnCardSetting::Top);
+    feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
     Server server(&feed, &guide, &card);
     Control control(&server);
     server.set_control(&control);
@@ -358,17 +358,13 @@ int serve(Config cfg)
         log_error("%s", err.c_str());
         return 1;
     }
-    /* After the signal mask: vsomeip's threads leave SIGINT and SIGTERM to
-     * sig_fd. */
+    /* The navigation's manoeuvres, read once the turn card is on (the
+     * loop starts it; after the signal mask: vsomeip's threads leave SIGINT
+     * and SIGTERM to sig_fd), and kept from then on. */
     GuidanceLink guidance;
-    bool guided = false;
-    if (cfg.num("guidance") == 1) {
-        guided = guidance.start(&err);
-        if (!guided)
-            log_warn("guidance: %s; the turn card shows the app's example only", err.c_str());
-    } else {
+    bool guided = false, guidance_tried = cfg.num("guidance") != 1;
+    if (guidance_tried)
         log_info("guidance: off; the turn card shows the app's example only");
-    }
 
     std::vector<uint8_t> frame;
     StatusLog status_log;
@@ -390,22 +386,28 @@ int serve(Config cfg)
     Picture last_picture = Picture::None;
     AltScreen::State alt_state = AltScreen::Unknown;
     int64_t alt_read_ms = 0;
+    bool map_aa = false;   /* the map is Android Auto's, as far as can be told */
     std::vector<pollfd> p;
     p.reserve(8);
     for (;;) {
+        if (!guidance_tried && card.mode() != TurnCardSetting::Off) {
+            guidance_tried = true;
+            guided = guidance.start(&err);
+            if (!guided)
+                log_warn("guidance: %s; the turn card shows the app's example only", err.c_str());
+        }
         p.clear();
         p.push_back(pollfd{sig_fd, POLLIN, 0});
         p.push_back(pollfd{control.listen_fd(), POLLIN, 0});
         p.push_back(pollfd{control.owner_fd(), POLLIN, 0});
         p.push_back(pollfd{producer.ready_fd(), POLLIN, 0});
         const size_t feed_fds_from = feed.poll_fds(&p);   /* each target's renderer socket and scale-worker wakeup fd */
-        /* a new manoeuvre, after the feeds' fds (MapFeeds::poll finds its own by fd) */
         if (guided)
-            p.push_back(pollfd{guidance.fd(), POLLIN, 0});
+            p.push_back(pollfd{guidance.fd(), POLLIN, 0});   /* a new manoeuvre */
         /* A decoded frame wakes it (the producer's ready fd), and so do the
-         * renderer's socket, each scale worker's eventfd and a new
-         * manoeuvre; otherwise poll every 250 ms while active or
-         * disconnected, and every 1000 ms while idle and connected. */
+         * renderer's socket and each scale worker's eventfd; otherwise poll
+         * every 250 ms while active or disconnected, and every 1000 ms while
+         * idle and connected. */
         const int64_t wake = feed.wake_in_ms(now_ms());
         const int base_poll = (!active && feed.connected()) ? 1000 : 250;
         int n = poll(p.data(), p.size(), wake >= 0 && wake < base_poll ? (int)wake : base_poll);
@@ -447,6 +449,22 @@ int serve(Config cfg)
             alt_read_ms = now;
         }
         const bool live = liveness.live(alt_state, producer.last_frame_ms(), now);
+        /* Whose map it is: the phone whose guidance the navigation shows
+         * (guidingProvider: 1 CarPlay, 2 Android Auto); while none or not
+         * known, Android Auto's while its stream is the 1280x720 that
+         * aapd_conf.js plans and CarPlay's alternate screen is not
+         * connected, CarPlay's otherwise. Without a saved choice the card
+         * follows it (turn_card_setting.h). */
+        const int provider = guided ? guidance.provider() : -1;
+        uint32_t seq_w = 0, seq_h = 0;
+        if (provider > 0)
+            map_aa = provider == 2;
+        else if (producer.sequence(&seq_w, &seq_h))
+            map_aa = alt_state != AltScreen::Connected && seq_w == 1280 && seq_h == 720;
+        if (card.set_android_auto(map_aa)) {
+            log_info("turn card: %s, the map %s's and no choice saved", card.name(), map_aa ? "Android Auto" : "CarPlay");
+            feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
+        }
         const VideoProducer::StreamState st = producer.update_live(live, now);
         producer.set_pictures(feed.wants_frames());
         feed.set_stream(live, st.frozen, st.picture);
@@ -632,8 +650,11 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);
 
     if (i == argc) {
-        /* Before any source, decoder or renderer connection. */
-        const std::string why = head_unit_refused();
+        /* Before any source, decoder or renderer connection. The map needs
+         * the iDrive 7 renderer, which links libvsomeip3. */
+        std::string why = head_unit_refused();
+        if (why.empty())
+            why = head_unit_vsomeip3_refused();
         return why.empty() ? serve(cfg) : serve_refused(cfg, why);
     }
     if (i + 2 == argc && !std::strcmp(argv[i], "bench-pack"))

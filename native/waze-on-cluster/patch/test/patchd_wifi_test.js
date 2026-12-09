@@ -119,7 +119,8 @@ function client() {
 }
 
 (async function () {
-    for (var t = 0; t < 5000 && !fs.existsSync(SOCK); t += 50) await sleep(50);
+    /* patchd's line once its socket takes connections (the file is there a moment before) */
+    for (var t = 0; t < 5000 && out.indexOf('patchd listening on') < 0; t += 50) await sleep(50);
     var c = client();
     var st = await c.wait('status', function (m) { return m.ev === 'status'; });
     ok('no CarPlay: wifi null in the status', st.wifi === null);

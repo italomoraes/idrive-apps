@@ -22,10 +22,6 @@ bool known(const std::string &value, TurnCardSetting::Mode *out)
         *out = TurnCardSetting::Bottom;
     else if (value == "top")
         *out = TurnCardSetting::Top;
-    else if (value == "phone")
-        *out = TurnCardSetting::Phone;
-    else if (value == "phone-compact")
-        *out = TurnCardSetting::PhoneCompact;
     else
         return false;
     return true;
@@ -37,7 +33,7 @@ TurnCardSetting::Mode parse(const std::string &value, const std::string &from)
 {
     TurnCardSetting::Mode m = TurnCardSetting::Off;
     if (!known(value, &m))
-        log_warn("%s: %s must be off, bottom, top, phone or phone-compact, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
+        log_warn("%s: %s must be off, bottom or top, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
     return m;
 }
 
@@ -45,13 +41,14 @@ TurnCardSetting::Mode parse(const std::string &value, const std::string &from)
 
 TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &state_path) : path_(state_path)
 {
-    mode_ = parse(conf, "settings");
+    conf_mode_ = parse(conf, "settings");
     if (access(path_.c_str(), F_OK) != 0)
         return;
+    saved_ = true;
     std::ifstream f(path_);
     if (!f) {
         log_warn("%s: cannot read it: no turn card", path_.c_str());
-        mode_ = Off;
+        saved_mode_ = Off;
         return;
     }
     std::string line, value = "(none)";
@@ -59,18 +56,20 @@ TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &sta
     while (std::getline(f, line))
         if (line.compare(0, prefix.size(), prefix) == 0)
             value = line.substr(prefix.size());
-    mode_ = parse(value, path_);
+    saved_mode_ = parse(value, path_);
 }
 
 const char *TurnCardSetting::name() const
 {
-    switch (mode_) {
-    case Bottom: return "bottom";
-    case Top: return "top";
-    case Phone: return "phone";
-    case PhoneCompact: return "phone-compact";
-    default: return "off";
-    }
+    const Mode m = mode();
+    return m == Bottom ? "bottom" : m == Top ? "top" : "off";
+}
+
+bool TurnCardSetting::set_android_auto(bool aa)
+{
+    const Mode was = mode();
+    android_auto_ = aa;
+    return mode() != was;
 }
 
 bool TurnCardSetting::set(const std::string &value)
@@ -78,7 +77,8 @@ bool TurnCardSetting::set(const std::string &value)
     Mode m;
     if (!known(value, &m))
         return false;
-    mode_ = m;
+    saved_ = true;
+    saved_mode_ = m;
     const std::string text = std::string(kKey) + " = " + value + "\n", tmp = path_ + ".tmp";
     const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     const bool whole = fd >= 0 && write(fd, text.data(), text.size()) == (ssize_t)text.size() && fsync(fd) == 0;

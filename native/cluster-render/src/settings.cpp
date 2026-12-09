@@ -191,9 +191,9 @@ void define_keys(cld::Config *cfg)
     cfg->define("hud_linger_ms", "3000");
     cfg->define("hud_take_over_stock", "0");
     /* the stock pop-up slots each target gives way to, and how long after */
-    cfg->define("map_yield_slots", "");
+    cfg->define("map_yield_slots", "0x111");
     cfg->define("panel_yield_slots", "");
-    cfg->define("hud_yield_slots", "0x322");
+    cfg->define("hud_yield_slots", "0x321,0x322");
     cfg->define("map_yield_ms", "1500");
     cfg->define("panel_yield_ms", "1500");
     cfg->define("hud_yield_ms", "1500");
@@ -266,6 +266,12 @@ void define_keys(cld::Config *cfg)
     cfg->define("upload_step_kb_per_s", "500");
     cfg->define("upload_burst_ms", "250");
     cfg->define("slow_flush_ms", "150");
+    cfg->define("shader_pace_ms", "125");
+    cfg->define("shader_burst", "16");
+    cfg->define("loss_guard_window_ms", "10000");
+    cfg->define("loss_guard_strikes", "2");
+    cfg->define("loss_guard_span_ms", "600000");
+    cfg->define("loss_guard_ignition_ms", "120000");
     cfg->define("status_path", "/run/cluster-render/status.txt");
     cfg->define("log_file", "/var/opt/cluster-render/log/cluster-render.log");
     cfg->define("log_file_kb", "512");

@@ -145,7 +145,7 @@ class FakeRender extends LineServer {
         this.hudState = null;
         /* the HUD map kept shown over BMW's pop-ups (null: a tool without the field) */
         this.hudKeep = 0;
-        this.turnCard = 'off';   /* null: a tool without the turn card */
+        this.turnCard = 'top';   /* as shipped; null: a tool without the turn card */
         this._showTimer = null;
     }
 
@@ -216,7 +216,7 @@ class FakeRender extends LineServer {
                 this._statusTimer = setTimeout(() => this._broadcast(this._status()), this.statusDelayMs);
             }
         }
-        if (msg.cmd === 'turn_card' && ['off', 'bottom', 'top', 'phone', 'phone-compact'].indexOf(msg.mode) >= 0 && this.turnCard) {
+        if (msg.cmd === 'turn_card' && ['off', 'bottom', 'top'].indexOf(msg.mode) >= 0 && this.turnCard) {
             this.turnCard = msg.mode;
             this._broadcast(this._status());
         }
@@ -242,8 +242,8 @@ class FakePatch extends LineServer {
         this.state = 'original';   /* original | patched | unknown | error */
         this.panel = null;
         this.res = null;    /* the advertised geometry patchd reports: "WxH" */
-        this.safe = null;   /* and its safe area: "WxH+X+Y" */
-        this.mapurl = undefined;   /* the map URL edit: 'eta' | 'no-eta' | 'off' | null; undefined: a daemon that does not send it */
+        this.safe = null;   /* and its safe area: "WxH+X+Y", null for the default */
+        this.mapurl = undefined;   /* the URL edits: 'map' | 'outdated' | 'off' | null; undefined: a daemon that does not send it */
         this.carplay = null;  /* 'deferred' once a patch is written but not active */
         this.pending = null;  /* 'apply' | 'revert': the change waiting for a head-unit start */
         this.conflict = null; /* why the install left carplay as it was */
@@ -447,8 +447,8 @@ class FakePatch extends LineServer {
                 /* The geometry the patcher writes: the high panel's size and
                  * safe area; the mid panel keeps the stock geometry. */
                 this.res = msg.panel === 'high' ? '1088x480' : null;
-                this.safe = msg.panel === 'high' ? '504x368+286+72' : null;
-                if (this.mapurl !== undefined) this.mapurl = 'eta';
+                this.safe = null;   /* the default, or none on the mid panel */
+                if (this.mapurl !== undefined) this.mapurl = 'map';
                 this.reason = 'restarted';
                 this.log('apply done');
                 this._broadcast(this._status());

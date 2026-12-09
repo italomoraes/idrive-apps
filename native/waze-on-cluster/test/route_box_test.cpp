@@ -7,9 +7,12 @@
  * direction, a fork's side, a roundabout's exit and the destination's side
  * as the card's arrow, and the plain mark for a kind or direction not known;
  * the distance's text and unit, metres and kilometres; a
- * text's length never taken for its direction (the mistake of the first
- * reading); the list mid-rebuild keeping the card; cut, garbled and
- * implausible input read without a fault and without inventing events. */
+ * text's length never taken for its direction; the list mid-rebuild
+ * keeping the card; cut, garbled and
+ * implausible input read without a fault and without inventing events; the
+ * card held through the box's empty spells while the navigation guides, as
+ * its guidanceState or guidingProvider says, for CarPlay, Android Auto and
+ * BMW's own route (guided_card.h). */
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -187,8 +190,8 @@ int main()
            route_box_maneuver(e, &m) && m.kind == Maneuver::Right && m.distance == "300 m" && m.road == "Rua Exemplo");
     }
     {
-        /* 15 characters: the first reading took the text's length (31) for
-         * a right turn */
+        /* a 15-letter road: the direction is not read from its string's
+         * length field (31) */
         Payload p;
         p.u32(0).screen(kClusterRouteBox, {turn("80", 4, "Rua Quinze Ltrs", 2)});
         parse(p, kClusterRouteBox, &e);
@@ -405,9 +408,9 @@ int main()
         GuidedCard g;
         g.set_box(out, 1000);
         g.set_box(Maneuver(), 1022);
-        ok("guiding not known: an empty box is no card at once, as before", g.shown(1022).kind == Maneuver::None);
+        ok("guiding not known: an empty box is no card at once", g.shown(1022).kind == Maneuver::None);
         GuidedCard c;
-        c.set_guiding(true);
+        c.set_provider(1);   /* CarPlay's guidance */
         c.set_box(out, 1000);
         ok("guiding: the box's manoeuvre", c.shown(1000) == out);
         c.set_box(Maneuver(), 1022);
@@ -423,18 +426,59 @@ int main()
         ok("a box again within the moment: no gap", c.shown(51000) == right);
         c.set_box(out, 60000);
         c.set_box(Maneuver(), 60010);
-        c.set_guiding(false);
-        ok("guiding off (arrived, cancelled): no card at once", c.shown(60010).kind == Maneuver::None);
-        c.set_guiding(true);
+        c.set_provider(0);
+        ok("CarPlay's guidance ended (arrived, cancelled): no card at once", c.shown(60010).kind == Maneuver::None);
+        c.set_provider(1);
         ok("on again for another route, the box still empty: nothing from before",
            c.shown(70000).kind == Maneuver::None);
         GuidedCard d;
         d.set_box(out, 1000);
-        d.set_guiding(true);
+        d.set_provider(1);
         d.set_box(Maneuver(), 1022);
         ok("guiding on a few ms after the box's first: the way out held", d.shown(5000) == out);
-        d.forget_guiding();
+        d.set_state(-1);
+        d.set_provider(-1);
         ok("the Guidance service gone: not known again, an empty box no card", d.shown(5000).kind == Maneuver::None);
+        GuidedCard e;
+        e.set_provider(1);
+        e.set_box(out, 1000);
+        e.clear_box();
+        ok("the route box's service gone while guiding: the way out not held", e.guiding() == 1 && e.shown(1001).kind == Maneuver::None &&
+                                                                                e.shown(60000).kind == Maneuver::None);
+        e.set_box(right, 70000);
+        ok("its service back: the box's manoeuvre", e.shown(70000) == right);
+
+        /* BMW's own navigation: guidanceState, the provider none */
+        GuidedCard b;
+        b.set_provider(0);
+        b.set_state(1);
+        b.set_box(out, 1000);
+        b.set_box(Maneuver(), 1022);
+        ok("BMW's route calculating, the provider none: guiding, the way out held",
+           b.guiding() == 1 && b.shown(1022 + 47000) == out);
+        b.set_state(2);
+        b.set_box(right, 48000);
+        b.set_box(Maneuver(), 50000);
+        ok("BMW's route active: a turn held a moment", b.shown(50000 + GuidedCard::kGraceMs - 1) == right);
+        b.set_state(0);
+        ok("BMW's route inactive, the provider none: not guiding, no card",
+           b.guiding() == 0 && b.shown(50001).kind == Maneuver::None);
+
+        /* a phone's guidance while BMW's own is inactive */
+        GuidedCard a;
+        a.set_state(0);
+        ok("guidanceState inactive alone: not guiding", a.guiding() == 0);
+        a.set_provider(2);   /* Android Auto */
+        a.set_box(out, 1000);
+        a.set_box(Maneuver(), 1022);
+        ok("Android Auto's guidance, guidanceState inactive: guiding, the way out held",
+           a.guiding() == 1 && a.shown(5000) == out);
+        a.set_provider(0);
+        ok("Android Auto's guidance ended: not guiding, nothing held", a.guiding() == 0 && a.shown(5000).kind == Maneuver::None);
+        a.set_state(-1);
+        ok("guidanceState not known, the provider none: not guiding", a.guiding() == 0);
+        a.set_provider(-1);
+        ok("neither known: not known", a.guiding() == -1);
     }
 
     ok("distance: metres for unit 4, kilometres for 1, none when blank",

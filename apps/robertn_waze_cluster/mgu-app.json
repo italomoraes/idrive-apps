@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "robertn_waze_cluster",
-  "version": "0.6.24",
+  "version": "0.7.0",
   "tree": "package",
   "modules": [
     "src/robertn_waze_cluster.js",
@@ -11,12 +11,15 @@
     "src/logs_control.js",
     "src/qr.js",
     "src/qrcodegen.js",
-    "src/profile_sync.js",
-    "src/previews.js"
+    "src/profile_sync.js"
+  ],
+  "onDemand": [
+    "src/qrcodegen.js"
   ],
   "sdk": [
     "oap-sdk/src/core/OnlineApp.js",
     "oap-sdk/src/logging/logging",
     "oap-sdk/src/someip/someipBuilders"
-  ]
+  ],
+  "fastStart": true
 }

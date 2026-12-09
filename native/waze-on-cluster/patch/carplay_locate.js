@@ -739,34 +739,25 @@ function locateMapUrl(im, res, sp, r, rela, inits) {
 
 /* requestStream sends the phone ShowUI(alternateDisplayUrl().c_str(), uuid):
  * the cluster display's URL, a global std::string built from ALT_URL, read
- * through its getter. The edit hands ShowUI SHOWUI_URL instead, held in the
- * bytes of the log text of that same call's result check: patched, the text
- * up to `ShowUI(`, its NUL, then the URL (SHOWUI_FORM). The call site
+ * through its getter. The edit hands ShowUI SHOWUI_URL instead, the map
+ * alone (the URL the map URL edit writes), so the phone draws no cards of
+ * its own on the cluster map. It is held in the bytes of the log text of
+ * that same call's result check: patched, the text up to `ShowUI(`, its
+ * NUL, then the URL, NULs after it (SHOWUI_FORM). The call site
  * `call getter ; mov rdi,rN ; mov rsi,[rax]` (either order of the two movs)
  * becomes `mov rdi,rN ; lea rsi,[rip+URL] ; nop`, the same 11 bytes.
- *   The map form (SHOWUI_MAP_FORM) holds SHOWUI_MAP_URL at the same place,
- * NULs after it to the form's end: the map alone, which the patch asks for
- * while the turn card is on, so the phone draws no turn card of its own. The
- * call site is the same in both.
- *   The phone's card form (SHOWUI_PHONE_FORM) holds SHOWUI_PHONE_URL there:
- * the URL with the arrival-time card and the phone's own turn card put at the
- * top of the safe area (maneuverLayout), which the phone otherwise leaves out
- * when its rule finds no room for it in the advertised geometry (a test of
- * that card, patchd's phone-card). Longer than the other two, it runs on into
- * the stock log text up to SHOWUI_PHONE_LEN: those bytes past SHOWUI_LEN must
- * hold no NUL, no other string's start and no data pointer (phoneOk). The
- * call site is the same. */
+ *   The log text holding SHOWUI_ETA_URL at the same place (SHOWUI_ETA_FORM),
+ * with the same call site, is the form releases 0.10.4 to 0.14.31 patched
+ * with, the phone's arrival-time card on the map: 'eta', which the patch
+ * replaces and a revert restores. */
 var ALT_URL = 'maps:/car/instrumentcluster';
-var SHOWUI_URL = ALT_URL + '?showETA=yes';
-var SHOWUI_MAP_URL = MAP_URL;
+var SHOWUI_URL = MAP_URL;
+var SHOWUI_ETA_URL = ALT_URL + '?showETA=yes';
 var SHOWUI_TEXT = 'mCinemoCarPlay->ShowUI(';
-var SHOWUI_FORM = Buffer.from(SHOWUI_TEXT + '\0' + SHOWUI_URL + '\0', 'latin1');
-var SHOWUI_LEN = SHOWUI_FORM.length, SHOWUI_AT = SHOWUI_TEXT.length + 1, SHOWUI_CALL = 11;
-var SHOWUI_MAP_FORM = Buffer.alloc(SHOWUI_LEN);
-SHOWUI_MAP_FORM.write(SHOWUI_TEXT + '\0' + SHOWUI_MAP_URL + '\0', 'latin1');
-var SHOWUI_PHONE_URL = SHOWUI_URL + '&maneuverLayout=topaligned';
-var SHOWUI_PHONE_FORM = Buffer.from(SHOWUI_TEXT + '\0' + SHOWUI_PHONE_URL + '\0', 'latin1');
-var SHOWUI_PHONE_LEN = SHOWUI_PHONE_FORM.length;
+var SHOWUI_ETA_FORM = Buffer.from(SHOWUI_TEXT + '\0' + SHOWUI_ETA_URL + '\0', 'latin1');
+var SHOWUI_LEN = SHOWUI_ETA_FORM.length, SHOWUI_AT = SHOWUI_TEXT.length + 1, SHOWUI_CALL = 11;
+var SHOWUI_FORM = Buffer.alloc(SHOWUI_LEN);
+SHOWUI_FORM.write(SHOWUI_TEXT + '\0' + SHOWUI_URL + '\0', 'latin1');
 /* The check's log text as built: the expression the call was written as. */
 var SHOWUI_EXPR = /^mCinemoCarPlay->ShowUI\( ::(?:\w+::)*CarPlayConstantsRepository::alternateDisplayUrl\(\)\.c_str\(\), /;
 var MOV_RSI_RAX = [0x48, 0x8b, 0x30], LEA_RSI = Buffer.from([0x48, 0x8d, 0x35]);
@@ -871,9 +862,10 @@ function branchIntoWhyNot(im, rs, a, b) {
  * URL with carplay.conf's SHOW_UI_OPTIONS itself.
  *   The log text: the one string starting `mCinemoCarPlay->ShowUI(`,
  * reading as the check of `ShowUI( …alternateDisplayUrl().c_str(), …`
- * (stock), as SHOWUI_FORM (patched) or as SHOWUI_MAP_FORM ('map'); without
- * any, a NUL at either of SHOWUI_FORM's NULs (the stock text has none in its
- * first SHOWUI_LEN bytes) is a write of ours cut short ('mixed'). It is loaded by one lea, in
+ * (stock), as SHOWUI_FORM (patched) or as SHOWUI_ETA_FORM ('eta'); without
+ * either, a NUL where both forms have one, after `ShowUI(` or at the end
+ * (the stock text has none in its first SHOWUI_LEN bytes), is a write of
+ * ours cut short ('mixed'). It is loaded by one lea, in
  * requestStream (the function loading its own name at its entry), nothing
  * else loads inside it but, at the URL, the call site's lea, and no RELA
  * addend points into it.
@@ -885,18 +877,15 @@ function branchIntoWhyNot(im, rs, a, b) {
  * patched form (or, cut short, a mix of the two), followed by the ShowUI
  * call and its result's check with the log text; no branch lands inside it.
  * strIs and callIs say which form each site holds: 'stock', 'patched' or
- * 'mixed', and strIs 'map' for the map form and 'phone' for the phone's
- * card form (their call site reads 'patched'). phoneOk: the log text has
- * room for the phone's card form (SHOWUI_PHONE_FORM); refs covers its
- * bytes, and locate() clears it for a relocation over them. */
+ * 'mixed', and strIs 'eta' for the form with the arrival-time card (its
+ * call site reads 'patched'). */
 function locateShowUi(im, str, refs, inits, rela) {
     if (!str.setShowUi.err) return { ok: false, na: true, reason: 'ShowUI URL: not applicable (the build adds carplay.conf\'s SHOW_UI_OPTIONS to it)' };
     if (!im.starts.length) return { ok: false, reason: 'ShowUI URL: no function table' };
     if (str.showUi.err) return { ok: false, reason: 'ShowUI URL: ' + str.showUi.err.replace(/^self-start: ShowUI string/, 'ShowUI log text') };
     var buf = im.buf, s = str.showUi.off;
     var strIs = buf.slice(s, s + SHOWUI_LEN).equals(SHOWUI_FORM) ? 'patched'
-        : buf.slice(s, s + SHOWUI_LEN).equals(SHOWUI_MAP_FORM) ? 'map'
-        : buf.slice(s, s + SHOWUI_PHONE_LEN).equals(SHOWUI_PHONE_FORM) ? 'phone'
+        : buf.slice(s, s + SHOWUI_LEN).equals(SHOWUI_ETA_FORM) ? 'eta'
         : buf[s + SHOWUI_AT - 1] === 0 || buf[s + SHOWUI_LEN - 1] === 0 ? 'mixed'
         : SHOWUI_EXPR.test(stringAt(buf, s)) ? 'stock' : null;
     if (!strIs) return { ok: false, reason: 'ShowUI URL: ShowUI not called with the alternate display URL' };
@@ -942,15 +931,9 @@ function locateShowUi(im, str, refs, inits, rela) {
     }
     var sVa = im.va(s);
     if (rela.some(function (a) { return a >= sVa && a < sVa + SHOWUI_LEN; })) return { ok: false, reason: 'ShowUI URL: a data pointer into the log text' };
-    /* The phone's card form's bytes past SHOWUI_LEN: the stock text (or that
-     * form) runs on through them, and nothing else points into them. */
-    var phoneOk = s + SHOWUI_PHONE_LEN <= buf.length && (strIs === 'phone' || buf.slice(s, s + SHOWUI_PHONE_LEN).indexOf(0) < 0) &&
-        !rela.some(function (a) { return a >= sVa + SHOWUI_LEN && a < sVa + SHOWUI_PHONE_LEN; });
-    for (i = SHOWUI_LEN; i < SHOWUI_PHONE_LEN && phoneOk; i++) if ((refs[s + i] || []).length) phoneOk = false;
     return {
         ok: true, str: s, len: SHOWUI_LEN, call: at, callLen: SHOWUI_CALL, url: url, getter: getter.off, requestStream: rs.off,
-        strIs: strIs, callIs: win.is, strBytes: SHOWUI_FORM.toString('hex'), strMapBytes: SHOWUI_MAP_FORM.toString('hex'),
-        phoneOk: phoneOk, phoneLen: SHOWUI_PHONE_LEN, strPhoneBytes: SHOWUI_PHONE_FORM.toString('hex'),
+        strIs: strIs, callIs: win.is, strBytes: SHOWUI_FORM.toString('hex'), strEtaBytes: SHOWUI_ETA_FORM.toString('hex'),
         callBytes: win.patched.toString('hex'), callStock: win.stock.toString('hex'),
     };
 }
@@ -1031,7 +1014,7 @@ function locate(buf) {
     });
     if (sink.ok) for (var i = 0; i < sink.len; i++) offs.push(sink.offset + i);
     if (!spare.err) for (i = 0; i < SPARE_LEN; i++) offs.push(spare.off + i);
-    if (!str.showUi.err) for (i = 1; i < SHOWUI_PHONE_LEN; i++) offs.push(str.showUi.off + i);
+    if (!str.showUi.err) for (i = 1; i < SHOWUI_LEN; i++) offs.push(str.showUi.off + i);
     str.alt = namedString(buf, ALT_URL, /^maps:\/car\/instrumentcluster$/, 'ShowUI URL: alternate display URL');
     if (!str.alt.err) offs.push(str.alt.off);
     var refs = leaRefs(im, offs);
@@ -1057,7 +1040,6 @@ function locate(buf) {
     if (out.mapurl.ok) refuse(relocated(im, [['mapurl', out.mapurl.slot, out.mapurl.len], ['mapurl', out.mapurl.lea, 7]]));
     out.showui = locateShowUi(im, str, refs, inits, hit.addends);
     if (out.showui.ok) refuse(relocated(im, [['showui', out.showui.str, out.showui.len], ['showui', out.showui.call, out.showui.callLen]]));
-    if (out.showui.ok && out.showui.phoneOk && relocated(im, [['showui', out.showui.str, out.showui.phoneLen]]).edits.length) out.showui.phoneOk = false;
     var failed = [out.variant, out.sink, out.selfstart, out.res].filter(function (e) { return !e.ok; });
     out.ok = failed.length === 0;
     if (failed.length) out.reason = failed.map(function (e) { return e.reason; }).join('; ');
@@ -1122,8 +1104,7 @@ function sha256(b) { return require('crypto').createHash('sha256').update(b).dig
 
 module.exports = {
     locate: locate, buildId: elfBuildId, SINK_STOCK: SINK_STOCK, MAP_URL: MAP_URL, MAP_URL_FORMS: FORMS, SHOWUI_URL: SHOWUI_URL, ALT_URL: ALT_URL,
-    SHOWUI_MAP_URL: SHOWUI_MAP_URL, SHOWUI_PHONE_URL: SHOWUI_PHONE_URL,
-    SHOWUI_FORMS: { eta: SHOWUI_FORM.toString('hex'), map: SHOWUI_MAP_FORM.toString('hex'), phone: SHOWUI_PHONE_FORM.toString('hex') },
+    SHOWUI_ETA_URL: SHOWUI_ETA_URL,
     stockOriginal: stockOriginal, partsDiffering: partsDiffering,
     /* both patchers' words for a file another build than its backup by its
      * build-id: a car software update replaced it */

@@ -3,8 +3,7 @@
 Shows your phone's navigation map on the instrument cluster of a BMW with
 iDrive 7. It can also show it on the head-up display (experimental).
 
-- **CarPlay:** Waze, Apple Maps or Google Maps. During a route, Apple Maps
-  and Google Maps also show their arrival-time card on the cluster.
+- **CarPlay:** Waze, Apple Maps, Google Maps or Yandex Maps.
 - **Android Auto:** Google Maps.
 
 Whether your car and its software are supported can differ for CarPlay and
@@ -52,9 +51,7 @@ No. Leave them alone unless something is wrong.
 
 ## Settings
 
-The app is in the head unit's display language. The page is laid out like
-the car's own settings pages: as you turn the controller, the right side
-shows a picture and a few lines saying what the row does.
+The app is in the head unit's display language.
 
 **General**
 
@@ -70,27 +67,21 @@ shows a picture and a few lines saying what the row does.
   greyed and the page says `Driver profile can't be read`.
 - **Hide BMW's turn box:** ticked (the default), BMW's turn-by-turn box on
   the cluster is hidden while the map shows.
+- **Turn card:** the next manoeuvre (arrow, distance, road), the arrival
+  time and the time left drawn over the cluster map during a route: **At the top** (the
+  default), **Below the arrow** or **Off**. With CarPlay, your phone draws no
+  turn card or arrival time of its own on the cluster map. Android Auto draws
+  its own, so ours shows over it only once you choose a place.
+- **Show an example:** an example turn card on the cluster for 10 seconds,
+  to see where it sits.
 - **Logs:** opens the Logs page (see below).
-
-**Turn card**
-
-- **Position:** our card with the next manoeuvre (arrow, distance, road)
-  over the cluster map: a list, like Show on, of **Off** (the default),
-  **Below the arrow** or **At the top**. While it is on, your iPhone draws
-  no turn card of its own on the cluster map (Apple Maps does). **The
-  phone's** shows none of ours and the iPhone's own turn card instead, at
-  the top of the map, for any navigation app, Waze included, with the
-  arrival time at the bottom. **The phone's, compact** shows it smaller, on
-  one line: the arrow and the distance, without the road, with the arrival
-  time just below the car's arrow. Changing it reconnects CarPlay.
-- **Show an example:** an example of our turn card on the cluster for 10
-  seconds, to see where it sits.
 
 **HUD**
 
 - **HUD map:** what the HUD map is doing.
 - **Keep HUD map over BMW's pop-ups:** unticked (the default), the map steps
-  aside while BMW's media and list pop-ups show on the HUD. Ticked, it
+  aside while BMW's pop-ups and lists show on the HUD (calls, Traffic
+  Camera Information, the media source list). Ticked, it
   stays.
 - **Size:** how wide the map is on the HUD.
 - **Move left / Move right / Move up / Move down** and **Centre:** where the
@@ -195,29 +186,6 @@ the RHMI text files, which hold the tile's name and the Logs page's title.
 `node tools/test_i18n.js` checks that every language has every word with
 the same `{n}`, and every HMI language its text file.
 
-### The page's previews
-
-Each row the controller stops on, and each of Show on's choices, has a
-preview on the page's right (the Logs page's rows too: their picture is the
-QR code of the download address, drawn by `src/qr.js` on the same
-background): a picture and up to three lines of text
-(`src/previews.js`). A new row needs one there, or `tools/test_page.js`
-fails.
-
-- **The text** is a word of the app like any other, translated in every
-  language. The preview shows three lines and cuts the rest off mid-letter,
-  so `tools/test_i18n.js` checks every language's text against three lines:
-  exactly with the head unit's own font (`BMW_FONT=<path to BMWTALG.ttf>`,
-  from `/mnt/dataro/data/hmi/common/font` on the unit; BMW's, so not in the
-  repository), and estimated without it. `node tools/preview_fit.js "text"`
-  shows the lines.
-- **The picture** is `package/previews/<name>.png`, 957 × 639: the
-  preview's whole area in the HMI's 1920 × 720 units (smaller displays
-  scale the whole page down alike). The drawing sits in the upper part; the
-  bottom 220 are left for the text. `swift tools/previews.swift` (macOS)
-  draws them all as lit lines with a red glow and a grid of dots; a new one
-  is a few strokes in a 300 × 220 box. Any 957 × 639 PNG works too.
-
 ### Screenshots
 
 | | |
@@ -268,8 +236,7 @@ Enter starts or stops a fake CarPlay stream.
 | `src/logs_control.js` | the logs socket client |
 | `src/profile_sync.js` | the driver profile in use and its own map settings |
 | `src/qr.js`, `src/qrcodegen.js` | the QR code PNG; Project Nayuki's generator (MIT, `LICENSE-qrcodegen.txt`) |
-| `src/previews.js`, `package/previews/` | each row's preview: its text and its picture (The page's previews) |
-| `tools/` | build, fakes, tests, icon, the previews' pictures and fit |
+| `tools/` | build, fakes, tests, icon |
 | `package/` | the package tree (manifest, RHMI UI, config, CHANGELOG) |
 
 ### License

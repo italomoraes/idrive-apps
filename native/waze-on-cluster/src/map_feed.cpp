@@ -73,8 +73,11 @@ MapFeed::MapFeed(const FeedConfig &cfg)
             return;
         if (state != layer_state_ || reason != layer_reason_)
             log_info("render: map %s%s%s", state.c_str(), reason.empty() ? "" : " - ", reason.c_str());
+        const bool changed = state != layer_state_;
         layer_state_ = state;
         layer_reason_ = reason;
+        if (changed)
+            sync_card();   /* the card follows the video's state */
     };
     client_.on_target = [this](const std::string &t, const std::string &state, const std::string &holder,
                                const std::string &) {
@@ -299,8 +302,11 @@ void MapFeed::set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h,
 void MapFeed::sync_card()
 {
     /* only over a map shown at its picture's size on a cluster target of
-     * the feed's own: the card's place is in the picture's pixels */
-    const bool want = !card_px_.empty() && !card_refused_ && layer_ && !hosted() && !scaling_ &&
+     * the feed's own (the card's place is in the picture's pixels), and
+     * only while that map is shown and its video live: not before its
+     * first frame, stalled or refused. Otherwise no layer at all. */
+    const bool live = lo_.visible && layer_state_ != "stalled" && layer_state_ != "error" && layer_state_ != "hidden";
+    const bool want = !card_px_.empty() && !card_refused_ && layer_ && live && !hosted() && !scaling_ &&
                       cfg_.target != "hud" && lo_.w == cfg_.video.w && lo_.h == cfg_.video.h;
     if (!want || (card_layer_ && card_lo_.target != lo_.target)) {
         if (card_layer_)
@@ -309,18 +315,21 @@ void MapFeed::sync_card()
         if (!want)
             return;
     }
+    /* The card never asks for the slot, holds it, holds BMW's turn box
+     * hidden or keeps the target over the HMI's pop-ups: the video alone
+     * decides (the renderer ORs contend and ANDs guide_hold and yield over
+     * a target's layers). */
     cr::LayerOptions lo;
     lo.target = lo_.target;
     lo.klass = lo_.klass;
     lo.z = lo_.z + 1;
-    lo.contend = lo_.contend;
-    lo.guide_hold = lo_.guide_hold;
-    lo.yield = lo_.yield;
+    lo.contend = false;
+    lo.guide_hold = true;
+    lo.yield = true;
     lo.x = lo_.x + card_x_;
     lo.y = lo_.y + card_y_;
     lo.w = card_w_;
     lo.h = card_h_;
-    lo.visible = lo_.visible;
     if (!card_layer_) {
         cr::ImageOptions io;
         io.w = card_w_;
@@ -336,8 +345,7 @@ void MapFeed::sync_card()
         log_info("render: turn card on %s, %ux%u at %d,%d", lo.target.c_str(), lo.w, lo.h, lo.x, lo.y);
         return;
     }
-    if (lo.x != card_lo_.x || lo.y != card_lo_.y || lo.visible != card_lo_.visible || lo.contend != card_lo_.contend ||
-        lo.guide_hold != card_lo_.guide_hold || lo.yield != card_lo_.yield) {
+    if (lo.x != card_lo_.x || lo.y != card_lo_.y) {
         card_lo_ = lo;
         client_.set(card_layer_, lo);
     }
@@ -377,15 +385,16 @@ void MapFeed::remake_layer()
 }
 
 /* Where the map goes on a target of tw x th: the kit's fitted rect, or on
- * the HUD with a size set, that width (the picture's shape kept, at most the
- * HUD's height), centred; on the HUD then moved by the offset, held inside
- * the scene. */
+ * the HUD with a size set (or the F Series HUD's 480x240), that width (the
+ * picture's shape kept, at most the HUD's height), centred; on the HUD then
+ * moved by the offset, held inside the scene. */
 crk::QuadRect MapFeed::quad(uint32_t tw, uint32_t th) const
 {
     if (cfg_.target != "hud" || !cfg_.video.w || !cfg_.video.h)
         return crk::map_quad(tw, th, cfg_.video.w, cfg_.video.h);
     crk::QuadRect q;
-    const unsigned pct = cfg_.hud_width_pct;
+    const bool f_series = tw == kFSeriesHudWidth && th == kFSeriesHudHeight;
+    const unsigned pct = !cfg_.hud_width_pct && f_series ? kHudStandardPct : cfg_.hud_width_pct;
     if (!pct) {
         q = crk::map_quad(tw, th, cfg_.video.w, cfg_.video.h);
     } else {

@@ -37,33 +37,6 @@
  *                  {"cmd":"aa-density","value":n} | {"cmd":"aa-card","value":"shown"|"hidden"}
  *                                   save the choice and, with the patch on,
  *                                   plan it again (one change per DENSITY_SPACING_MS)
- *                  {"cmd":"turn-card"}  the app's turn card changed (the render
- *                                   saves it): CarPlay's patch in memory, when
- *                                   on, is planned again with the ShowUI URL and
- *                                   safe area the card asks for (carplay_patch.js
- *                                   turnCardWant), and carplay restarted where
- *                                   patchd may (cardSync)
- *                  {"cmd":"phone-card","value":"off"|"top"|"tall"|"areas"[,"safe":"WxH+X+Y"]}
- *                                   the phone card test (carplay_patch.js
- *                                   phoneCard): saved, then CarPlay's patch
- *                                   follows it as it follows the turn card
- *                                   (cardSync), until a turn-card ends it;
- *                                   safe, with top only, is the safe area to
- *                                   advertise (phoneCardSafeNorm), which sets
- *                                   the size of the phone's card;
- *                                   phone-card-reply carries ok, value and
- *                                   safe (null: the default), or reason;
- *                                   areas is the view areas test (carplay_patch.js
- *                                   viewAreasLine)
- *                  {"cmd":"view-area","value":0|1|2[,"url":"eta"|"map"|"phone"]}
- *                                   the view areas test: the cluster's area
- *                                   to switch to, and with url the ShowUI
- *                                   URL to send the phone after it (the
- *                                   address test), written to
- *                                   carplay_patch.js VIEWAREA_FILE, which
- *                                   libwocpatch.so in carplay reads (no
- *                                   restart); view-area-reply carries ok
- *                                   and value, or reason
  *                  {"cmd":"reboot"} activate a deferred patch with a normal
  *                                   head-unit restart through NSM (so carplay
  *                                   and aapd next start from the patched
@@ -75,8 +48,14 @@
  *                                   the capture service's log ("capture")
  *                                   (to the asker, read-only). LOGS_SOCK
  *                                   (root:systemd-journal, 0660: Save logs)
- *                                   takes this command alone, one a connection,
- *                                   and answers with the lines and health only
+ *                                   takes this command and kombi-net alone, one
+ *                                   a connection; to logs it answers with the
+ *                                   lines and health only
+ *                  {"cmd":"kombi-net"}   LOGS_SOCK only: kombi-net.txt's text
+ *                                   (logs_extra.js kombiNet), collected now
+ *                                   by read-only, time-bounded commands, one
+ *                                   collection at a time; the asker closing
+ *                                   or patchd stopping kills it
  *                  {"cmd":"cluster","on":0|1}
  *                  {"cmd":"hud","on":0|1}
  *                  {"cmd":"hud-size","hud_width_pct":0|20..100}   (over 85 saved as 85)
@@ -129,7 +108,16 @@
  *                    aa.removable the same for aapd and aapd.conf
  *                    mode (when patched): fifo | udp | avb
  *                    res, safe (when the IC_HIGH geometry is patched): the
- *                    advertised size "WxH" and its safe area "WxH+X+Y", else null
+ *                    advertised size "WxH" and its safe area "WxH+X+Y", else
+ *                    null; safe is null too while it is the default this
+ *                    version plans for that size on that build (8x368+534+72
+ *                    at 1088x480, 504x368+286+72 on a build without the
+ *                    ShowUI URL edit; safe_area.js), so an
+ *                    app that compares it with another default it knows
+ *                    (504x368+286+72, apps up to 0.6.21) does not call this
+ *                    version's patch outdated; any other safe area (--safe,
+ *                    full, an earlier release's) is reported as it is. The
+ *                    "logs" reply carries the safe area as it is.
  *                    carplay (after an apply/revert that changed the binary):
  *                    restarted | deferred (takes effect at the next head-unit
  *                    start; state is unknown with that reason until then)
@@ -142,8 +130,6 @@
  *                    (chosen), densities [min, max, step], changeAt (while a
  *                    density or card change is refused: when one is taken
  *                    again), error (why the last Android Auto change failed)}
- *                    phoneCard: the phone card test, off | top | tall, and
- *                    phoneCardSafe: the safe area saved with top, else null
  *                    busy: carplay | aa | restart while an operation runs, else null
  *                    restart: {state: idle | restarting | failed, code (when
  *                    failed: refused, stayed or error), reason, possibleAt
@@ -162,11 +148,11 @@
  *                    supported on this car (head unit: ...)"; a binary the
  *                    patcher cannot patch (an edit site not found or not
  *                    verified: "not patchable: ..."), one something else
- *                    modified, a cluster coding other than KI_KOMBI_VARIANT
- *                    7 (aapd_patch.js codingRefusal: "built in on this
- *                    cluster (...)" for 9 and 10, "not supported on this
- *                    car (KI_KOMBI_VARIANT 0: ...)", "not supported on this
- *                    cluster (...)"), a carplay.service that starts another
+ *                    modified, a cluster coding other than high_4_1
+ *                    (coding.js codingRefusal: "built in on this cluster
+ *                    (...)" for ic_box_high and ic_box_mid, "not supported
+ *                    on this car (kombi nicht_aktiv: ...)", "not supported
+ *                    on this cluster (...)"), a carplay.service that starts another
  *                    program)
  *                  {"ev":"refused","cmd":...,"reason":...}   to the asker: a command
  *                                   not taken (another operation runs, the
@@ -230,7 +216,8 @@ var PROC_MOUNTS = process.env.WOC_PROC_MOUNTS || '/proc/mounts';
 var AA_PATCHER = path.join(HERE, 'aapd_patch.js');
 var AAPD = process.env.WOC_AAPD || '/usr/bin/aapd';
 var AAPD_CONF = process.env.WOC_AAPD_CONF || '/etc/aapd.conf';
-var CODING = process.env.WOC_CODING || '/dev/shm/rawcodingdata';
+/* The cluster coding the patchers read (coding.js). */
+var KOMBI = require('./coding.js').kombiDir();
 var aapdConf = require('./aapd_conf.js');
 /* The density the owner chose for Android Auto, and the head-unit restarts
  * asked for, kept across updates. */
@@ -815,26 +802,24 @@ function editState(text, known) {
     var resMatch = /res:\s+PATCHED \(IC_HIGH advertises (\d+x\d+)/.exec(text);
     var safeMatch = /res:\s+PATCHED \(IC_HIGH advertises [^,\n]*, safe (\d+x\d+) at (\d+),(\d+)\)/.exec(text);
     var resOriginal = /res:\s+ORIGINAL/.test(text);
-    /* The URL edits (map URL, ShowUI URL): 'eta' (the ShowUI URL with
-     * the arrival-time card), 'map-only' (the ShowUI URL asking for the
-     * map alone, while the turn card is on), 'phone-card' (the ShowUI URL
-     * asking for the phone's own turn card: the turn card's phone or
-     * phone-compact, or the phone card test's top),
-     * 'map' (the map URL alone, on
-     * a build without the ShowUI URL edit), 'no-eta' (either in a form
-     * CarPlay's Patch button replaces or completes), 'off', or null where
-     * the build lacks both or the status says neither. */
-    var m5 = /^mapurl:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text), m6 = /^showui:\s+(ORIGINAL|PATCHED, MAP ONLY|PATCHED, PHONE CARD|PATCHED) /m.exec(text);
-    var e6s = { 'PATCHED, MAP ONLY': 'MAP', 'PATCHED, PHONE CARD': 'PHONE' };
-    var e5 = m5 ? m5[1] : null, e6 = m6 ? e6s[m6[1]] || m6[1] : null;
-    var mapurl = e5 === 'PATCHED WITH ETA' || (e5 === 'PATCHED' && e6 === 'ORIGINAL') || (e5 === 'ORIGINAL' && (e6 === 'PATCHED' || e6 === 'MAP' || e6 === 'PHONE')) ? 'no-eta'
-        : e6 === 'PATCHED' ? 'eta' : e6 === 'MAP' ? 'map-only' : e6 === 'PHONE' ? 'phone-card' : e5 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
+    /* The URL edits (map URL, ShowUI URL): 'map' (the phone asked for the
+     * map alone, by both, or by the one of them the build has), 'outdated' (either in a form CarPlay's Patch button
+     * replaces or completes: the URL with `?showETA=yes`, or one patched
+     * and the other not), 'off', or null where the build lacks both or the
+     * status says neither. */
+    var m5 = /^mapurl:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text), m6 = /^showui:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text);
+    var e5 = m5 ? m5[1] : null, e6 = m6 ? m6[1] : null;
+    var mapurl = e5 === 'PATCHED WITH ETA' || e6 === 'PATCHED WITH ETA' || (e5 === 'PATCHED' && e6 === 'ORIGINAL') || (e5 === 'ORIGINAL' && e6 === 'PATCHED') ? 'outdated'
+        : e5 === 'PATCHED' || e6 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
     var state, mode = null, reason = null;
     var res = resMatch ? resMatch[1] : null;
-    /* The advertised safe area as "WxH+X+Y". A patched binary with another
-     * safe area than the one CarPlay's Patch button writes is still
-     * patched; the app compares the two and offers that button. */
+    /* The advertised safe area as "WxH+X+Y", and whether it is the default
+     * this version plans for that size on this build (the ShowUI URL edit
+     * found or not). A patched binary with another safe area than the one
+     * CarPlay's Patch button writes is still patched; the app offers that
+     * button. */
     var safe = safeMatch ? safeMatch[1] + '+' + safeMatch[2] + '+' + safeMatch[3] : null;
+    var safeDefault = !!safe && safe === require('./safe_area.js').defaultSafeKey(res, !/^showui:\s+NOT APPLIED/m.test(text));
     var resOk = !variant || variant[1] !== 'HIGH' || !!resMatch;
     if (!known) state = 'unknown';
     else if (variant && selfstart && resOk && (sinkRedirected || sinkOriginal)) {
@@ -852,7 +837,7 @@ function editState(text, known) {
     }
     else if (/variant:\s+ORIGINAL/.test(text) && sinkOriginal) state = 'original';
     else state = 'unknown';
-    return { state: state, mode: mode, reason: reason, res: res, safe: safe, mapurl: mapurl, panel: variant ? variant[1].toLowerCase() : null,
+    return { state: state, mode: mode, reason: reason, res: res, safe: safe, safeDefault: safeDefault, mapurl: mapurl, panel: variant ? variant[1].toLowerCase() : null,
              ours: !!(variant || selfstart || resMatch || sinkRedirected) };
 }
 
@@ -871,13 +856,13 @@ function statKey(files) {
 }
 function statusStatKey(t) {
     var ip = inmem.paths(t.name);
-    var files = [t.target, t.target + '.woc-orig', record.recordPath(t.target), CODING, t.pending,
+    var files = [t.target, t.target + '.woc-orig', record.recordPath(t.target), t.pending,
         ip.record, ip.plan, ip.env, ip.result, ip.err];
     if (t === AA) {
         files.push(AAPD_CONF, AAPD_CONF + '.woc-orig', AA_DPI_FILE, AA_CARD_FILE, AA_CROP_ENV);
         if (ip.copies && ip.copies[0]) files.push(ip.copies[0].state, ip.copies[0].run);
     }
-    return statKey(files);
+    return statKey(files) + '|' + require('./coding.js').folderKey(KOMBI);
 }
 function cacheHit(t, entry) {
     if (!entry || entry.st.unreadable) return null;
@@ -898,14 +883,14 @@ function readState(cb, fresh) {
     if (statusWaiters) { statusWaiters.push(cb); return; }
     statusWaiters = [cb];
     var keyBefore = statusStatKey(CP);
-    cp.execFile(process.execPath, [PATCHER, 'status', '--target', TARGET, '--coding', CODING], { timeout: tmo(15000) }, function (err, out) {
+    cp.execFile(process.execPath, [PATCHER, 'status', '--target', TARGET, '--kombi', KOMBI], { timeout: tmo(15000) }, function (err, out) {
         var text = (out || '') + '';
         var known = /known:\s+NO/.test(text) ? false : true;
         var unknownWhy = /known:\s+NO — (.*)/.exec(text);
         var pristine = /known:\s+yes, pristine/.test(text);
         var restorable = /^restorable:\s+yes$/m.test(text);
         var backup = /backup:\s+(\S+)/.exec(text);
-        var coding = /^coding:\s+KI_KOMBI_VARIANT (\d+)$/m.exec(text);
+        var coding = codingOf((/^coding:\s+(.*)$/m.exec(text) || [])[1]);
         var foreign = /^foreign:\s+yes$/m.test(text);
         var hasBackup = !!backup && backup[1] !== 'none';
         /* Our backup beside another build: one by its build-id is a car
@@ -944,9 +929,9 @@ function readState(cb, fresh) {
         var carplay = null, binary = state;
         var pending = readPending(CP);
         if (pending) { state = 'unknown'; mode = null; reason = pending.reason; carplay = 'deferred'; }
-        var st = { state: state, panel: es.panel, mode: mode, res: res, safe: safe, mapurl: mapurl, reason: reason, carplay: carplay,
+        var st = { state: state, panel: es.panel, mode: mode, res: res, safe: safe, safeDefault: es.safeDefault, mapurl: mapurl, reason: reason, carplay: carplay,
                         pending: pending ? pending.action || 'apply' : null, pendingBy: pending ? pending.by : null,
-                        conflict: conflict, coding: coding ? Number(coding[1]) : null, binary: binary, known: known, backup: hasBackup, restorable: restorable, recovered: recovered(TARGET),
+                        conflict: conflict, coding: coding, binary: binary, known: known, backup: hasBackup, restorable: restorable, recovered: recovered(TARGET),
                         otherBuild: !!other, replaced: replaced,
                         ours: es.ours, foreign: foreign, unreadable: !!(err && !text),
                         complete: !err && /^end:\s+complete$/m.test(text), _pid: 0 };
@@ -1011,10 +996,9 @@ function inmemOverlay(t, st, cb) {
             var es = t.overlayState(text);
             Object.keys(es.show).forEach(function (k) { st[k] = es.show[k]; });
             st.removable = true;
-            st.conflict = headUnit.refused() ? notSupported(headUnit.refused()) : codingConflict(st.coding === null || st.coding === undefined ? null : [null, String(st.coding)]) || foreignStart(t);
+            st.conflict = headUnit.refused() ? notSupported(headUnit.refused()) : codingConflict(st.coding) || foreignStart(t);
             var res = inmem.result(t.name);
-            /* runs the plan, or the plan but for the ShowUI URL (a turn card change waiting for its start) */
-            var running = runsPatch(t, pid, mem) || runsOtherUrl(t, pid, mem);
+            var running = runsPatch(t, pid, mem);
             if (!running && !inmem.armed(t.name)) {
                 /* Planned but not armed (the library or the unit's user
                  * missing, /run not writable): the next start runs stock,
@@ -1047,7 +1031,7 @@ function inmemOverlay(t, st, cb) {
  * the status shows. */
 function cpOverlayState(text) {
     var es = editState(text, true);
-    return { state: es.state, mode: es.mode, reason: es.reason, show: { panel: es.panel, res: es.res, safe: es.safe, mapurl: es.mapurl } };
+    return { state: es.state, mode: es.mode, reason: es.reason, show: { panel: es.panel, res: es.res, safe: es.safe, safeDefault: es.safeDefault, mapurl: es.mapurl } };
 }
 
 /* aapd's: every site patched and the geometry of the copy it reads. */
@@ -1113,7 +1097,7 @@ function readAaState(cb, fresh) {
         var waiting = aaFresh.splice(0);
         if (waiting.length) readAaState(function (next) { waiting.forEach(function (w) { w(next); }); }, true);
     }
-    cp.execFile(process.execPath, [AA_PATCHER, 'status', '--target', AAPD, '--conf', AAPD_CONF, '--coding', CODING], { timeout: tmo(15000) }, function (err, out, errOut) {
+    cp.execFile(process.execPath, [AA_PATCHER, 'status', '--target', AAPD, '--conf', AAPD_CONF, '--kombi', KOMBI], { timeout: tmo(15000) }, function (err, out, errOut) {
         var text = (out || '') + '';
         function get(k) { var m = new RegExp('^' + k + ':\\s+(.*)$', 'm').exec(text); return m ? m[1] : ''; }
         var st = { state: 'unknown', reason: null, conflict: null, dpi: null, density: aaDensity(), card: aaCard(), restorable: /^yes$/.test(get('restorable')),
@@ -1130,11 +1114,11 @@ function readAaState(cb, fresh) {
          * an apply brings up to date. */
         var edits = ['gate', 'selfstart-call', 'selfstart-guard', 'screen'].map(get).map(function (e) { return e === 'OUTDATED' ? 'PATCHED' : e; }), geom = get('geometry');
         st.ours = edits.indexOf('PATCHED') >= 0 || /^PATCHED/.test(geom);
-        var dpi = /^PATCHED \((\d+) dpi, card (\w+)/.exec(geom), coding = /^KI_KOMBI_VARIANT (\d+)$/.exec(get('coding'));
+        var dpi = /^PATCHED \((\d+) dpi, card (\w+)/.exec(geom), coding = codingOf(get('coding'));
         var backup = get('backup') !== 'none', known = !/^NO/.test(get('known')), pristine = /^yes, pristine/.test(get('known'));
         var unknownWhy = /^NO — (.*)$/.exec(get('known')), confWhy = /^UNKNOWN \((.*)\)$/.exec(geom);
         st.foreign = get('foreign') === 'yes';
-        st.coding = coding ? Number(coding[1]) : null;
+        st.coding = coding;
         st.dpi = dpi ? Number(dpi[1]) : null;
         st.diskCard = dpi ? dpi[2] : null;
         st.known = known;
@@ -1166,12 +1150,19 @@ function readAaState(cb, fresh) {
         inmemOverlay(AA, st, function () { done(st); });
     });
 }
-/* The conflict of a coding a status read (its "coding:" line matched for
- * the variant, or null when it is unreadable), in the patchers' words
- * (aapd_patch.js codingRefusal): every coding but KI_KOMBI_VARIANT 7 has
- * one; an unreadable coding has none and is patched as 7. */
+/* The conflict of a coding a status read (codingOf: its name, or null when
+ * it is unreadable), in the patchers' words (coding.js codingRefusal):
+ * every coding but high_4_1 has one; an unreadable coding has none and is
+ * patched as high_4_1. */
 function codingConflict(coding) {
-    return coding ? require('./coding.js').codingRefusal({ variant: Number(coding[1]) }) : null;
+    return coding ? require('./coding.js').codingRefusal({ kombi: coding }) : null;
+}
+
+/* The coding a status's "coding:" line names (coding.js statusText), or
+ * null when it could not be read. */
+function codingOf(text) {
+    var m = require('./coding.js').STATUS_RE.exec(text || '');
+    return m ? m[1] : null;
 }
 
 /* The conflict of a head unit that refuses our parts, in the words the
@@ -1221,8 +1212,8 @@ function status(extra, aaExtra, opts) {
     function done() {
         if (--left) return;
         var cpBusy = busy === 'carplay';
-        var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safe, mapurl: st.mapurl,
-                    phoneCard: require('./carplay_patch.js').phoneCard(), phoneCardSafe: require('./carplay_patch.js').phoneCardSafe(),
+        /* safe: null for the default (the protocol, above) */
+        var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safeDefault ? null : st.safe, mapurl: st.mapurl,
                     removable: !!(st.restorable || st.removable), busy: busy || (rebooting ? 'restart' : null), restart: restartMsg() };
         if (!cpBusy && st.reason) msg.reason = st.reason;
         if (!cpBusy && st.carplay) msg.carplay = st.carplay;
@@ -1700,6 +1691,7 @@ function captureCheck() {
 function quit() {
     if (quitting) return;
     quitting = true;
+    if (kombiAbort) { var a = kombiAbort; kombiAbort = null; a(); }
     if (dltRetryTimer) { clearTimeout(dltRetryTimer); dltRetryTimer = null; }
     if (dltProc) { try { dltProc.kill('SIGTERM'); } catch (e) {} }
     journalTimers.splice(0).forEach(clearTimeout);
@@ -1960,33 +1952,20 @@ function revert(noRestart, dropBackup, done) { revertFile(CP, noRestart, dropBac
  * with the error in the status, and is tried again at the next head-unit
  * start (its boot step, the watcher) or by its Patch button. */
 
-/* The plan's arguments for the patcher: the panel, the coding it checks
- * and the sink of the mode (avb: the stock sink; udp: the stream sink this
- * tool receives; fifo: the file:// FIFO), with the ShowUI URL and safe area
- * the cards ask for (cpShowUi). */
+/* The plan's arguments for the patcher: the panel and the sink of the
+ * mode (avb: the stock sink; udp: the stream sink this tool receives;
+ * fifo: the file:// FIFO). */
 function planArgs(panel, mode) {
-    var args = ['--panel', panel, '--coding', CODING];
+    var args = ['--panel', panel];
     if (mode === 'udp') args.push('--sink', 'udp://127.0.0.1:' + UDP_PORT + '?mime_type=video/H264');
     else if (mode !== 'avb') args.push('--capture', FIFO);
-    return cpShowUi(args);
+    return args;
 }
 
-/* CarPlay's plan arguments with the ShowUI URL's form and the safe area
- * the cards ask for (carplay_patch.js cardWant): the map alone while the
- * turn card shows (--showui map), so the phone draws no turn card of its own
- * beside ours; the phone's own turn card for the turn card's phone and
- * phone-compact, each with its safe area from the top of the map
- * (PHONE_SAFE, PHONE_COMPACT_SAFE);
- * else the URL with the arrival-time card; while the phone card test is on,
- * its form and safe area instead. */
-function cpShowUi(args) {
-    return require('./carplay_patch.js').withCard(args);
-}
-
-/* Android Auto's: aapd.conf, the coding and the owner's density and
- * turn-card setting. */
+/* Android Auto's: aapd.conf and the owner's density and turn-card
+ * setting. */
 function aaPlanArgs() {
-    return ['--conf', AAPD_CONF, '--coding', CODING, '--dpi', String(aaDensity()), '--card', aaCard()];
+    return ['--conf', AAPD_CONF, '--dpi', String(aaDensity()), '--card', aaCard()];
 }
 
 /* t's main PID now (0 when none) and what its memory holds at the plan's
@@ -2001,21 +1980,9 @@ function memOf(t, cb, planText) {
 /* Whether the running process (pid, its memory mem) runs t's enabled patch:
  * the plan's bytes at every site and, for aapd, the start that armed it with
  * the copy of aapd.conf the record names (a density or turn-card change
- * plans a new copy). carplay with the view areas test, wanted or running,
- * needs the start's plan too: that line changes no byte. */
+ * plans a new copy). */
 function runsPatch(t, pid, mem) {
-    return mem === 'patched' && (t !== AA && !inmem.planViewAreas(t.name) && !inmem.runsViewAreas(pid) || inmem.runsCurrent(t.name, pid, mem) === true);
-}
-
-/* Whether carplay (pid, its memory mem) runs the plan but for the ShowUI
- * URL, in its other form: it started before a turn card change planned the
- * patch again (cardSync) and was not restarted for it (an install, or
- * patchd may not restart it). It runs the patch, and asks the phone for the
- * planned URL from its next start. */
-function runsOtherUrl(t, pid, mem) {
-    if (t !== CP || mem !== 'mixed' || !(pid > 0)) return false;
-    var other = require('./carplay_patch.js').otherShowUiPlan(readText(inmem.paths('carplay').plan));
-    return !!other && inmem.memState('carplay', pid, other) === 'patched';
+    return mem === 'patched' && (t !== AA || inmem.runsCurrent(t.name, pid, mem) === true);
 }
 
 /* Boot recovery's decision for this boot, run now (recovery.js _decide):
@@ -2088,7 +2055,7 @@ function inmemApply(t, args, noRestart, done, run, preSt) {
         });
     });
     function plan(before, drec) {
-        var prior = inmem.readRecord(t.name), priorPlan = t === CP && prior && prior.planSha256 ? readText(inmem.paths('carplay').plan) : null;
+        var prior = inmem.readRecord(t.name);
         inmem.makePlan(t.name, args, tmo(60000), function (pErr, rec) {
             if (pErr) {
                 if (pErr.refused) { inmem.disarm(t.name); try { inmem.remove(t.name); } catch (e) {} done(null, null, null, pErr.refused); return; }
@@ -2102,14 +2069,6 @@ function inmemApply(t, args, noRestart, done, run, preSt) {
                     var a = require('./carplay_patch.js').againstPlan(before, fs.readFileSync(TARGET), fs.readFileSync(inmem.paths('carplay').plan, 'utf8'));
                     ran = !a.err && a.onlyPlan && a.same;
                 } catch (e) {}
-            }
-            /* A patch that ran healthy here, planned again for the same file
-             * with the other ShowUI URL (a turn card change): the URL the
-             * phone is asked for, which nothing in carplay checks, is all
-             * that differs, so it stays proven. */
-            if (t === CP && !ran && rec.coding !== 'unreadable' && priorPlan && prior.enabled === true && prior.proven === true && prior.trial !== true &&
-                prior.sha256 === rec.sha256 && prior.ino === rec.ino && prior.mtime === rec.mtime) {
-                try { ran = require('./carplay_patch.js').onlyShowUiDiffers(priorPlan, fs.readFileSync(inmem.paths('carplay').plan, 'utf8')); } catch (e) {}
             }
             if (ran && !rec.proven && rec.trial) { try { rec = inmem.update(t.name, { proven: true, trial: false }); } catch (e) {} }
             log(t.name + ': in-memory patch planned (' + rec.edits.join(', ') + '), ' + (rec.proven ? 'proven' : rec.trial ? 'on trial' : 'unproven'));
@@ -2153,26 +2112,15 @@ function inmemRevert(t, noRestart, removal, done, run) {
 }
 
 /* What t runs against what is wanted (action): nothing to do, a restart
- * where allowed (restartBlocked), else pending until the next start.
- * carplay running the plan but for the ShowUI URL (runsOtherUrl) is
- * restarted where allowed too, so the phone gets the new URL at once; else
- * it keeps running the patch, the URL comes with its next start, and
- * nothing is pending. */
+ * where allowed (restartBlocked), else pending until the next start. */
 function activate(t, action, noRestart, done, planText, keepPending, run) {
     memOf(t, function (pid, mem) {
-        var otherUrl = action === 'apply' && runsOtherUrl(t, pid, mem);
-        if (action === 'apply' ? runsPatch(t, pid, mem) || (otherUrl && noRestart) : mem === 'stock' || !pid) {
+        if (action === 'apply' ? runsPatch(t, pid, mem) : mem === 'stock' || !pid) {
             if (!keepPending) unlinkQuiet(t.pending);
             done(null, null, null);
             return;
         }
         (noRestart ? function (cb) { cb('installing'); } : function (cb) { restartBlocked(t, cb); })(function (blocked) {
-            if (blocked && otherUrl) {
-                log(t.name + ' not restarted (' + blocked + '); it asks the phone for the new ShowUI URL from its next start');
-                if (!keepPending) unlinkQuiet(t.pending);
-                done(null, null, null);
-                return;
-            }
             if (blocked) {
                 log(t.name + ' not restarted (' + blocked + '); ' + t.reasons[action]);
                 writePending(t, action, run);
@@ -2257,7 +2205,7 @@ function inmemHook(which, cb) {
          * as carplay keep the install from planning; an earlier patch of
          * ours still goes back to stock (Remove patch semantics: nothing
          * else is written), and a plan made for another coding goes. */
-        var cc = codingConflict(st.coding === null ? null : [null, String(st.coding)]), conflict = cc || foreignStart(CP);
+        var cc = codingConflict(st.coding), conflict = cc || foreignStart(CP);
         if (cc) dropPlan(CP, cc);
         if (conflict) {
             if (!ours || st.foreign || !st.restorable) { out(0, 'carplay left as it is: ' + conflict, conflict); return; }
@@ -2268,11 +2216,10 @@ function inmemHook(which, cb) {
             return;
         }
         /* An install plans the user's own choices again (the arguments an
-         * enabled plan was made with, with the ShowUI URL and safe area the
-         * cards ask for now), with this version's edits. Any build whose
-         * sites the patcher finds and verifies is planned, on trial until it
-         * ran healthy on this car. */
-        var keep = rec && rec.enabled === true && Array.isArray(rec.args) && rec.args.length ? cpShowUi(rec.args) : null;
+         * enabled plan was made with), with this version's edits. Any build
+         * whose sites the patcher finds and verifies is planned, on trial
+         * until it ran healthy on this car. */
+        var keep = rec && rec.enabled === true && Array.isArray(rec.args) && rec.args.length ? rec.args : null;
         inmemApply(CP, keep || planArgs('high', 'avb'), true, function (err, roErr, activation, conflict2, why) {
             if (roErr) log('WARNING: ' + roErr.message + ' — the next head-unit start mounts / read-only again');
             if (conflict2) { out(0, 'carplay left as it is: ' + conflict2, conflict2); return; }
@@ -2364,7 +2311,7 @@ function aaHook(which, cb) {
          * still goes back to stock. Any other build is planned, on trial
          * until it ran healthy on this car. */
         var conflict = st.conflict && !aaRetryable(st.conflict) ? st.conflict : null;
-        var acc = codingConflict(st.coding === null ? null : [null, String(st.coding)]);
+        var acc = codingConflict(st.coding);
         if (acc) dropPlan(AA, acc);
         if (conflict) {
             if (!ours || st.foreign || !st.restorable) { out(0, 'aapd left as it is: ' + conflict, conflict); return; }
@@ -2569,7 +2516,6 @@ function operate(target, label, fn) {
             var why = 'another change to / is running; try again';
             log(label + ': ' + why);
             if (target === 'aa') { aaError = why; status(null, { state: 'error', reason: why }); } else status({ state: 'error', reason: why });
-            cardSync();
             quitWhenIdle();
             return;
         }
@@ -2591,106 +2537,9 @@ function operate(target, label, fn) {
                 if (target === 'aa') status(null, activation ? { aapd: activation } : null, { fresh: true });
                 else status(activation ? { carplay: activation } : {}, null, { fresh: true });
             }
-            cardSync();
             quitWhenIdle();
         });
     });
-}
-
-/* {"cmd":"turn-card"}: the app's turn card changed (the render keeps it);
- * {"cmd":"phone-card"}: the phone card test changed. CarPlay's patch in
- * memory follows them: planned again when its ShowUI URL's form or safe
- * area is not what the cards ask for (cpShowUi), and carplay restarted where
- * patchd may (activate), as CarPlay's Patch button does, so the phone gets
- * the new URL at once; elsewhere carplay runs the patch as before and asks
- * for the new URL from its next start (runsOtherUrl, which tells the turn
- * card's two forms apart only: after a phone card test's plan, the change
- * waits for that start). A patch that is off, waits for a plan or does not
- * describe carplay as it is now is left alone: its next plan reads the
- * cards. Taken while an operation runs too: done once it ends. */
-var cardAsked = false;
-function cardSync() {
-    if (!cardAsked || busy || quitting || rebooting) return;
-    cardAsked = false;
-    var rec = inmem.current('carplay'), p = require('./carplay_patch.js');
-    if (!rec || !Array.isArray(rec.args)) return;
-    var want = p.cardWant();
-    if (p.cardIs(rec.args, want)) return;
-    log('cards changed: CarPlay\'s patch is planned again, ShowUI asking the phone for ' +
-        (want.showui === 'map' ? 'the map alone' : want.showui === 'phone' ? 'its own turn card at the top' : 'the arrival-time card') +
-        (want.safe ? ', safe area ' + want.safe : '') + (want.viewareas ? ', with the view areas test' : ''));
-    operate('carplay', 'applying', function (cb) {
-        inmemApply(CP, p.withCard(rec.args, want), false, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
-    });
-}
-
-/* A turn card change ends the phone card test: the app's choice is the one
- * that counts from then on. */
-function endPhoneCardTest() {
-    var p = require('./carplay_patch.js');
-    if (p.phoneCard() === 'off') return;
-    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = off\n'); log('phone card test: off (the turn card changed)'); } catch (e) {
-        log('phone card test: not ended (' + e.message + ')');
-    }
-}
-
-/* {"cmd":"view-area","value":N[,"url":name]}: the view areas test's area, 0
- * (the plan's own) to the number of VIEWAREA_SAFES, and the ShowUI URL of
- * that name (VIEWAREA_URLS), if any, written by rename to VIEWAREA_FILE
- * for libwocpatch.so in carplay, which asks Cinemo for it each time the file
- * is written (while the phone card test is areas and CarPlay runs its
- * plan). The folder is the preload's: no file is written without it. */
-function viewAreaCmd(msg, sock) {
-    var p = require('./carplay_patch.js'), v = msg.value;
-    if (typeof v !== 'number' || v !== Math.floor(v) || v < 0 || v > p.VIEWAREA_SAFES.length) {
-        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'value must be 0 to ' + p.VIEWAREA_SAFES.length });
-        return;
-    }
-    var url = msg.url === undefined || msg.url === null ? null : msg.url;
-    if (url !== null && !Object.prototype.hasOwnProperty.call(p.VIEWAREA_URLS, url)) {
-        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'url must be ' + Object.keys(p.VIEWAREA_URLS).join(', ') });
-        return;
-    }
-    var tmp = p.VIEWAREA_FILE + '.tmp';
-    try {
-        if (!fs.existsSync(path.dirname(p.VIEWAREA_FILE))) throw new Error('no ' + path.dirname(p.VIEWAREA_FILE) + ': CarPlay runs no plan');
-        fs.writeFileSync(tmp, v + (url ? ' ' + p.VIEWAREA_URLS[url] : '') + '\n', { mode: 0o644 });
-        fs.chmodSync(tmp, 0o644);
-        fs.renameSync(tmp, p.VIEWAREA_FILE);
-    } catch (e) {
-        try { fs.unlinkSync(tmp); } catch (e2) {}
-        reply(sock, { ev: 'view-area-reply', ok: false, reason: 'not written: ' + e.message });
-        return;
-    }
-    log('view areas test: area ' + v + (url ? ', ShowUI ' + url : '') + (p.phoneCard() === 'areas' ? '' : ' (the phone card test is not areas: CarPlay does not read it)'));
-    reply(sock, { ev: 'view-area-reply', ok: true, value: v, url: url });
-}
-
-/* {"cmd":"phone-card","value":...[,"safe":...]}: the phone card test's
- * choice saved (carplay_patch.js PHONE_CARD_STATE, saveFile), then CarPlay's
- * patch follows it (cardSync). A safe area goes with top only, and only one
- * phoneCardSafeNorm takes. The reply follows the write. */
-function phoneCardCmd(msg, sock) {
-    var p = require('./carplay_patch.js'), v = msg.value, safe = null;
-    if (v !== 'off' && v !== 'top' && v !== 'tall' && v !== 'areas') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be off, top, tall or areas' }); return; }
-    if (msg.safe !== undefined && msg.safe !== null) {
-        if (v !== 'top') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'safe goes with top only' }); return; }
-        safe = p.phoneCardSafeNorm(msg.safe);
-        if (!safe) {
-            reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'safe must be WxH+X+Y inside the 1088x480 frame, each side at least ' + p.PHONE_SAFE_MIN });
-            return;
-        }
-    }
-    try { saveFile(p.PHONE_CARD_STATE, 'phone_card = ' + v + '\n' + (safe ? 'phone_card_safe = ' + safe + '\n' : '')); } catch (e) {
-        try { fs.unlinkSync(p.PHONE_CARD_STATE + '.tmp'); } catch (e2) {}
-        reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'not saved: ' + e.message });
-        return;
-    }
-    log('phone card test: ' + v + (safe ? ', safe area ' + safe : ''));
-    reply(sock, { ev: 'phone-card-reply', ok: true, value: v, safe: safe });
-    cardAsked = true;
-    cardSync();
-    status();
 }
 
 /* The captured carplay and AVB lines (markers flagged), dlt-receive's
@@ -2716,10 +2565,29 @@ function logsReply(sock) {
     });
 }
 
-/* LOGS_SOCK: one {"cmd":"logs"} a connection, answered and closed; nothing
- * else is read from it, and its clients get no other message. The reply is
- * the rings alone (logsRings), at once: Save logs reads the patches' state
- * itself. */
+/* The kombi-net collection under way (logs_extra.js kombiNet's abort), or
+ * null. */
+var kombiAbort = null;
+var KOMBI_SOCK_MS = 40000;
+
+function kombiNetReply(sock) {
+    function answer(text) { reply(sock, { ev: 'kombi-net', text: text }); sock.end(); }
+    if (quitting) return answer('(patchd is stopping)\n');
+    if (kombiAbort) return answer('(another collection is under way)\n');
+    sock.setTimeout(KOMBI_SOCK_MS);
+    var abort = require('./logs_extra.js').kombiNet(function (text) {
+        if (kombiAbort === abort) kombiAbort = null;
+        if (text !== null) answer(text);
+        else if (quitting) answer('(patchd is stopping)\n');
+    });
+    kombiAbort = abort;
+    sock.on('close', function () { if (kombiAbort === abort) { kombiAbort = null; abort(); } });
+}
+
+/* LOGS_SOCK: one {"cmd":"logs"} or {"cmd":"kombi-net"} a connection,
+ * answered and closed; nothing else is read from it, and its clients get no
+ * other message. The logs reply is the rings alone (logsRings), at once:
+ * Save logs reads the patches' state itself. */
 function acceptLogs(sock) {
     var buf = '', asked = false;
     sock.setEncoding('utf8');
@@ -2732,6 +2600,7 @@ function acceptLogs(sock) {
         var msg = null;
         try { msg = JSON.parse(buf.slice(0, i)); } catch (e) { /* not a request */ }
         asked = true;
+        if (msg && msg.cmd === 'kombi-net') return kombiNetReply(sock);
         if (!msg || msg.cmd !== 'logs') { sock.destroy(); return; }
         reply(sock, logsRings());
         sock.end();
@@ -2803,13 +2672,6 @@ function handle(line, sock) {
     /* The driver profile and its own settings: not operations on carplay either. */
     if (msg.cmd === 'profile' || msg.cmd === 'profile-own') { profileCmd(msg, sock); return; }
     if (msg.cmd === 'reboot') { rebootCmd(sock); return; }
-    /* The turn card changed: CarPlay's patch follows it, now or once the
-     * operation running ends. */
-    if (msg.cmd === 'turn-card') { endPhoneCardTest(); cardAsked = true; cardSync(); return; }
-    /* The phone card test: saved, then CarPlay's patch follows it. */
-    if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
-    /* The view areas test: the area, read by carplay, no operation. */
-    if (msg.cmd === 'view-area') { viewAreaCmd(msg, sock); return; }
 
     /* A command not taken changes no state: only the asker hears why. */
     function refuse(why) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: why }); }
@@ -2848,14 +2710,13 @@ function handle(line, sock) {
          * next apply. */
         busy = 'aa';
         readAaState(function (aa) {
-            function idle() { busy = null; status(); cardSync(); quitWhenIdle(); }
+            function idle() { busy = null; status(); quitWhenIdle(); }
             if (aa.conflict && !aaRetryable(aa.conflict)) { refuse(aa.conflict); idle(); return; }
             lastDensityAt = now;
             try { saveFile(density ? AA_DPI_FILE : AA_CARD_FILE, v + '\n'); } catch (e) {
                 aaError = 'saving the choice failed: ' + e.message;
                 busy = null;
                 status(null, { state: 'error', reason: aaError });
-                cardSync();
                 quitWhenIdle();
                 return;
             }

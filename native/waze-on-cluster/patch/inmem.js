@@ -401,7 +401,7 @@ function arm(name, opts) {
             if (process.getuid && process.getuid() === 0) fs.chownSync(p.result, ids.uid, ids.gid);
         }
         writeWhole(p.env, 'LD_PRELOAD=' + (pre ? pre + ' ' : '') + LIB + '\nWOC_PATCH_PLAN=' + p.runPlan + '\nWOC_PATCH_RESULT=' + p.result +
-            '\nWOC_PATCH_ID=' + patchId(rec) + '\n' + (planViewAreas(name) ? 'WOC_VIEWAREAS=1\n' : ''), 0o644, false);
+            '\nWOC_PATCH_ID=' + patchId(rec) + '\n', 0o644, false);
         try { fs.unlinkSync(p.armError); } catch (e) {}
         return { armed: true };
     } catch (e) {
@@ -429,16 +429,6 @@ function runningId(pid) {
     return m ? m[1] : null;
 }
 
-/* The view areas test: whether the service's plan has a viewareas line,
- * and whether the process pid was started with one (the env file says so,
- * WOC_VIEWAREAS=1). That line changes no byte, so a plan that adds or drops
- * it reads patched either way: the start's plan tells them apart. */
-function planViewAreas(name) { return /^viewareas /m.test(readOr(paths(name).plan, 'utf8') || ''); }
-function runsViewAreas(pid) {
-    var env = readOr(path.join(PROC, String(pid), 'environ'), 'latin1');
-    return env !== null && /(?:^|\0)WOC_VIEWAREAS=1(?:\0|$)/.test(env);
-}
-
 /* Whether the process pid runs the record's patch: its memory holds the
  * plan at every site and it was started with the record's plan and copies.
  * Reuses a pre-read memState when given. null when that cannot be read. */
@@ -457,10 +447,10 @@ function result(name) {
     return r && r.v === 1 ? r : null;
 }
 
-/* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]]),
- * view areas test ({uuid, file, safes}, or null) and build-id, or { err }. */
+/* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]])
+ * and build-id, or { err }. */
 function parsePlan(text) {
-    var lines = text.split('\n'), edits = [], redirects = [], viewareas = null, id = null, ended = false;
+    var lines = text.split('\n'), edits = [], redirects = [], id = null, ended = false;
     if (lines.pop() !== '' || lines[0] !== 'wocplan 1') return { err: 'not a version 1 plan' };
     for (var i = 1; i < lines.length; i++) {
         var f = lines[i].split(' ');
@@ -468,11 +458,10 @@ function parsePlan(text) {
         if (f[0] === 'build-id' && f.length === 2) id = f[1];
         else if (f[0] === 'edit' && f.length === 5) edits.push({ name: f[1], va: parseInt(f[2], 16), stock: Buffer.from(f[3], 'hex'), patched: Buffer.from(f[4], 'hex') });
         else if (f[0] === 'redirect' && f.length === 3 && f[1][0] === '/' && f[2][0] === '/') redirects.push([f[1], f[2]]);
-        else if (f[0] === 'viewareas' && f.length >= 4 && f.length <= 6 && !viewareas && f[2][0] === '/') viewareas = { uuid: f[1], file: f[2], safes: f.slice(3) };
         else if (f[0] === 'end' && f.length === 2 && Number(f[1]) === edits.length) ended = true;
         else return { err: 'bad line ' + (i + 1) };
     }
-    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects, viewareas: viewareas } : { err: 'cut short' };
+    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects } : { err: 'cut short' };
 }
 
 /* Parses `systemctl show` properties for one unit into run identity and state. */
@@ -540,6 +529,6 @@ function memState(name, pid, planText) {
 module.exports = {
     TARGETS: TARGETS, paths: paths, readRecord: readRecord, current: current, kind: kind, describes: describes, update: update,
     makePlan: makePlan, refusal: refusal, refusalConflict: refusalConflict, armError: armError, adopt: adopt, planFailed: planFailed, buildOf: buildOf, disable: disable, remove: remove, arm: arm, armed: armed, disarm: disarm, result: result, memState: memState,
-    patchId: patchId, runningId: runningId, runsCurrent: runsCurrent, planViewAreas: planViewAreas, runsViewAreas: runsViewAreas, parsePlan: parsePlan, parseShow: parseShow,
+    patchId: patchId, runningId: runningId, runsCurrent: runsCurrent, parsePlan: parsePlan, parseShow: parseShow,
     LIB: LIB, RUN_DIR: RUN_DIR,
 };

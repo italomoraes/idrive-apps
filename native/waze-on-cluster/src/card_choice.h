@@ -3,11 +3,10 @@
  * the navigation's (guidance_link.h) otherwise.
  *
  * The app ends its example itself after 10 s ({"cmd":"maneuver","kind":
- * "none"}), but from a timer of its page: with CarPlay full screen on the
- * CID the page is in the background, the end does not come until the page
- * is shown again, and the example stood over the navigation's manoeuvres
- * for a whole drive (2026-11-21). So an example ends here too, kExampleMs
- * after it came, whatever the app sends. */
+ * "none"}), but from a timer of its page, which does not fire while the
+ * page is in the background (CarPlay full screen on the CID). So an
+ * example ends here too, kExampleMs after it came, whatever the app
+ * sends. */
 #ifndef WOC_CARD_CHOICE_H
 #define WOC_CARD_CHOICE_H
 

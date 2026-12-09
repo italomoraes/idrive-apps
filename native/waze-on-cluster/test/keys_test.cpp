@@ -3,10 +3,9 @@
  * shipped waze-on-cluster.conf with only the defined keys (no extra_keys),
  * and every key the program reads by name defined. A key the conf sets but
  * the program does not define stops it before its first log line, so the
- * service restarts until the Store puts the version before back (as an
- * early build of the turn card did, with its guidance key); a key read but
- * not defined is always empty. Run from the tool's directory: it reads
- * waze-on-cluster.conf and src/. */
+ * service restarts until the Store puts the version before back; a key
+ * read but not defined is always empty. Run from the tool's directory: it
+ * reads waze-on-cluster.conf and src/. */
 #include <dirent.h>
 
 #include <cstdio>
@@ -48,10 +47,12 @@ int main()
     const bool loads = shipped.load("waze-on-cluster.conf", &err);
     ok("the shipped waze-on-cluster.conf loads with the defined keys" + (loads ? std::string() : ": " + err), loads);
     ok("guidance is on as shipped", shipped.num("guidance") == 1);
+    ok("the turn card at the top as shipped", shipped.str("turn_card") == "top");
 
     cld::Config defaults;
     define_keys(&defaults);
     ok("guidance is on by default", defaults.num("guidance") == 1);
+    ok("the turn card at the top by default", defaults.str("turn_card") == "top");
     std::string bad;
     ok("an undefined key is still refused", !defaults.set_pair("no_such_key=1", &bad) && !bad.empty());
 
