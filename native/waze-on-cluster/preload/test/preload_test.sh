@@ -133,9 +133,102 @@ ifs_id=$(readelf -n "$IFS_BIN" | sed -n 's/.*Build ID: *\([0-9a-f]*\).*/\1/p')
 out=$(WOC_PATCH_PLAN=$W/p12 WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$IFS_BIN" "$W/from" 2> "$W/err")
 [ "$out" = "ifstream the copy" ] && grep -q '"applied":true' "$W/result" && ok "redirect: std::ifstream reads the copy" || bad "ifstream: '$out' $(cat "$W/err" "$W/result")"
 
-# Only the linker's own symbols (_init, _fini, the section bounds) and the
-# open functions the redirects take.
+# The view areas test (va.c, fakesdk.c), on with the file next to the
+# result, its name with .viewareas for .result: CarPlay's object made
+# through the library; its info's cluster display advertised with the extra
+# areas, put back afterwards; the index written after the start asked for
+# again until the session takes it (the fake refuses the first call, as
+# Cinemo does without a session).
+VA_BIN=$(dirname "$BIN")/va
+va_id=$(readelf -n "$VA_BIN" | sed -n 's/.*Build ID: *\([0-9a-f]*\).*/\1/p')
+CL=dd44b566-fa53-4893-b573-b6344b262958
+MAIN="info 13997179-6b5c-4b0c-b182-4de0b4b3ff43 1 1920x720+0+0:0"
+{ echo "wocplan 1"; echo "build-id $va_id"; echo "edit header 0 7f454c46 7f454c46"; echo "end 1"; } > "$W/vplan"
+{ echo "wocplan 1"; echo "build-id 0000000000000000000000000000000000000000"; echo "edit header 0 7f454c46 7f454c46"; echo "end 1"; } > "$W/vother"
+va_conf() {   # va_conf [line]: the test's file with that line, or none
+    rm -f "$W/carplay.viewareas"
+    [ -z "${1:-}" ] || printf '%s\n' "$1" > "$W/carplay.viewareas"
+}
+va_run() {   # va_run <index[ url]>|- [show] [plan] -> va's stdout; stderr in $W/err
+    : > "$W/carplay.result"
+    WOC_PATCH_PLAN=${3:-$W/vplan} WOC_PATCH_RESULT=$W/carplay.result LD_PRELOAD=$LIB "$VA_BIN" "$1" "$W/va.ctl" ${2:-} 2> "$W/err"
+}
+va_conf "viewareas $CL $W/va.ctl 504x440+286+0 400x328+338+0"
+rm -f "$W/va.ctl"
+out=$(va_run 2)
+[ "$out" = "$MAIN
+info $CL 3 1088x480+0+0/8x368+534+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
+set 0, after: 1 own
+update $CL 0 2 adjacent 0 1" ] && grep -q '"applied":true' "$W/carplay.result" \
+    && ok "view areas: three advertised on the cluster, its own put back, area 2 asked for" || bad "view areas: '$out' $(cat "$W/err")"
+grep -q "view areas test on: 2 more on $CL, asked for by $W/va.ctl" "$W/err" && grep -q "UpdateViewArea($CL, 0, 2) 13" "$W/err" && grep -q "UpdateViewArea($CL, 0, 2) 0" "$W/err" \
+    && grep -q 'own 1088x480+0+0, safe 8x368+534+72 flag 1' "$W/err" \
+    && ok "view areas: refused without a session, asked again; stderr says so" || bad "view areas stderr: $(cat "$W/err")"
+# The address test: a URL after the area goes to the phone with ShowUI on
+# the cluster, then ForceKeyframe, each call logged before it is made;
+# CarPlay's own ShowUI goes straight to Cinemo, not through the preload; a
+# file whose URL is not maps: is refused whole.
+PHONE_URL='maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned'
+rm -f "$W/va.ctl"
+out=$(va_run "1 $PHONE_URL" show)
+[ "$out" = "$MAIN
+info $CL 3 1088x480+0+0/8x368+534+72:1:1 1088x480+0+0/504x440+286+0:1:1 1088x480+0+0/400x328+338+0:1:1
+set 0, after: 1 own
+showui maps:/car/instrumentcluster/map $CL
+update $CL 0 1 adjacent 0 2
+showui $PHONE_URL $CL
+keyframe $CL" ] && ! grep -q 'ShowUI(maps:/car/instrumentcluster/map' "$W/err" \
+    && [ "$(grep -o 'calling [A-Za-z]*\|[A-Za-z]*(dd44[^)]*) 0\|[A-Za-z]*(maps:[^)]*) 0' "$W/err" | sed 's/(.*//' | tr '\n' ' ')" = "calling UpdateViewArea UpdateViewArea calling ShowUI ShowUI calling ForceKeyframe ForceKeyframe " ] \
+    && ok "view areas: the area, then the URL with ShowUI and ForceKeyframe on the cluster, each logged first; CarPlay's own ShowUI not taken" || bad "view areas URL: '$out' $(cat "$W/err")"
+rm -f "$W/va.ctl"
+out=$(va_run "1 http://x" show)
+! echo "$out" | grep -q '^update\|^showui http' && grep -q 'holds no area 0 to 2' "$W/err" \
+    && ok "view areas: a URL that is not maps: refuses the file" || bad "bad URL: '$out' $(cat "$W/err")"
+# The index left from an earlier carplay is not asked for again; one
+# written after the start is.
+printf '2\n' > "$W/va.ctl"; touch -d '2020-01-01 00:00:00' "$W/va.ctl"
+out=$(va_run -)
+! echo "$out" | grep -q '^update' && ! grep -q 'calling UpdateViewArea' "$W/err" \
+    && ok "view areas: an index written before the start is not asked for" || bad "stale index: '$out' $(cat "$W/err")"
+printf '2\n' > "$W/va.ctl"; touch -d '2020-01-01 00:00:00' "$W/va.ctl"
+out=$(va_run 1)
+echo "$out" | grep -q "^update $CL 0 1 adjacent 0 2\$" && ! echo "$out" | grep -q "^update $CL 0 2 " \
+    && ok "view areas: an index written after the start, over an earlier one, is asked for" || bad "fresh index: '$out' $(cat "$W/err")"
+# Off: no file, a file that is not whole, a plan for another program, a
+# result file not named <name>.result.
+va_conf
+out=$(va_run 1)
+[ "$out" = "$MAIN
+info $CL 1 1088x480+0+0/8x368+534+72:1:1
+set 0, after: 1 own" ] && ! grep -q 'view areas' "$W/err" && grep -q '"applied":true' "$W/carplay.result" \
+    && ok "view areas: none without the file, the object as the SDK made it, the plan applied" || bad "no view areas: '$out' $(cat "$W/err")"
+off=0
+for line in "viewareas $CL $W/va.ctl 0x440+286+0" "viewareas $CL va.ctl 504x440+286+0" "viewareas $CL $W/va.ctl" \
+    "viewareas $CL $W/va.ctl 1x1+0+0 1x1+0+0 1x1+0+0 1x1+0+0" "view $CL $W/va.ctl 504x440+286+0" "viewareas $CL $W/va.ctl 504x440+286+0
+viewareas $CL $W/va.ctl 504x440+286+0"; do
+    va_conf "$line"
+    out=$(va_run 1)
+    echo "$out" | grep -q "info $CL 1 " && grep -q "view areas test off: $W/carplay.viewareas: " "$W/err" && ! grep -q 'test on' "$W/err" \
+        && grep -q '"applied":true' "$W/carplay.result" || { off=1; bad "file '$line': '$out' $(cat "$W/err")"; }
+done
+[ $off -eq 0 ] && ok "view areas: a file that is not whole (a bad safe area, a relative file, none or too many areas, another kind, two lines) leaves the test off, the plan applied"
+va_conf "viewareas 11111111-0000-0000-0000-000000000000 $W/va.ctl 504x440+286+0"
+out=$(va_run 1)
+echo "$out" | grep -q "info $CL 1 " && grep -q 'no display 11111111' "$W/err" && ok "view areas: another display's uuid: the info as it is" || bad "other uuid: '$out' $(cat "$W/err")"
+va_conf "viewareas $CL $W/va.ctl 504x440+286+0"
+out=$(va_run 1 "" "$W/vother")
+echo "$out" | grep -q "info $CL 1 " && ! grep -q 'view areas' "$W/err" && [ ! -s "$W/carplay.result" ] \
+    && ok "view areas: a plan for another program: no test" || bad "other program: '$out' $(cat "$W/err")"
+: > "$W/result"
+out=$(WOC_PATCH_PLAN=$W/vplan WOC_PATCH_RESULT=$W/result LD_PRELOAD=$LIB "$VA_BIN" 1 "$W/va.ctl" 2> "$W/err")
+echo "$out" | grep -q "info $CL 1 " && ! grep -q 'view areas' "$W/err" && grep -q '"applied":true' "$W/result" \
+    && ok "view areas: a result file not named <name>.result: no test" || bad "result name: '$out' $(cat "$W/err")"
+va_conf
+
+# Only the linker's own symbols (_init, _fini, the section bounds), the
+# open functions the redirects take and the view areas test's
+# CinemoCreateCarPlay.
 OPENS='open|open64|openat|openat64|__open_2|__open64_2|__openat_2|__openat64_2|fopen|fopen64|freopen|freopen64'
-nm -D --defined-only "$LIB" | grep -v -E " (__bss_start|_edata|_end|_init|_fini|$OPENS)\$" | grep -q . && bad "exports: $(nm -D --defined-only "$LIB")" || ok "exports the open functions only"
+nm -D --defined-only "$LIB" | grep -v -E " (__bss_start|_edata|_end|_init|_fini|CinemoCreateCarPlay|$OPENS)\$" | grep -q . && bad "exports: $(nm -D --defined-only "$LIB")" || ok "exports the open functions and CinemoCreateCarPlay only"
 [ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($OPENS)\$")" -eq 12 ] && ok "exports each open function" || bad "open functions: $(nm -D --defined-only "$LIB")"
 [ $fails -eq 0 ] && echo "preload_test: all passed" || { echo "preload_test: $fails failed"; exit 1; }

@@ -139,6 +139,11 @@
       "mode": "0644"
     },
     {
+      "path": "view_areas.js",
+      "from": "patch/view_areas.js",
+      "mode": "0644"
+    },
+    {
       "path": "head_unit.js",
       "from": "patch/head_unit.js",
       "mode": "0644"

@@ -57,8 +57,16 @@
  * file the boot step created for the service's user; never created here) and
  * to stderr, the journal.
  *
+ * The view areas test (a test of this fork's, off unless patchd turned it
+ * on this boot; PATCH.md "The view areas test"): once every edit is
+ * applied, and only then, a file next to the result file, its name with
+ * .viewareas for .result, may ask carplay for more than one view area on
+ * the cluster (below, "the view areas test"). For it the library exports
+ * CinemoCreateCarPlay too, which, without that file or in a process the
+ * plan was not applied to, goes to the program's own unchanged.
+ *
  * Built with the unit's toolchain (gcc 7.5, glibc 2.27). Exports the open
- * functions above and nothing else.
+ * functions above and CinemoCreateCarPlay, and nothing else.
  */
 #define _GNU_SOURCE
 #include <dirent.h>
@@ -67,12 +75,14 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <link.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define PLAN_MAX (32 * 1024)
@@ -83,6 +93,8 @@
 #define PAGES_MAX (EDITS_MAX * 2)
 #define REDIRECTS_MAX 4
 #define PATH_MAX_ 128
+#define VA_EXTRA_MAX 3
+#define UUID_MAX_ 48
 
 struct redirect {
     char from[PATH_MAX_];
@@ -574,6 +586,280 @@ INTERPOSERS(DEFINE)
 #define RESOLVE(kind, fn, sym) next(&real_##fn, sym);
 static void resolve_all(void) { INTERPOSERS(RESOLVE) }
 
+/* ---- the view areas test ------------------------------------------------ */
+
+/* A test of this fork's (PATCH.md "The view areas test"), off unless patchd
+ * turned it on this boot. With the file <result>.viewareas there when
+ * carplay starts, and every edit of its plan applied, holding one line
+ *
+ *   viewareas <uuid> <file> <WxH+X+Y> ...      (1 to VA_EXTRA_MAX safe areas)
+ *
+ * CarPlay advertises more than one view area on the display <uuid> (the
+ * cluster), each with its own safe area, and switches between them while it
+ * runs, as the file <file> asks (one line, the area's index; 0 is the area
+ * CarPlay itself advertises, the plan's). A file that is not whole leaves
+ * the test off, said on stderr; the plan is applied as ever. Only in
+ * carplay: the program's CinemoCreateCarPlay (Cinemo's SDK) is taken here,
+ * and the object it makes gets a copy of its table of methods with one of
+ * them ours:
+ *
+ *   - SetInitialInfoResponse(info) (slot VT_SET_INFO): the info CarPlay hands
+ *     Cinemo, which copies it before it returns. Its display <uuid> gets the
+ *     view areas [its own, then one per safe area of the file], each the
+ *     same frame as its own and the flags of its own; then Cinemo's own,
+ *     and the display's areas put back as they were.
+ *   - UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
+ *     indexes) (slot VT_UPDATE_VIEW_AREA) is Cinemo's own, called by a
+ *     thread that reads <file> every 300 ms and asks for the area again
+ *     each time the file is written after carplay started (a file left from
+ *     an earlier start is not asked for), with every other area advertised
+ *     as adjacent. The phone ended the session on an empty list. NmeCarPlay's
+ *     updateViewArea message reads that many indexes from that list
+ *     (0x93158): with only the first four passed, whatever the registers
+ *     held made carplay crash or hang.
+ *
+ * The layout of the info (CarPlay 22.28.3 with NmeCarPlay r15): displays at
+ * +0x38 (count +0x40), 0x70 bytes each; in a display the uuid at +0x28, the
+ * view areas at +0x40 (count +0x48), 32 bytes each: width, height, x, y,
+ * the safe area (NULL: the view area itself), a byte. */
+#define VT_FORCE_KEYFRAME (0x38 / 8)
+#define VT_SHOW_UI (0x58 / 8)
+#define VT_SET_INFO (0xb0 / 8)
+#define VT_UPDATE_VIEW_AREA (0xf8 / 8)
+#define VT_COPY 96                      /* slots copied; ICinemoCarPlay has fewer */
+#define VA_URL_MAX 160
+
+/* A safe area as CarPlay's info carries it to Cinemo (NmeCarPlay r15):
+ * width, height, x, y, then a flag the library copies as it is. */
+struct va_safe { uint32_t w, h, x, y, flag; };
+struct va_area { uint32_t w, h, x, y; struct va_safe *safe; unsigned char flags; unsigned char pad[7]; };
+
+static char va_uuid[UUID_MAX_];
+static char va_ctl[PATH_MAX_];
+static struct va_safe va_safes[VA_EXTRA_MAX];
+static struct timespec va_seen0;        /* <file>'s stamp when carplay started */
+static int va_on;                       /* the number of extra areas, set once */
+
+static void *va_table[2 + VT_COPY];     /* offset-to-top, type info, slots */
+static int (*va_real_set_info)(void *, void *);
+static int (*va_real_update)(void *, const char *, uint32_t, uint32_t, uint32_t, const uint32_t *);
+static int (*va_real_show_ui)(void *, const char *, const char *);
+static int (*va_real_keyframe)(void *, const char *);
+static void *va_obj;
+static int va_thread_started;
+static struct va_area va_areas[1 + VA_EXTRA_MAX];
+static struct va_safe va_own_safes[VA_EXTRA_MAX];
+
+static void __attribute__((format(printf, 1, 2))) say(const char *fmt, ...) {
+    char b[320];
+    va_list ap;
+    va_start(ap, fmt);
+    int l = vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    if (l > 0) (void)!write(2, b, (size_t)(l < (int)sizeof b ? l : (int)sizeof b - 1));
+}
+
+/* The test's file: one line, `viewareas <uuid> <file> <WxH+X+Y> ...`;
+ * anything else refuses it. The number of safe areas, or -1. */
+static int va_parse(struct scratch *s, const char *text, size_t size) {
+    const char *nl = memchr(text, '\n', size);
+    if (!nl || nl + 1 != text + size) { because(s, "not one line"); return -1; }
+    const char *p = text;
+    size_t l1 = 0, l2 = 0, l3 = 0, l4 = 0;
+    const char *k = field(&p, nl, &l1), *u = field(&p, nl, &l2), *f = field(&p, nl, &l3);
+    if (!k || !is(k, l1, "viewareas") || !u || !f || l2 >= UUID_MAX_ || l3 >= PATH_MAX_ || f[0] != '/' ||
+        memchr(u, 0, l2) || memchr(f, 0, l3)) {
+        because(s, "not a viewareas line");
+        return -1;
+    }
+    struct va_safe safes[VA_EXTRA_MAX];
+    int n = 0;
+    const char *a;
+    while ((a = field(&p, nl, &l4))) {
+        char area[32];
+        unsigned w, h, x, y;
+        char tail;
+        if (n >= VA_EXTRA_MAX) { because(s, "more than %d safe areas", VA_EXTRA_MAX); return -1; }
+        if (l4 >= sizeof area) { because(s, "bad safe area"); return -1; }
+        memcpy(area, a, l4);
+        area[l4] = 0;
+        if (sscanf(area, "%ux%u+%u+%u%c", &w, &h, &x, &y, &tail) != 4 || !w || !h || w > 8192 || h > 8192 || x > 8192 || y > 8192) {
+            because(s, "bad safe area %s", area);
+            return -1;
+        }
+        safes[n++] = (struct va_safe){ w, h, x, y, 0 };
+    }
+    if (!n) { because(s, "no safe area"); return -1; }
+    memcpy(va_uuid, u, l2);
+    va_uuid[l2] = 0;
+    memcpy(va_ctl, f, l3);
+    va_ctl[l3] = 0;
+    memcpy(va_safes, safes, (size_t)n * sizeof safes[0]);
+    return n;
+}
+
+/* At the start, once every edit is applied: the test's file (the result
+ * file's name with .viewareas for .result) read, and the test on when it
+ * is whole. No file: off, and nothing said. The stamp <file> has now is
+ * kept, so that what an earlier carplay was asked is not asked again. */
+static void va_read(struct scratch *s) {
+    static const char res_end[] = ".result", conf_end[] = ".viewareas";
+    const char *res = getenv("WOC_PATCH_RESULT");
+    size_t rl = res ? strlen(res) : 0;
+    if (rl < sizeof res_end - 1 || strcmp(res + rl - (sizeof res_end - 1), res_end) != 0) return;
+    size_t stem = rl - (sizeof res_end - 1);
+    char conf[PATH_MAX_ + sizeof conf_end];
+    if (stem + sizeof conf_end > sizeof conf) return;
+    memcpy(conf, res, stem);
+    memcpy(conf + stem, conf_end, sizeof conf_end);
+    size_t size;
+    if (read_file(conf, s->text, sizeof s->text, &size) < 0) {
+        if (errno != ENOENT) say("wocpatch: view areas test off: %s: %s\n", conf, strerror(errno));
+        return;
+    }
+    int n = va_parse(s, s->text, size);
+    if (n < 0) { say("wocpatch: view areas test off: %s: %s\n", conf, s->why); return; }
+    struct stat st;
+    if (stat(va_ctl, &st) == 0) va_seen0 = st.st_mtim;
+    __atomic_store_n(&va_on, n, __ATOMIC_RELEASE);
+    say("wocpatch: view areas test on: %d more on %s, asked for by %s\n", n, va_uuid, va_ctl);
+}
+
+static int va_set_info(void *self, void *info) {
+    unsigned char *in = info;
+    unsigned char *disp = in ? *(unsigned char **)(in + 0x38) : NULL;
+    size_t nd = in ? *(size_t *)(in + 0x40) : 0;
+    for (size_t i = 0; disp && i < nd && i < 16; i++) {
+        unsigned char *d = disp + i * 0x70;
+        const char *u = *(const char **)(d + 0x28);
+        if (!u || strcmp(u, va_uuid) != 0) continue;
+        struct va_area **areas = (struct va_area **)(d + 0x40);
+        size_t *count = (size_t *)(d + 0x48);
+        if (!*areas || *count < 1) { say("wocpatch: view areas: display %s has none\n", u); break; }
+        struct va_area own = (*areas)[0];
+        if (own.safe) say("wocpatch: view areas: own %ux%u+%u+%u, safe %ux%u+%u+%u flag %u\n", own.w, own.h, own.x, own.y,
+                          own.safe->w, own.safe->h, own.safe->x, own.safe->y, own.safe->flag);
+        else say("wocpatch: view areas: own %ux%u+%u+%u, no safe area\n", own.w, own.h, own.x, own.y);
+        va_areas[0] = own;
+        for (int k = 0; k < va_on; k++) {
+            va_own_safes[k] = va_safes[k];
+            va_own_safes[k].flag = own.safe ? own.safe->flag : 0;
+            va_areas[1 + k] = own;
+            va_areas[1 + k].safe = &va_own_safes[k];
+        }
+        struct va_area *was = *areas;
+        size_t was_n = *count;
+        *areas = va_areas;
+        *count = (size_t)(1 + va_on);
+        int r = va_real_set_info(self, info);
+        *areas = was;
+        *count = was_n;
+        say("wocpatch: view areas: %d advertised on %s, SetInitialInfoResponse %d\n", 1 + va_on, u, r);
+        return r;
+    }
+    say("wocpatch: view areas: no display %s in the info\n", va_uuid);
+    return va_real_set_info(self, info);
+}
+
+/* The address test: <file> may hold, after the area, a URL (maps:...),
+ * which the thread sends the phone with ShowUI on <uuid>, then
+ * ForceKeyframe, as CarPlay's requestStream does, once the area is asked
+ * for. CarPlay's own ShowUI is not taken over: an earlier try did, and
+ * CarPlay hung on a lock of Cinemo's at the first session. Each call to
+ * Cinemo is logged before it is made, so a call that never returns shows
+ * in the log. */
+static void *va_loop(void *arg) {
+    (void)arg;
+    struct timespec seen = va_seen0;
+    int pending = -1, logged = -2, url_logged = -2;
+    char url[VA_URL_MAX] = "";
+    for (;;) {
+        usleep(300000);
+        struct stat st;
+        if (stat(va_ctl, &st) == 0 && (st.st_mtim.tv_sec != seen.tv_sec || st.st_mtim.tv_nsec != seen.tv_nsec)) {
+            seen = st.st_mtim;
+            char b[16 + VA_URL_MAX];
+            size_t n = 0;
+            if (read_file(va_ctl, b, sizeof b - 1, &n) == 0) {
+                b[n] = 0;
+                char *end;
+                long v = strtol(b, &end, 10);
+                char u[VA_URL_MAX] = "";
+                int ok = end != b && v >= 0 && v <= va_on;
+                if (ok) {
+                    while (*end == ' ') end++;
+                    size_t ul = strcspn(end, " \n");
+                    if (ul >= sizeof u || (ul && strncmp(end, "maps:", 5) != 0) || end[ul + strspn(end + ul, " \n")]) ok = 0;
+                    else { memcpy(u, end, ul); u[ul] = 0; }
+                }
+                if (ok) { pending = (int)v; memcpy(url, u, sizeof url); logged = -2; url_logged = -2; }
+                else say("wocpatch: view areas: %s holds no area 0 to %d (and maps: URL)\n", va_ctl, va_on);
+            }
+        }
+        void *obj = __atomic_load_n(&va_obj, __ATOMIC_ACQUIRE);
+        if (pending < 0 || !obj) continue;
+        if (pending < 100) {
+            uint32_t adj[1 + VA_EXTRA_MAX];
+            uint32_t na = 0;
+            for (int k = 0; k <= va_on; k++) if (k != pending) adj[na++] = (uint32_t)k;
+            if (logged == -2) say("wocpatch: view areas: calling UpdateViewArea(%s, 0, %d), adjacent %u of them\n", va_uuid, pending, na);
+            int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending, na, adj);
+            if (r == 0 || r != logged) say("wocpatch: view areas: UpdateViewArea(%s, 0, %d) %d\n", va_uuid, pending, r);
+            logged = r;
+            if (r != 0) continue;       /* again in 300 ms: no session yet */
+            if (!url[0]) { pending = -1; continue; }
+            pending += 100;             /* the area is done; the URL next */
+        }
+        const char *d = va_uuid;
+        if (url_logged == -2) say("wocpatch: view areas: calling ShowUI(%s, %s)\n", url, d);
+        int r = va_real_show_ui(obj, url, d);
+        if (r == 0 || r != url_logged) say("wocpatch: view areas: ShowUI(%s, %s) %d\n", url, d, r);
+        url_logged = r;
+        if (r != 0) continue;
+        say("wocpatch: view areas: calling ForceKeyframe(%s)\n", d);
+        say("wocpatch: view areas: ForceKeyframe(%s) %d\n", d, va_real_keyframe(obj, d));
+        pending = -1;
+    }
+    return NULL;
+}
+
+static void va_wrap(void *obj) {
+    void **vt = *(void ***)obj;
+    if (vt == va_table + 2) { __atomic_store_n(&va_obj, obj, __ATOMIC_RELEASE); return; }
+    memcpy(va_table, vt - 2, sizeof va_table);
+    va_real_set_info = (int (*)(void *, void *))vt[VT_SET_INFO];
+    va_real_update = (int (*)(void *, const char *, uint32_t, uint32_t, uint32_t, const uint32_t *))vt[VT_UPDATE_VIEW_AREA];
+    va_real_show_ui = (int (*)(void *, const char *, const char *))vt[VT_SHOW_UI];
+    va_real_keyframe = (int (*)(void *, const char *))vt[VT_FORCE_KEYFRAME];
+    va_table[2 + VT_SET_INFO] = (void *)va_set_info;
+    *(void ***)obj = va_table + 2;
+    __atomic_store_n(&va_obj, obj, __ATOMIC_RELEASE);
+    say("wocpatch: view areas: CarPlay object %p wrapped\n", obj);
+    if (!va_thread_started) {
+        pthread_t t;
+        pthread_attr_t at;
+        pthread_attr_init(&at);
+        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+        va_thread_started = pthread_create(&t, &at, va_loop, NULL) == 0;
+        pthread_attr_destroy(&at);
+        if (!va_thread_started) say("wocpatch: view areas: no thread, no switching\n");
+    }
+}
+
+static void *real_create_carplay;
+EXPORT int CinemoCreateCarPlay(void **pp);
+int CinemoCreateCarPlay(void **pp) {
+    int (*f)(void **) = __atomic_load_n(&real_create_carplay, __ATOMIC_ACQUIRE);
+    if (!f) {
+        f = (int (*)(void **))dlsym(RTLD_NEXT, "CinemoCreateCarPlay");
+        if (!f) { say("wocpatch: no CinemoCreateCarPlay to call\n"); return -1; }
+        __atomic_store_n(&real_create_carplay, (void *)f, __ATOMIC_RELEASE);
+    }
+    int r = f(pp);
+    if (__atomic_load_n(&va_on, __ATOMIC_ACQUIRE) && pp && *pp) va_wrap(*pp);
+    return r;
+}
+
 __attribute__((constructor)) static void wocpatch_init(void) {
     resolve_all();
     const char *path = getenv("WOC_PATCH_PLAN");
@@ -609,6 +895,7 @@ __attribute__((constructor)) static void wocpatch_init(void) {
             __atomic_store_n(&nactive, s->plan.nr, __ATOMIC_RELEASE);
             report(s, 1);
             applied = 1;
+            va_read(s);
         }
     }
     munmap(s, sizeof *s);

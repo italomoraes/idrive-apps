@@ -811,8 +811,9 @@ update, until the Patch button; one boot recovery turned off stays off
 for the file it turned off, and the next install plans another build
 again, on trial.
 
-**The library.** `libwocpatch.so` (C, libc and libdl only, exporting only
-the open functions its redirects take, below) runs as
+**The library.** `libwocpatch.so` (C, libc, libdl and libpthread only,
+exporting only the open functions its redirects take, below, and this
+fork's view areas test's `CinemoCreateCarPlay`) runs as
 a constructor of a preloaded library, after the libraries' own
 constructors and before carplay's: its static initialisers (Edit 5's site
 is one) and `main` have not run. It reads the plan and applies every edit
@@ -959,6 +960,95 @@ this version, installed again, never arms the plan over it
 (`rollback_test.js`, part 6). An older release's drop-in has no
 `EnvironmentFile`, so an env file left in `/run` from this boot is never
 read.
+
+### The view areas test (this fork)
+
+A test of this fork's, off unless turned on this boot. The plan is left as
+it is: the test reaches carplay through a file of its own in the preload's
+folder, `/run/woc-preload/carplay.viewareas`, which every head-unit start
+empties (view_areas.js).
+
+patchd's `{"cmd":"phone-card","value":"areas"}` (the name and values the
+screen test app sends) turns it on only while carplay runs CarPlay's patch
+and patchd may restart it, by the Patch button's rule: it writes that
+file, removes an area asked for earlier, and restarts carplay. `"off"`
+removes both files and restarts carplay where patchd may; elsewhere the
+running carplay keeps the test until its next start. Another value, or a
+`safe`, is refused. The status says `phoneCard`: `areas` while the file is
+there, else `off`.
+
+When carplay starts with its plan applied, libwocpatch.so reads the file
+(the result file's name with `.viewareas` for `.result`): one line,
+`viewareas <uuid> <file> <WxH+X+Y> ...`, with one to three safe areas. A
+line that is not whole leaves the test off (`wocpatch: view areas test
+off: ...` in the journal), the plan applied as ever. patchd writes the
+cluster's display (`dd44b566-…` in 22.28.3), the file
+`/run/woc-preload/carplay.viewarea` and two areas (view_areas.js `SAFES`):
+area 1, 504x440+286+0, the phone's own turn card at the top with the
+arrival time where it is; area 2, 400x328+338+0, its compact one. Area 0
+is the plan's own, the default 8x368+534+72.
+
+CarPlay then offers the phone three view areas on the cluster display
+instead of one, and switches between them while the session runs, with no
+restart. Cinemo's `ICinemoCarPlay` has both halves; BMW's carplay uses
+neither on the cluster (CarPlay 22.28.3, NmeCarPlay r15):
+
+- `SetInitialInfoResponse(info)`, slot 0xb0 of the interface's table of
+  methods: the displays carplay declares (`info`+0x38, count +0x40, 0x70
+  bytes each; in a display the uuid at +0x28, the view areas at +0x40,
+  count +0x48, 32 bytes each: width, height, x, y, a pointer to the safe
+  area of 20 bytes (width, height, x, y, a flag), a byte). Cinemo copies
+  the info before it returns (it logs each view area as `viewAreas[n]
+  origin: (x, y) size: (w, h)`).
+- `UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
+  indexes)`, slot 0xf8: calls Apple's `AirPlayReceiverSessionViewAreaUpdate`;
+  0x0d without a session. NmeCarPlay (0xa8950) locks the object's mutex
+  at `+0x7a8` and builds the `updateViewArea` message (0x93080), which reads
+  `count` 32-bit indexes from the list into `adjacentViewAreas`.
+
+The library exports `CinemoCreateCarPlay` (the SDK's, which carplay takes
+from its GOT): it calls the SDK's own (`dlsym(RTLD_NEXT)`) and, with the
+test on, gives the object a copy of its table of methods with
+`SetInitialInfoResponse` replaced: the cluster's display gets its own view
+area and one more per safe area of the line, each with the same frame and
+flags, for that call only (the display's own areas are put back after
+it). Without the test, the SDK's object is left as it is. A thread reads
+`/run/woc-preload/carplay.viewarea` (which patchd's
+`{"cmd":"view-area","value":N}` writes) every 300 ms and calls
+`UpdateViewArea(<uuid>, 0, N, n, list)`, with every other area as
+adjacent, each time it is written after carplay started, again every
+300 ms until it returns 0. A file written before that start (the test
+turned on before a crash, say) is not asked for again. Everything the test
+does goes to the journal (`wocpatch: view areas: ...`).
+
+**The address test.** `{"cmd":"view-area","value":N,"url":name}` writes
+the ShowUI URL of that name after the area (`eta`, `map` or `phone`:
+`maps:/car/instrumentcluster?showETA=yes`, `.../map`, the plan's, or
+`...?showETA=yes&maneuverLayout=topaligned`, the phone's own card; view_areas.js
+`URLS`). Once the area is asked for, the thread sends the phone that URL
+with Cinemo's `ShowUI(url, uuid)` (slot 0x58) on the cluster display, then
+`ForceKeyframe(uuid)` (slot 0x38), as carplay's `requestStream` does
+(`0x18188f`: `rdi` the object, `rsi` the URL, `rdx` the uuid;
+`0x1818c1`: the object and the uuid). Each call is logged before it is
+made (`wocpatch: view areas: calling ...`), so one that never returns
+shows. A file whose URL does not start with `maps:` is refused whole.
+
+**Before.** The fork's 0.14.27 to 0.14.32 ran this test from a `viewareas`
+line in the plan, with the phone's card form and 504x440+286+0 as the
+plan's own area. Up to the fork's 0.14.30 the thread called
+`UpdateViewArea` with the first four arguments only, so the adjacent count
+and list were whatever the registers held: on the car the first request
+made carplay crash in 0x93158, reading the list (a NULL list with a count
+of about 3.3 billion), or hang there with the object's lock held until the
+systemd watchdog aborted it. The fork's 0.14.31 passed no adjacent areas
+(0, NULL): carplay no longer crashed, Cinemo returned 0, and 1.5 s later
+the phone ended the CarPlay session. Since the fork's 0.14.32 the list
+holds every other area advertised. The boot step (`woc-recovery`) refuses
+a plan with a line it does not know, so the test now has its own file.
+Not known yet: whether the phone takes a view area change on the cluster
+with that list, and a second ShowUI with another URL while the session
+runs, which would let each navigation app have its own layout at run time
+(robertnisipeanu/idrive-apps#366).
 
 ### Android Auto in memory
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+**This fork, a test:** the cluster's view areas test is back on this version, off until the screen test app turns it on. CarPlay's patch stays as it is: the test is a file in `/run`, so it is off again after every head-unit start, and an area asked for before carplay started is not asked for again. Area 0 is now the default safe area, 1 the phone's own card at the top, 2 its compact one; the address test sends the arrival-time card's URL, the map's or the phone card's, with no new session.
+
 ## 0.15.2
 
 The turn card writes road names in Korean, Japanese, Chinese (Simplified and Traditional), Hebrew, Arabic, Persian, Thai, Georgian and Armenian where it showed question marks: Arabic joined, Hebrew and Arabic right to left. Each script's letters are read from its own file the first time a road name needs them. Their fonts' licence (SIL Open Font License 1.1) is installed with the tool.

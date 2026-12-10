@@ -100,6 +100,17 @@
  *                  {"cmd":"capture-start"|"capture-stop"|"capture-status"}
  *                                   (capture-reply to the asker; every client gets
  *                                   ev capture, also once a second)
+ *                  {"cmd":"phone-card","value":"areas"|"off"}
+ *                                   this fork's view areas test (view_areas.js,
+ *                                   PATCH.md): on or off for carplay's next
+ *                                   start, carplay restarted where patchd may;
+ *                                   phone-card-reply carries ok, value or
+ *                                   reason. phoneCard (in each status): areas
+ *                                   or off.
+ *                  {"cmd":"view-area","value":0..2[,"url":"eta"|"map"|"phone"]}
+ *                                   the area (and ShowUI URL) the test asks
+ *                                   for; view-area-reply carries ok, value,
+ *                                   url or reason.
  *   patchd -> app  {"ev":"status","state":...,"panel":...,"mode":...,"res":...,"safe":...,"reason":...,"carplay":...,
  *                   "pending":...,"conflict":...,"removable":...,"busy":...,"restart":...,"aa":...}
  *                    state: original | patched | unknown | busy | error
@@ -1226,6 +1237,7 @@ function status(extra, aaExtra, opts) {
         if (aaExtra) Object.keys(aaExtra).forEach(function (k) { msg.aa[k] = aaExtra[k]; });
         msg.wifi = wifi ? wifi.current() : null;
         msg.own_settings = ownSettings();
+        msg.phoneCard = require('./view_areas.js').on() ? 'areas' : 'off';
         if (sock) reply(sock, msg); else send(msg);
     }
     readState(function (s) { st = s; done(); }, fresh);
@@ -2542,6 +2554,57 @@ function operate(target, label, fn) {
     });
 }
 
+/* The view areas test (view_areas.js), a test of this fork's:
+ * {"cmd":"phone-card","value":"areas"} turns it on and "off" off, the name
+ * and values the screen test app sends. On only while carplay runs
+ * CarPlay's patch and patchd may restart it (restartBlocked): its file is
+ * written, then carplay restarted, whose start reads it. Off: the file
+ * goes, and carplay is restarted where patchd may; elsewhere the running
+ * carplay keeps the test until its next start. The reply follows the file;
+ * the restart follows in the status, as any operation's. */
+function phoneCardCmd(msg, sock) {
+    var va = require('./view_areas.js'), v = msg.value;
+    function no(why) {
+        log('view areas test not turned ' + (v === 'areas' ? 'on' : 'off') + ': ' + why);
+        reply(sock, { ev: 'phone-card-reply', ok: false, reason: why });
+    }
+    if (v !== 'areas' && v !== 'off') { reply(sock, { ev: 'phone-card-reply', ok: false, reason: 'value must be areas or off' }); return; }
+    if (msg.safe !== undefined && msg.safe !== null) { no('no safe area goes with ' + v); return; }
+    memOf(CP, function (pid, mem) {
+        var runs = runsPatch(CP, pid, mem);
+        if (v === 'areas' && !runs) { no('carplay does not run CarPlay\'s patch'); return; }
+        restartBlocked(CP, function (blocked) {
+            if (v === 'areas' && blocked) { no('carplay may not be restarted (' + blocked + ')'); return; }
+            if (busy || quitting || rebooting) { no(quitting ? 'patchd is stopping' : rebooting ? 'a restart is in progress' : 'another operation is running'); return; }
+            var was = false;
+            try { if (v === 'areas') va.turnOn(); else was = va.turnOff(); } catch (e) { no('not written: ' + e.message); return; }
+            reply(sock, { ev: 'phone-card-reply', ok: true, value: v });
+            if (v === 'off' && !(was && runs)) { log('view areas test: off'); status(); return; }
+            if (blocked) { log('view areas test: off; carplay not restarted (' + blocked + '), it keeps the test until its next start'); status(); return; }
+            operate('carplay', 'turning the view areas test ' + (v === 'areas' ? 'on' : 'off'), function (cb) {
+                restartUnit(CP, function (rErr) {
+                    if (rErr) { cb(rErr); return; }
+                    afterStart(CP, 'apply', function (pid2, mem2) {
+                        log('carplay restarted (MainPID ' + pid2 + '); its memory reads ' + (mem2 || 'unreadable') + ' at the edit sites');
+                        cb(runsPatch(CP, pid2, mem2) ? null : new Error('carplay restarted but runs ' + (mem2 || 'unknown') + ' bytes at the edit sites; see ' +
+                            inmem.paths('carplay').result), null, 'restarted');
+                    });
+                });
+            });
+        });
+    });
+}
+
+/* {"cmd":"view-area","value":N[,"url":name]}: the view areas test's area,
+ * 0 (the plan's own) to the number of view_areas.js SAFES, and the ShowUI
+ * URL of that name (URLS), if any, written for libwocpatch.so's thread in
+ * carplay, which asks Cinemo for them each time the file is written. */
+function viewAreaCmd(msg, sock) {
+    var r = require('./view_areas.js').area(msg.value, msg.url);
+    log('view areas test: ' + (r.ok ? 'area ' + r.value + (r.url ? ', ShowUI ' + r.url : '') : 'area not asked for: ' + r.reason));
+    reply(sock, Object.assign({ ev: 'view-area-reply' }, r));
+}
+
 /* The captured carplay and AVB lines (markers flagged), dlt-receive's
  * health and patchd's own log; now is patchd's clock, to read the times
  * against. */
@@ -2672,6 +2735,9 @@ function handle(line, sock) {
     /* The driver profile and its own settings: not operations on carplay either. */
     if (msg.cmd === 'profile' || msg.cmd === 'profile-own') { profileCmd(msg, sock); return; }
     if (msg.cmd === 'reboot') { rebootCmd(sock); return; }
+    /* The view areas test's area (view_areas.js): not an operation on
+     * carplay either. */
+    if (msg.cmd === 'view-area') { viewAreaCmd(msg, sock); return; }
 
     /* A command not taken changes no state: only the asker hears why. */
     function refuse(why) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: why }); }
@@ -2679,6 +2745,7 @@ function handle(line, sock) {
         refuse(quitting ? 'patchd is stopping' : rebooting ? 'a restart is in progress' : 'another operation is running');
         return;
     }
+    if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
 
     var hu = (msg.cmd === 'apply' || msg.cmd === 'aa-apply') && headUnit.refused();
     if (hu) { log(msg.cmd + ' refused: ' + hu); refuse(hu); return; }

@@ -102,7 +102,7 @@ test-bin: $(CPP_TESTS)
 # The patchers, patchd and boot recovery under the umask an installer may
 # set (077): every file they replace keeps the mode its service needs.
 NODE_TESTS = locate permissions file_mode mutation undo rollback_conf patch patchd_patch patchd_activate \
-	patchd_hud patchd_profile patchd_profile_write patchd_dlt patchd_reboot patchd_wifi wifi_band dlt_capture capture_host recovery recovery_watcher recovery_boot \
+	patchd_hud patchd_profile patchd_profile_write patchd_dlt patchd_reboot patchd_wifi patchd_view_areas wifi_band dlt_capture capture_host recovery recovery_watcher recovery_boot \
 	recovery_lock recmgr_list inmem journal_keep journal_keep_native logs collect_logs logs_fw units x86_flow aapd_locate aapd head_unit coding
 NODE_RUNS = $(addprefix node-,$(NODE_TESTS)) $(addprefix node-rollback.,$(ROLLBACK_PART_IDS))
 
@@ -328,12 +328,13 @@ daemons-target:
 			mkdir -p /w/$(T); cp $$f /w/$(T)/$$b; echo "$(T)/$$b: static"; done'
 
 # The in-memory carplay patch (preload/wocpatch.c, PATCH.md "In memory"):
-# C, no C++ runtime, libc and libdl only; exports only the open functions its
-# redirects take.
+# C, no C++ runtime, libc, libdl and libpthread only; exports only the open
+# functions its redirects take and the view areas test's CinemoCreateCarPlay.
 PRELOAD_FLAGS = -std=gnu99 -Os -msse4.2 -mpopcnt -mtune=intel -Wall -Wextra -Werror -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables
 PRELOAD_LINK = -shared -Wl,-z,now -Wl,-z,relro -Wl,--no-undefined -Wl,--gc-sections
-# dlsym (the redirects' next open functions) is in libdl on glibc 2.27
-PRELOAD_LIBS = -ldl
+# dlsym (the redirects' next open functions) is in libdl on glibc 2.27;
+# pthread_create (the view areas test's thread), in libpthread
+PRELOAD_LIBS = -ldl -lpthread
 
 $(T)/libwocpatch.so: preload/wocpatch.c
 	@mkdir -p $(@D)
@@ -350,6 +351,8 @@ test-preload-in-docker: $(BUILD)/preload/libwocpatch.so $(BUILD)/preload/libwocp
 	gcc -std=gnu99 -O2 -fPIE -pie -Wl,--build-id -o $(BUILD)/preload/target preload/test/target.c
 	gcc -std=gnu99 -O2 -fPIC -shared -o $(BUILD)/preload/libthread.so preload/test/thread.c -lpthread
 	g++ -O2 -fPIE -pie -Wl,--build-id -o $(BUILD)/preload/ifstream preload/test/ifstream.cpp
+	gcc -std=gnu99 -O2 -fPIC -shared -Wl,-soname,libfakesdk.so -o $(BUILD)/preload/libfakesdk.so preload/test/fakesdk.c
+	gcc -std=gnu99 -O2 -fPIE -pie -Wl,--build-id -o $(BUILD)/preload/va preload/test/va.c -L$(BUILD)/preload -lfakesdk -Wl,-rpath,'$$ORIGIN'
 	sh preload/test/preload_test.sh $(abspath $(BUILD)/preload/libwocpatch.so) $(abspath $(BUILD)/preload/target) $(abspath $(BUILD)/preload/work)
 
 # A test build that aborts once it has applied: an armed start that crashes.
