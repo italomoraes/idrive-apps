@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.3
+
 **This fork, a test:** the cluster's view areas test is back on this version, off until the screen test app turns it on. CarPlay's patch stays as it is: the test is a file in `/run`, so it is off again after every head-unit start, and an area asked for before carplay started is not asked for again. Area 0 is now the default safe area, 1 the phone's own card at the top, 2 its compact one; the address test sends the arrival-time card's URL, the map's or the phone card's, with no new session. An area asked for now gives CarPlay the other areas in the order it takes them: the fork's 0.14.32 gave them the other way round, and carplay crashed.
 
 ## 0.15.2
