@@ -38,6 +38,10 @@ Service::Service(Gpu *gpu, Port *port, const ServiceConfig &cfg) : cfg_(cfg), sl
             log_info("%s", trace_.recent_text().c_str());
         gov->evidence(e, now_ms, detail);
     };
+    slots_.on_display_gone = [this](int64_t) { log_info("%s", trace_.recent_text().c_str()); };
+    /* A target moved to its alternate slot and size (the F Series HUD): its
+     * clients connect again, with that size in their hello. */
+    slots_.on_retarget = [this](int target, int64_t) { server_->close_clients_on(target); };
     slots_.budget_text = [gov]() {
         return "cap " + std::to_string((unsigned long long)(gov->cap() / 1024)) + " ceiling " +
                std::to_string((unsigned long long)(gov->ceiling() / 1024));
@@ -47,6 +51,24 @@ Service::Service(Gpu *gpu, Port *port, const ServiceConfig &cfg) : cfg_(cfg), sl
     server_->ceiling_text = [memory]() { return memory->status_text(); };
     server_->set_scene_files(cfg_.scene_files);
     server_->set_drop_ins(cfg_.drop_ins);
+    server_->set_loss_guard(cfg_.loss_guard);
+    Server *server = server_.get();
+    comp_->set_shader_pace_ms(cfg_.shader_pace_ms, cfg_.shader_burst);
+    /* The display service gone, its display compiles every shader again:
+     * the scenes go too, so each is published again with its new shaders
+     * paced. */
+    Compositor *comp = comp_.get();
+    SlotManager *slots = &slots_;
+    comp_->on_admitted = [server](uint64_t owner, int target, int64_t now_ms) {
+        server->admitted(owner, target, now_ms);
+    };
+    slots_.on_display = [server, comp, slots](bool up, int64_t now_ms) {
+        server->on_display(up, now_ms);
+        if (!up && comp->paces_shaders()) {
+            comp->forget_shaders();
+            slots->unpublish_all();
+        }
+    };
 #ifdef __GLIBC__
     release_memory = [] { malloc_trim(0); };
 #endif
@@ -76,7 +98,7 @@ int Service::timeout_ms(int64_t now_ms) const
 {
     bool active = false;
     for (size_t i = 0; i < slots_.targets().size(); i++)
-        active = active || ((slots_.requested((int)i) || slots_.loaded((int)i)) && comp_->pending((int)i));
+        active = active || ((slots_.requested((int)i) || slots_.loaded((int)i)) && comp_->needs_tick((int)i));
     /* Steady targets wake four times a second (stall detection, slot polls,
      * status changes); active frame-rate work (pending flushes, fades,
      * video/image/text/effect clocks, file-scene ticks) sets tighter
@@ -85,7 +107,7 @@ int Service::timeout_ms(int64_t now_ms) const
     int64_t t = active ? 1000 / std::max(1, cfg_.fps) : at_rest() ? kRestMs : 250;
     if (released_ms_ >= 0)
         t = std::min(t, std::max<int64_t>(1, released_ms_ + kTrimMs - now_ms));
-    for (int64_t w : {comp_->wake_in_ms(now_ms), slots_.wake_in_ms(now_ms)})
+    for (int64_t w : {comp_->wake_in_ms(now_ms), slots_.wake_in_ms(now_ms), server_->wake_in_ms(now_ms)})
         if (w > 0 && w < t)
             t = w;
     return (int)t;
@@ -97,6 +119,7 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
     comp_->arrange(now_ms);
     slots_.follow(now_ms);
     slots_.tick(now_ms);
+    server_->tick(now_ms);
     comp_->render(now_ms);
     server_->report(now_ms);
     if (second_ms_ < 0)
@@ -115,9 +138,22 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
 void Service::write_status(int64_t now_ms)
 {
     status_ms_ = now_ms;
-    const std::string key = server_->status_key(now_ms);
-    if (key == status_key_)
+    StatusStamp stamp;
+    stamp.valid = true;
+    stamp.comp = comp_->status_generation();
+    stamp.slots = slots_.status_generation();
+    stamp.port = slots_.port().status_generation();
+    stamp.server = server_->status_generation();
+    stamp.gov = comp_->governor().generation();
+    stamp.memory = memory_->generation();
+    stamp.console_live = slots_.console_live(now_ms);
+    if (stamp == status_stamp_)
         return;
+    const std::string key = server_->status_key(now_ms);
+    if (key == status_key_) {
+        status_stamp_ = stamp;
+        return;
+    }
     const std::string text = server_->status_text(now_ms);
     const std::string tmp = cfg_.status_path + ".tmp";
     int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -125,10 +161,12 @@ void Service::write_status(int64_t now_ms)
         return;
     const bool whole = write(fd, text.data(), text.size()) == (ssize_t)text.size();
     close(fd);
-    if (whole && rename(tmp.c_str(), cfg_.status_path.c_str()) == 0)
+    if (whole && rename(tmp.c_str(), cfg_.status_path.c_str()) == 0) {
         status_key_ = key;
-    else
+        status_stamp_ = stamp;
+    } else {
         unlink(tmp.c_str());
+    }
 }
 
 void Service::trim(int64_t now_ms)
@@ -241,6 +279,7 @@ void Service::shutdown(int64_t now_ms)
 {
     for (size_t i = 0; i < slots_.targets().size(); i++)
         slots_.want((int)i, false, false);
+    slots_.end_alts("the service stops");
     /* Lingering targets are released at once: past every linger. */
     slots_.tick(now_ms);
     slots_.tick(now_ms + 3600 * 1000);

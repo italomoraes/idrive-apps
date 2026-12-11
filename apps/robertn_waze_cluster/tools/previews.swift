@@ -63,7 +63,7 @@ func pointer(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat) -> CGPa
 }
 
 /* The pieces the drawings share. */
-func cluster(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, map: Bool) {
+func cluster(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, map: Bool, card: Bool = false) {
     stroke(c, map ? red : white, 8, rounded(x, y, w, h, h * 0.21))
     let r = h * 0.2
     /* two alike gauges, open at the bottom (one open and one closed reads as a wink) */
@@ -80,7 +80,18 @@ func cluster(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFl
         needles.addLine(to: CGPoint(x: cx + r * 0.8 * cos(a), y: y + h / 2 + r * 0.8 * sin(a)))
     }
     stroke(c, red, 4, needles)
-    if map { stroke(c, red, 7, arrow(x + w / 2, y + h * 0.21, w * 0.15, h * 0.57)) }
+    if map && !card { stroke(c, red, 7, arrow(x + w / 2, y + h * 0.21, w * 0.15, h * 0.57)) }
+    if card {
+        /* the car's arrow lower in the middle, the turn card above it: a turn
+         * arrow, and lines for the distance and the road */
+        stroke(c, red, 6, arrow(x + w / 2, y + h * 0.12, w * 0.1, h * 0.34))
+        let l = x + w * 0.33, b = y + h * 0.56, cw = w * 0.34, ch = h * 0.3
+        stroke(c, white, 5, rounded(l, b, cw, ch, 8))
+        stroke(c, red, 5, lines([[l + cw * 0.14, b + ch * 0.2, l + cw * 0.14, b + ch * 0.65, l + cw * 0.34, b + ch * 0.65],
+                                 [l + cw * 0.26, b + ch * 0.8, l + cw * 0.34, b + ch * 0.65, l + cw * 0.26, b + ch * 0.5]]))
+        stroke(c, white, 4, lines([[l + cw * 0.46, b + ch * 0.66, l + cw * 0.86, b + ch * 0.66],
+                                   [l + cw * 0.46, b + ch * 0.34, l + cw * 0.74, b + ch * 0.34]]))
+    }
 }
 func windscreen(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, map: Bool) {
     let p = lines([[x, y, x + w, y, x + w * 0.87, y + h, x + w * 0.13, y + h]]).mutableCopy()!
@@ -116,6 +127,7 @@ let drawings: [(String, (CGContext) -> Void)] = [
         stroke(c, white, 8, lines([[130, 60, 130, 120, 175, 120], [160, 135, 178, 120, 160, 105]]))
         slash(c)
     }),
+    ("turn-card", { c in cluster(c, 20, 30, 260, 160, map: true, card: true) }),
     ("logs", { c in
         stroke(c, red, 8, rounded(85, 20, 130, 180, 12))
         stroke(c, white, 6, lines([[110, 160, 190, 160], [110, 135, 190, 135], [110, 110, 190, 110]]))

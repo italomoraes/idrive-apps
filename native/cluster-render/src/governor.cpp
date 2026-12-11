@@ -61,15 +61,21 @@ void Governor::note_removal(uint64_t level)
 void Governor::evidence(Evidence e, int64_t now_ms, const std::string &detail)
 {
     /* Only what happens while writes go says the link falls behind them. */
+    uint64_t skipped = 0;
+    /* each removal logged: two targets may lose their scenes at once */
+    const bool say = e == Evidence::Removal || logged_[(int)e].due(now_ms, kEvidenceLogMs, &skipped);
+    const std::string more = skipped ? ", " + std::to_string(skipped) + " more not logged" : "";
     if (last_active_ms_ < 0 || now_ms - last_active_ms_ > kActiveMs) {
-        log_info("upload: %s%s%s (no upload going: not counted)", evidence_name(e), detail.empty() ? "" : ": ",
-                 detail.c_str());
+        if (say)
+            log_info("upload: %s%s%s (no upload going: not counted%s)", evidence_name(e), detail.empty() ? "" : ": ",
+                     detail.c_str(), more.c_str());
         return;
     }
     events_.push_back(Event{now_ms, e, detail});
     healthy_ms_ = 0;
-    log_info("upload: %s%s%s (window %d of %d points)", evidence_name(e), detail.empty() ? "" : ": ", detail.c_str(),
-             score(now_ms), kThreshold);
+    if (say)
+        log_info("upload: %s%s%s (window %d of %d points%s)", evidence_name(e), detail.empty() ? "" : ": ",
+                 detail.c_str(), score(now_ms), kThreshold, more.c_str());
 }
 
 void Governor::activity(int64_t now_ms)
@@ -133,6 +139,7 @@ bool Governor::tick(int64_t now_ms)
         if (cap_ <= cfg_.floor_bps) {
             note_removal(cap_);
             reason_ = "at the floor; in " + std::to_string(kWindowMs / 1000) + " s: " + summary() + hold(now_ms);
+            gen_++;
             events_.clear();
             cooldown_until_ms_ = now_ms + kCooldownMs;
             return false;
@@ -151,6 +158,7 @@ bool Governor::tick(int64_t now_ms)
             log_warn("upload: %s barred for this run (the display removed a shown scene at it); ceiling %s",
                      kb(was).c_str(), kb(ceiling_).c_str());
         }
+        gen_++;
         events_.clear();
         cooldown_until_ms_ = now_ms + kCooldownMs;
         last_down_ms_ = now_ms;
@@ -168,6 +176,7 @@ bool Governor::tick(int64_t now_ms)
         const uint64_t was = cap_;
         cap_ = std::min(cap_ + cfg_.step_bps, ceiling_);
         reason_ = "raised from " + kb(was) + " after " + std::to_string(recover_ms_ / 1000) + " s healthy";
+        gen_++;
         log_info("upload: cap %s, %s", kb(cap_).c_str(), reason_.c_str());
         last_up_ms_ = now_ms;
         healthy_ms_ = 0;

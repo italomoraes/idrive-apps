@@ -21,8 +21,10 @@
  * the cluster's last frame and the HUD's last scaled one again, with no
  * copy and no scaling, so both layers stay fed. cluster-render writes the
  * HUD's frames from the HUD's share of the upload budget (its README.md
- * "Upload budget"), never packed: a frame goes while the share has any
- * allowance left, into debt, and waits while it is in debt.
+ * "Upload budget"): a frame goes while the share has any allowance left,
+ * exact, into debt, or as packed 4x4 blocks while it moves and the
+ * cluster's writes wait (pan_blocks, as the cluster's), and waits while the
+ * share is in debt.
  *
  * The HUD alone takes each frame itself, without a copy, with the whole
  * upload budget, at most hud_fps a second, and repeats as with the cluster.
@@ -42,6 +44,7 @@
 #include <vector>
 
 #include "map_feed.h"
+#include "turn_card.h"
 
 namespace woc {
 
@@ -72,10 +75,20 @@ public:
     int hud_offset_y() const { return base_.hud_offset_y; }
     /* The cluster map layer's guide_hold. */
     void set_guide_hold(bool hold);
+    /* The turn card over the cluster's map (turn_card.h): the manoeuvre it
+     * shows (kind None: none) and where (top: at the top of the map; else
+     * below the phone's position arrow), or no card at all while !on. Kept
+     * for a cluster feed made later. */
+    void set_turn_card(bool on, bool top);
+    void set_maneuver(const Maneuver &m);
+    const Maneuver &maneuver() const { return maneuver_; }
 
     /* For poll(): each feed's renderer socket and scale-worker wakeup fd, appended. */
     size_t poll_fds(std::vector<pollfd> *fds) const;
     void poll(int64_t now_ms);
+    /* Polls each feed using revents from fds[first..]; returns true when any
+     * renderer socket reported input/hangup/error or its connection changed. */
+    bool poll(int64_t now_ms, const std::vector<pollfd> &fds, size_t first);
     bool connected() const;
     bool scaling_busy() const;
     /* Until poll() has work for a feed that scales (the HUD's, or the
@@ -105,6 +118,9 @@ public:
 
     /* The cluster's feed while there is one, else null. */
     MapFeed *cluster() { return cluster_.get(); }
+    /* A map on the cluster for the turn card to go over: the cluster's feed,
+     * the phone's stream live and its picture shown. */
+    bool card_has_map() const { return cluster_ && live_ && !frozen_ && picture_ == Picture::Shown; }
     /* The HUD's feed while there is one, else null. */
     MapFeed *hud_feed() { return hud_.get(); }
 
@@ -113,6 +129,8 @@ private:
     void follow();
     /* The HUD's copy of the newest picture, when it is due. */
     void feed_hud(int64_t now_ms);
+    /* The card the settings and the manoeuvre make, to the cluster's feed. */
+    void send_card();
 
     FeedConfig base_;
     unsigned hud_fps_;
@@ -122,6 +140,9 @@ private:
     uint64_t id_ = 0;   /* the newest frame's */
     bool live_ = false, frozen_ = false;
     Picture picture_ = Picture::None;
+    bool card_on_ = false, card_top_ = false;
+    Maneuver maneuver_;
+    std::vector<uint8_t> card_;
 };
 
 }  // namespace woc

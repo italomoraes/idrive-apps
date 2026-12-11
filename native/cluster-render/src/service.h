@@ -59,6 +59,11 @@ struct ServiceConfig {
     /* The TCP tables the send queue is read from (link_trace.h); empty:
      * not read. */
     std::vector<std::string> tcp_tables;
+    /* The loss guard (loss_guard.h). */
+    LossGuardConfig loss_guard;
+    /* Shader pacing (Compositor::set_shader_pace_ms); pace 0: none. */
+    int shader_pace_ms = 125;
+    int shader_burst = 16;
 };
 
 class Service {
@@ -100,6 +105,17 @@ private:
     std::unique_ptr<Server> server_;
     int64_t status_ms_ = 0;
     std::string status_key_;   /* stable state key of the status file as last written */
+    struct StatusStamp {
+        bool valid = false;
+        uint64_t comp = 0, slots = 0, port = 0, server = 0, gov = 0, memory = 0;
+        bool console_live = true;
+        bool operator==(const StatusStamp &o) const
+        {
+            return valid == o.valid && comp == o.comp && slots == o.slots && port == o.port && server == o.server &&
+                   gov == o.gov && memory == o.memory && console_live == o.console_live;
+        }
+    };
+    StatusStamp status_stamp_;
     void write_status(int64_t now_ms);
     static const int64_t kMinuteMs = 60000;
     int64_t minute_ms_ = 0;

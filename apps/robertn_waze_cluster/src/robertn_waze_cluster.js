@@ -27,9 +27,11 @@
  * Android Auto adds Zoom with Zoom out and Zoom in, and the Hide phone's
  * turn card checkbox. Info rows read "Name: Value"; every on/off setting is
  * a checkbox. One that cannot act now is greyed, and while patchd runs any
- * operation every operation is. Every row stays on the page but five, the
+ * operation every operation is. Every row stays on the page but six, the
  * only rows shown and hidden: the line under Own settings while the driver
- * profile cannot be read; CarPlay Wi-Fi while CarPlay runs over Wi-Fi
+ * profile cannot be read; the line under the turn card's rows while a
+ * cluster setting keeps the card's manoeuvres away (it names the setting to
+ * change); CarPlay Wi-Fi while CarPlay runs over Wi-Fi
  * and patchd knows the band, and its line on 2.4 GHz, CarPlay's last two
  * (only Android Auto's rows move); Restart head unit while a written change
  * waits for the next head-unit start, and the Restart row while it has
@@ -43,7 +45,8 @@
  * archives; on its right, the preview says what the row in focus does, its
  * picture the address's QR code on the pages' background (src/qr.js), a PNG
  * in QR_DIR (RAM) replaced when the address changes. The app holds the logs
- * socket while the page is visible. *
+ * socket while the page is visible.
+ *
  * CarPlay's Patch button is enabled for an unpatched or unknown state and Remove
  * patch for a patch, both only with no change pending (waze_cluster_control.js
  * canEnable/canDisable). Android Auto's rows are offered also while one of
@@ -74,9 +77,17 @@ const someipBuilders = require('oap-sdk/src/someip/someipBuilders');
 const i18n = require('./i18n.js');
 const { WazeClusterControl, ZOOM_STEP, SHOWN_ON } = require('./waze_cluster_control.js');
 const { LogsControl, ROWS: LOGS_ROWS } = require('./logs_control.js');
-const { qrPreviewPng } = require('./qr.js');
 const { ProfileSync, sessionReader } = require('./profile_sync.js');
 const previews = require('./previews.js');
+
+/* the Logs page's preview picture with the QR code (src/qr.js), loaded once that page shows one */
+let qrPngFn = null;
+function getQrPng() {
+    if (!qrPngFn) {
+        qrPngFn = require('./qr.js').qrPreviewPng;
+    }
+    return qrPngFn;
+}
 
 const logger = logging.getSDKLogger();
 
@@ -97,6 +108,9 @@ const AA_ZOOM_OUT_NAME = 'wocAaZoomOut';
 const AA_ZOOM_IN_NAME = 'wocAaZoomIn';
 const AA_CARD_NAME = 'wocAaCard';
 const GUIDE_NAME = 'wocGuide';
+const TURN_CARD_NAME = 'wocTurnCard';
+const TURN_CARD_SHOW_NAME = 'wocTurnCardShow';
+const TURN_CARD_HINT_NAME = 'wocTurnCardHint';
 const HEAD_GENERAL_NAME = 'wocHeadGeneral';
 const HEAD_HUD_NAME = 'wocHeadHud';
 const HUD_NAME = 'wocHud';
@@ -124,6 +138,7 @@ const NO_ROW = 4294967295;
 const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
 const HIDE_SETTLE_MS = 800;
+const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
 const { t } = i18n;
 const QR_DIR = path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(),
@@ -148,6 +163,7 @@ class WazeClusterApp extends OnlineApp {
     constructor() {
         super();
         this._state = null;
+        this._rhmiReady = false;
         this._components = {};
         this._actionById = {};
         this._lastPress = {};
@@ -198,8 +214,8 @@ class WazeClusterApp extends OnlineApp {
             return this.initialized();
         }
         const foregroundStart = this._startedForeground();
-        return this._setupRhmi()
-            .then(() => this._setupLanguage())
+        const langReady = this._setupLanguage();
+        return this._setupRhmi(langReady)
             .then(() => this._registerEntryPoints())
             .then(() => {
                 // A foreground start declares itself ACTIVE before initialized()
@@ -229,7 +245,7 @@ class WazeClusterApp extends OnlineApp {
     }
 
     /* ---- RHMI ---- */
-    _setupRhmi() {
+    _setupRhmi(langReady) {
         const rhmi = this.rhmiApplication;
         this._state = rhmi.getByName(STATE_NAME);
         this._logsState = rhmi.getByName(LOGS_STATE);
@@ -237,7 +253,7 @@ class WazeClusterApp extends OnlineApp {
             return Promise.reject(new Error(`uiDescription has no ${STATE_NAME} or ${LOGS_STATE}`));
         }
         const names = [STATUS_NAME, MAP_NAME, RESTART_STATUS_NAME, ENABLE_NAME, DISABLE_NAME, WIFI_NAME, WIFI_HINT_NAME, AA_STATUS_NAME,
-            AA_ENABLE_NAME, AA_DISABLE_NAME, AA_ZOOM_NAME, AA_ZOOM_OUT_NAME, AA_ZOOM_IN_NAME, AA_CARD_NAME, RESTART_NAME, GUIDE_NAME,
+            AA_ENABLE_NAME, AA_DISABLE_NAME, AA_ZOOM_NAME, AA_ZOOM_OUT_NAME, AA_ZOOM_IN_NAME, AA_CARD_NAME, RESTART_NAME, GUIDE_NAME, TURN_CARD_NAME, TURN_CARD_SHOW_NAME, TURN_CARD_HINT_NAME,
             HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME,
             PREVIEW_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
@@ -272,6 +288,9 @@ class WazeClusterApp extends OnlineApp {
             delete this._written[`selected:${GUIDE_NAME}`];
             this._control.toggleGuidance();
         });
+        /* the turn card over the map: off, below the arrow, at the top, in turn */
+        this._bind(TURN_CARD_NAME, () => this._control.nextTurnCard());
+        this._bind(TURN_CARD_SHOW_NAME, () => this._control.showTurnCardExample());
         this._bind(HUD_KEEP_NAME, () => {
             /* as for the turn box: the render's answer decides the tick */
             delete this._written[`selected:${HUD_KEEP_NAME}`];
@@ -347,8 +366,15 @@ class WazeClusterApp extends OnlineApp {
         this._state.on('visible', (event) => this._pageVisible('main', isTrue(event && event.visible)));
         this._logsState.on('visible', (event) => this._pageVisible('logs', isTrue(event && event.visible)));
         this._removeStaleQr();
-        return Promise.all([this._state.updateResources(), this._logsState.updateResources()]).then(() => {
+        const waitLang = langReady ? Promise.race([langReady, new Promise((resolve) => {
+            const tm = setTimeout(resolve, LANG_INIT_WAIT_MS);
+            if (tm.unref) {
+                tm.unref();
+            }
+        })]) : Promise.resolve();
+        return Promise.all([this._state.updateResources(), this._logsState.updateResources(), waitLang]).then(() => {
             logger.info(`page ready: ${names.length} components found`);
+            this._rhmiReady = true;
             this._render();
             this._renderLogs();
             this._setupPreviews();
@@ -463,7 +489,7 @@ class WazeClusterApp extends OnlineApp {
         logger.info(`languages: en ${i18n.codes().join(' ')}`);
         const [iface, instance] = HMI_CONTEXT;
         let proxy;
-        Promise.resolve()
+        return Promise.resolve()
             .then(() => someipBuilders.buildTypedProxy(iface, instance))
             .then((p) => { proxy = p; return proxy.init(); })
             .then(() => proxy.waitUntilAvailable())
@@ -476,11 +502,13 @@ class WazeClusterApp extends OnlineApp {
     _displayLanguage(value) {
         if (i18n.setHmiLanguage(value)) {
             logger.info(`display language ${value}: ${i18n.language()}`);
-            this._render();
-            this._renderLogs();
-            this._showPreview();
-            this._logsPreview.shown = null;
-            this._showLogsPreview();
+            if (this._rhmiReady) {
+                this._render();
+                this._renderLogs();
+                this._showPreview();
+                this._logsPreview.shown = null;
+                this._showLogsPreview();
+            }
         }
     }
 
@@ -562,6 +590,7 @@ class WazeClusterApp extends OnlineApp {
         if (page === 'logs') {
             if (visible) {
                 this._logs.open();
+                this._renderLogs();
             } else {
                 this._logs.close();
             }
@@ -569,9 +598,12 @@ class WazeClusterApp extends OnlineApp {
         clearTimeout(this._hideTimer);
         this._hideTimer = null;
         if (visible) {
+            const wasVisible = this._visible;
             this._sawForeground = true;
             this._setVisible(true);
-            this._profiles.load();
+            if (this._control.connectedPatch() && !this._profiles.loading() && (page === 'main' || !wasVisible)) {
+                this._profiles.load();
+            }
         } else if (!this._pages.main && !this._pages.logs) {
             this._hideTimer = setTimeout(() => {
                 this._hideTimer = null;
@@ -598,6 +630,7 @@ class WazeClusterApp extends OnlineApp {
             if (this._shownPage === 'logs') {
                 this._pages.logs = true;
                 this._logs.open();
+                this._renderLogs();
             }
         } else {
             this._control.close();
@@ -728,6 +761,13 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(GUIDE_NAME, hide !== null && !unavailable && c.clusterOn() !== false);
         this._write(GUIDE_NAME, t("Hide BMW's turn box"));
         this._setSelected(GUIDE_NAME, !!hide && !unavailable);
+        this._write(TURN_CARD_NAME, c.turnCardText());
+        this._setEnabled(TURN_CARD_NAME, c.canSetTurnCard());
+        this._write(TURN_CARD_SHOW_NAME, t('Show an example'));
+        this._setEnabled(TURN_CARD_SHOW_NAME, c.canShowTurnCardExample());
+        const cardHint = c.turnCardHint();
+        this._write(TURN_CARD_HINT_NAME, cardHint);
+        this._setVisibleComp(TURN_CARD_HINT_NAME, cardHint !== '');
         this._write(HUD_NAME, c.hudText());
         this._write(HUD_KEEP_NAME, t("Keep HUD map over BMW's pop-ups"));
         this._setSelected(HUD_KEEP_NAME, c.hudKeepShown() === true);
@@ -755,7 +795,9 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(LOGS_SAVE, this._logs.canSave());
         const rows = this._logs.rows();
         LOGS_ROW_NAMES.forEach((name, i) => this._write(name, oneRow(rows[i])));
-        this._showQr(this._logs.url());
+        if (this._pages.logs) {
+            this._showQr(this._logs.url());
+        }
     }
 
     /* Writes url's QR code (none: a blank card) as a new file, shows it as the
@@ -778,7 +820,7 @@ class WazeClusterApp extends OnlineApp {
             }
             fs.chmodSync(QR_DIR, 0o755);
             const file = path.join(QR_DIR, `qr_${Date.now()}.png`);
-            fs.writeFileSync(file, qrPreviewPng(url).png);
+            fs.writeFileSync(file, getQrPng()(url).png);
             fs.chmodSync(file, 0o644);
             const bundle = rhmi.getResourceBundle();
             const old = this._qr.file;

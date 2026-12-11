@@ -13,6 +13,7 @@
  *   cr.on('target', (name, state, holder, reason, guideDisabled, disabled) => { ... });
  *   cr.on('budget', (capKb, maxKb, reason) => { ... });
  *   cr.on('fps_cap', (fps, app) => { ... });   // another app holds this one's videos (0: released)
+ *   cr.on('quarantine', (reason) => { ... });   // kept off the display until the next ignition cycle ('': connection gone)
  *   cr.on('ready', () => cr.pixels(badge, null, rgba));   // after every (re)connect
  *   cr.connect();
  *   ...
@@ -108,19 +109,22 @@ function jsonMessage(obj) {
 /* A frame message: u32 ref, u64 id, u16 rect count, rects, pixels. */
 function frameMessage(ref, id, rects, pixels) {
     const head = 14 + rects.length * 8;
-    const body = Buffer.alloc(head + pixels.length);
-    body.writeUInt32LE(ref >>> 0, 0);
-    body.writeUInt32LE(id % 0x100000000, 4);
-    body.writeUInt32LE(Math.floor(id / 0x100000000), 8);
-    body.writeUInt16LE(rects.length, 12);
+    const bodyLen = head + pixels.length;
+    const m = Buffer.allocUnsafe(5 + bodyLen);
+    m.writeUInt32LE(bodyLen + 1, 0);
+    m[4] = FRAME_T;
+    m.writeUInt32LE(ref >>> 0, 5);
+    m.writeUInt32LE(id % 0x100000000, 9);
+    m.writeUInt32LE(Math.floor(id / 0x100000000), 13);
+    m.writeUInt16LE(rects.length, 17);
     rects.forEach((r, i) => {
-        body.writeUInt16LE(r.x, 14 + i * 8);
-        body.writeUInt16LE(r.y, 16 + i * 8);
-        body.writeUInt16LE(r.w, 18 + i * 8);
-        body.writeUInt16LE(r.h, 20 + i * 8);
+        m.writeUInt16LE(r.x, 19 + i * 8);
+        m.writeUInt16LE(r.y, 21 + i * 8);
+        m.writeUInt16LE(r.w, 23 + i * 8);
+        m.writeUInt16LE(r.h, 25 + i * 8);
     });
-    pixels.copy(body, head);
-    return message(FRAME_T, body);
+    pixels.copy(m, 5 + head);
+    return m;
 }
 
 /* A mesh message: u32 ref, part, vertices, indices, u8 mask, then the
@@ -129,17 +133,20 @@ function meshMessage(ref, part, g) {
     const v = g.positions.length / 3;
     const arrays = [g.positions, g.normals, g.texcoords, g.colors].filter((a) => a && a.length);
     const floats = arrays.reduce((n, a) => n + a.length, 0);
-    const body = Buffer.alloc(17 + floats * 4 + g.indices.length * 2);
-    body.writeUInt32LE(ref >>> 0, 0);
-    body.writeUInt32LE(part >>> 0, 4);
-    body.writeUInt32LE(v, 8);
-    body.writeUInt32LE(g.indices.length, 12);
-    body[16] = (g.normals && g.normals.length ? 1 : 0) | (g.texcoords && g.texcoords.length ? 2 : 0) |
+    const bodyLen = 17 + floats * 4 + g.indices.length * 2;
+    const m = Buffer.allocUnsafe(5 + bodyLen);
+    m.writeUInt32LE(bodyLen + 1, 0);
+    m[4] = MESH_T;
+    m.writeUInt32LE(ref >>> 0, 5);
+    m.writeUInt32LE(part >>> 0, 9);
+    m.writeUInt32LE(v, 13);
+    m.writeUInt32LE(g.indices.length, 17);
+    m[21] = (g.normals && g.normals.length ? 1 : 0) | (g.texcoords && g.texcoords.length ? 2 : 0) |
         (g.colors && g.colors.length ? 4 : 0);
-    let off = 17;
-    arrays.forEach((a) => { for (let i = 0; i < a.length; i++, off += 4) body.writeFloatLE(a[i], off); });
-    for (let i = 0; i < g.indices.length; i++, off += 2) body.writeUInt16LE(g.indices[i], off);
-    return message(MESH_T, body);
+    let off = 22;
+    arrays.forEach((a) => { for (let i = 0; i < a.length; i++, off += 4) m.writeFloatLE(a[i], off); });
+    for (let i = 0; i < g.indices.length; i++, off += 2) m.writeUInt16LE(g.indices[i], off);
+    return m;
 }
 
 function flag(v) { return v ? 1 : 0; }
@@ -198,9 +205,11 @@ class ClusterRender extends EventEmitter {
         this.targets = '';
         this.fpsCap = 0;        /* another app's others_fps holding this one's videos (fps_cap); 0: none */
         this.fpsCapApp = '';
+        this.quarantine = '';   /* why the service keeps this app off the display (quarantine); '': it does not */
         this.hostLayers = false;
         this.hostHide = false;
         this.layerHosts = new Map();   /* hosts from this app's layers: hosted target -> { into, msg } */
+        this.cutouts = new Map();   /* this app's cut-outs: target and id -> message */
     }
 
     connect() {
@@ -216,6 +225,7 @@ class ClusterRender extends EventEmitter {
         this.sock = null;
         this.ready = false;
         this._releaseFpsCap();
+        this._releaseQuarantine();
     }
 
     _open() {
@@ -244,6 +254,7 @@ class ClusterRender extends EventEmitter {
             this.connected = false;
             this.pendingFrames.clear();
             this._releaseFpsCap();
+            this._releaseQuarantine();
             if (wasReady) this.emit('disconnected');
             if (this.closed) return;
             const ms = BACKOFF_MS[Math.min(this.backoff, BACKOFF_MS.length - 1)];
@@ -335,10 +346,12 @@ class ClusterRender extends EventEmitter {
             this.sceneAnim = ev.scene_anim === 1;   /* takes --play and --skip edit lines */
             this.texts = ev.text === 1;   /* takes fonts and text layers (font(), text()) */
             this.overOrder = ev.over_order === 1;   /* takes a scene's over_order */
+            this.cuts = ev.cutout === 1;   /* takes cut-outs (cutout()) */
             this.ready = true;
             this.backoff = 0;
             /* after the layers, which went at connect */
             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
+            if (this.cuts) this.cutouts.forEach((m) => this._send(m));
             if (this.canvases || this.texts) this._replay(true);
             this._pump();
             this.emit('ready');
@@ -348,6 +361,9 @@ class ClusterRender extends EventEmitter {
             this.emit('target', ev.target, ev.state, ev.holder, ev.reason, ev.guide_disabled === 1, ev.disabled === 1);
         } else if (ev.ev === 'budget') {
             this.emit('budget', ev.cap_kb_per_s, ev.max_kb_per_s, ev.reason);
+        } else if (ev.ev === 'quarantine') {
+            this.quarantine = ev.reason || 'quarantined';
+            this.emit('quarantine', this.quarantine);
         } else if (ev.ev === 'fps_cap') {
             this.fpsCap = ev.fps || 0;
             this.fpsCapApp = this.fpsCap ? ev.app || '' : '';
@@ -378,6 +394,13 @@ class ClusterRender extends EventEmitter {
         this.emit('fps_cap', 0, '');
     }
 
+    /* The connection gone: the quarantine it told of goes with it. */
+    _releaseQuarantine() {
+        if (!this.quarantine) return;
+        this.quarantine = '';
+        this.emit('quarantine', '');
+    }
+
     _send(obj) {
         if ((obj.ref !== undefined && obj.op !== 'hello' && this._held(obj.ref)) ||
             (obj.op === 'bind' && this._held(obj.asset))) return;
@@ -385,7 +408,7 @@ class ClusterRender extends EventEmitter {
     }
 
     _write(m) {
-        if (!this.sock || !this.connected) return;
+        if (!this.sock || !this.connected || this.quarantine) return;   /* quarantined: the service drops it */
         if (!this.sock.write(m)) this.blocked = true;
     }
 
@@ -726,6 +749,23 @@ class ClusterRender extends EventEmitter {
         const h = this.layerHosts.get(target);
         this.layerHosts.delete(target);
         if (this.ready && this.hostLayers) this._send({ op: 'unhost', into: h ? h.into : '', target: target });
+    }
+
+    /* A window through every layer on target, every app's (PROTOCOL.md
+     * "Cut-outs"): r {x, y, w, h} in target pixels, or null to close it; id
+     * (0-255, default 0) is which of this app's cut-outs there. Kept, and
+     * sent to a service whose hello has cutout 1, now or once one is
+     * connected. */
+    cutout(target, r, id) {
+        id = id || 0;
+        const m = { op: 'cutout', target: target, id: id };
+        if (r && r.w > 0 && r.h > 0) {
+            Object.assign(m, { x: r.x, y: r.y, w: r.w, h: r.h });
+            this.cutouts.set(target + ' ' + id, m);
+        } else {
+            this.cutouts.delete(target + ' ' + id);
+        }
+        if (this.ready && this.cuts) this._send(m);
     }
 
     _hostMsg(m, opts) {

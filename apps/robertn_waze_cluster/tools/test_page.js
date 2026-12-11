@@ -60,7 +60,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { FakeRender, FakePatch, FakeLogs, RENDER_PAGE, RENDER_FPS } = require('./fakes.js');
-const { RENDER_PATH, PATCH_PATH, PENDING_PATH, SIZE, SAFE, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
+const { RENDER_PATH, PATCH_PATH, PENDING_PATH, SIZE, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
 const { LOGS_PATH } = require('../src/logs_control.js');
 
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'mgu-app.json'), 'utf8'));
@@ -300,7 +300,7 @@ async function main() {
         .map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadGeneral General', 'wocShowOn Show on: Cluster', 'wocProfile Own settings for this driver', 'wocProfileStatus ', 'wocMap Cluster map: Off', "wocGuide Hide BMW's turn box", 'wocLogs Logs',
+        'wocHeadGeneral General', 'wocShowOn Show on: Cluster', 'wocProfile Own settings for this driver', 'wocProfileStatus ', 'wocMap Cluster map: Off', "wocGuide Hide BMW's turn box", 'wocTurnCard Turn card: \u2014', 'wocTurnCardShow Show an example', 'wocTurnCardHint ', 'wocLogs Logs',
         'wocSepHud ', 'wocHeadHud Head-up display', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
         'wocSepCarPlay ', 'wocHeadCarPlay CarPlay', 'wocStatus Status: Connecting…', 'wocEnable Patch', 'wocDisable Remove patch', 'wocWifi ', 'wocWifiHint ',
@@ -330,11 +330,11 @@ async function main() {
     assert.deepStrictEqual(components['62'].rows.map((r) => r.ItemSelectionText.value), components['62'].rows.map((r) => r.ItemText.value),
         'each choice shows under Show on\'s name, closed, as it reads in the list');
     /* the page: the narrow list, the preview on its right, named by the page's Preview property */
-    assert(/<container id="1" type="state" widget="LT_State_Regular_ContentHidden">\s*<property id="4" value="94"\/>/.test(XML),
-        'application.xml: the main page is the narrow list, its preview component 94');
-    assert.deepStrictEqual(UI.containers['1'].properties.Preview, { value: 94, type: 'UInt' }, 'uiDescription: the page\'s Preview is component 94');
-    assert.deepStrictEqual(components['94'], { type: 'preview', name: 'wocPreview' });
-    assert(/<layoutGroup id="\d+" name="ContentPreview">\s*<component id="94" type="preview" widget="LT_PreviewTable_1Graphic_1TextBottom"\/>\s*<\/layoutGroup>/.test(XML),
+    assert(/<container id="1" type="state" widget="LT_State_Regular_ContentHidden">\s*<property id="4" value="98"\/>/.test(XML),
+        'application.xml: the main page is the narrow list, its preview component 98');
+    assert.deepStrictEqual(UI.containers['1'].properties.Preview, { value: 98, type: 'UInt' }, 'uiDescription: the page\'s Preview is component 98');
+    assert.deepStrictEqual(components['98'], { type: 'preview', name: 'wocPreview' });
+    assert(/<layoutGroup id="\d+" name="ContentPreview">\s*<component id="98" type="preview" widget="LT_PreviewTable_1Graphic_1TextBottom"\/>\s*<\/layoutGroup>/.test(XML),
         'application.xml: the preview, a picture and up to three lines, in the ContentPreview group');
     /* every row the controller stops on has a preview, and every picture is shipped */
     const previews = require('../src/previews.js');
@@ -346,21 +346,23 @@ async function main() {
     assert.deepStrictEqual(['MinValue', 'MaxValue', 'NumberOfSteps'].map((k) => components['52'].rows[0][k].value), [0, HUD_SIZE_STEPS, HUD_SIZE_STEPS],
         'the slider: one step for each 5 %');
     /* every info row reads "Name: Value" */
-    assert(main.filter(([, type, name]) => type === 'label' && !/^wocHead|^(wocProfileStatus|wocRestartStatus|wocWifi|wocWifiHint)$/.test(name))
+    assert(main.filter(([, type, name]) => type === 'label' && !/^wocHead|^(wocProfileStatus|wocRestartStatus|wocWifi|wocWifiHint|wocTurnCardHint)$/.test(name))
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.type !== 'preview' && d.properties.Visible.value !== 1).map((d) => d.name);
-    assert.deepStrictEqual(hidden, ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus'],
-        'every row ships shown but CarPlay Wi-Fi, its line, the restart\'s two and the driver profile\'s line');
+    assert.deepStrictEqual(hidden, ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint'],
+        'every row ships shown but CarPlay Wi-Fi, its line, the restart\'s two, the driver profile\'s line and the turn card\'s line');
     /* a row's name wraps to a second line in the narrow list rather than being cut off */
     assert(Object.values(widgets).every((w) => !/_1Row$/.test(w) || w === 'LT_Label_Header_1Row'), 'every row but the headers takes two lines when it needs them');
+    /* the turn card's line names a setting of the car, the page's longest text: up to four lines */
+    assert.strictEqual(widgets.wocTurnCardHint, 'LT_Label_4Row_1TextDyn', 'the turn card\'s line: up to four lines');
     assert.deepStrictEqual(['wocSepHud', 'wocSepCarPlay', 'wocSepAa'].map((n) => main.findIndex(([, , name]) => name === n) + 1),
         ['wocHeadHud', 'wocHeadCarPlay', 'wocHeadAa'].map((n) => main.findIndex(([, , name]) => name === n)),
         'a separator before each section header but General');
     assert(/<component id="34" type="button" widget="LT_Button_2Row_1TextDyn">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
-    ['29', '30', '64'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_2Row_1TextDyn">\\s*<property id="2" value="0"\\/>\\s*` +
+    ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_[24]Row_1TextDyn">\\s*<property id="2" value="0"\\/>\\s*` +
         '<property id="3" value="0"\\/>').test(XML), `application.xml: ${components[id].name}, hidden and unfocusable`));
     console.log('ok   the main page: General, HUD, CarPlay and Android Auto under unfocusable header rows, Show on the first stop; no log rows; ' +
-        'the driver profile\'s line under Own, CarPlay Wi-Fi and its line CarPlay\'s last, the restart\'s rows the page\'s last, all five hidden');
+        'the driver profile\'s line under Own, CarPlay Wi-Fi and its line CarPlay\'s last, the restart\'s rows the page\'s last, all six hidden');
     const logsPage = UI.containers['2'];
     assert.strictEqual(logsPage.name, 'ST_OnlineApps_WazeClusterLogs');
     assert.deepStrictEqual(logsPage.properties.ParentState, { value: 1, type: 'UInt' }, 'the Logs page is a child of the main page');
@@ -383,7 +385,7 @@ async function main() {
     await render.listen();
     await patch.listen();
     patch.res = SIZE;
-    patch.safe = SAFE;
+    patch.safe = null;
     patch.announce('patched', 'high', null);
     render.stream(true);
     await until('fake showing', () => render.state === 'showing');
@@ -398,9 +400,12 @@ async function main() {
         const bound = logs.filter((l) => l.startsWith('info: BIND OK: ')).map((l) => l.split(' ')[3]).sort();
         assert.deepStrictEqual(bound, ['wocAaCard', 'wocAaDisable', 'wocAaEnable', 'wocAaZoomIn', 'wocAaZoomOut', 'wocCapture', 'wocDisable', 'wocEnable',
             'wocGuide', 'wocHudCentre', 'wocHudDown', 'wocHudKeep', 'wocHudLeft', 'wocHudRight', 'wocHudUp', 'wocLogs', 'wocLogsSave', 'wocProfile',
-            'wocRestart'],
+            'wocRestart', 'wocTurnCard', 'wocTurnCardShow'],
             'bound buttons and checkbox');
         assert.strictEqual(byName.wocRestart.visible, false, 'restart button hidden while the map shows');
+        /* the handles so far: the preview's pictures, no QR code */
+        assert(![...rhmi.handles].some((f) => /^qr_\d+\.png$/.test(path.basename(f))), 'no QR PNG generated before the Logs page opens');
+        assert(!Object.keys(require.cache).some((k) => /\/src\/qr\.js$/.test(k)), 'qr.js not loaded before the Logs page opens');
         console.log('ok   a page opened while the map is up shows it');
         assert.deepStrictEqual(tileCalls, ['init', 'availability ENABLED'],
             'the tile: enabled, its name and icon left to the app manager');
@@ -456,6 +461,43 @@ async function main() {
         console.log('ok   Android Auto: its own line, Patch, Remove patch, the zoom and the Hide phone\'s turn card checkbox with their values, marked while waiting; ' +
             'not supported on this cluster: every button greyed');
 
+        {
+            /* the turn card: at the top as shipped, then off, below the arrow, at the top, in turn; the example only while it is on */
+            const card = byName.wocTurnCard, show = byName.wocTurnCardShow;
+            await until('the turn card at the top, its example enabled', () => card.text === 'Turn card: At the top' && card.enabled === true && show.enabled === true);
+            card.press();
+            await until('off', () => render.turnCard === 'off' && card.text === 'Turn card: Off' && show.enabled === false);
+            await sleep(450);   /* past the press debounce */
+            card.press();
+            await until('below the arrow', () => render.turnCard === 'bottom' && card.text === 'Turn card: Below the arrow' && show.enabled === true);
+            show.press();
+            await until('the example sent', () => (render.maneuvers || []).length === 1);
+            assert.deepStrictEqual(render.maneuvers[0], { cmd: 'maneuver', kind: 'left', distance: '200 m', road: 'Example street' }, 'the example manoeuvre');
+            await sleep(450);
+            card.press();
+            await until('at the top again', () => render.turnCard === 'top' && card.text === 'Turn card: At the top' && show.enabled === true);
+            render.received = render.received.filter((m) => m.cmd !== 'turn_card' && m.cmd !== 'maneuver');
+            console.log('ok   the turn card: At the top as shipped, then Off, Below the arrow, At the top in turn as the render says; Show an example sends one, greyed while off');
+
+            /* the line under the turn card: what to change in the car while a cluster setting keeps the card empty */
+            const hint = byName.wocTurnCardHint, TO_DO = 'Instrument cluster \u203a Central display area: Map view or Route preview';
+            assert.strictEqual(hint.visible, false, 'no line while the render reports no cause');
+            for (const cause of ['off', 'assisted_driving_view']) {
+                render.turnCardBlocked = cause;
+                render.announce(render.state, render.reason);
+                await until(`the line for ${cause}`, () => hint.visible === true && hint.text === TO_DO);
+                render.turnCardBlocked = null;
+                render.announce(render.state, render.reason);
+                await until(`the line gone after ${cause}`, () => hint.visible === false);
+            }
+            render.turnCardBlocked = 'something_newer';
+            render.announce(render.state, render.reason);
+            await sleep(100);
+            assert.strictEqual(hint.visible, false, 'no line for a cause the app does not know');
+            render.turnCardBlocked = null;
+            render.announce(render.state, render.reason);
+            console.log('ok   the turn card\'s line: what to set in the car while the render reports Off or Assisted Driving View as the cause; none otherwise');
+        }
         const guide = byName.wocGuide;
         await until('the switch enabled, ticked', () => guide.enabled === true && guide.selected === true);
         guide.press();
@@ -808,11 +850,13 @@ async function main() {
         console.log('ok   CarPlay Wi-Fi: 5 GHz alone, 2.4 GHz with the line under it; neither while the band is unknown');
 
         /* Through every state above, no row came or went but the driver
-         * profile's line, CarPlay Wi-Fi, its line and the restart's, and each
+         * profile's line, the turn card's line, CarPlay Wi-Fi, its line and
+         * the restart's, and each
          * button was greyed and enabled in place. */
-        assert.deepStrictEqual([...shownOrHidden].sort(), ['wocProfileStatus', 'wocRestart', 'wocRestartStatus', 'wocWifi', 'wocWifiHint'],
-            'only the driver profile\'s line, CarPlay Wi-Fi, its line and the restart\'s rows are shown and hidden');
-        Object.values(components).filter((d) => !/^(wocRestart|wocWifi|wocProfileStatus)/.test(d.name) && d.type !== 'title' && d.type !== 'preview')
+        assert.deepStrictEqual([...shownOrHidden].sort(), ['wocProfileStatus', 'wocRestart', 'wocRestartStatus', 'wocTurnCardHint', 'wocWifi', 'wocWifiHint'],
+            'only the driver profile\'s line, the turn card\'s line, CarPlay Wi-Fi, its line and the restart\'s rows are shown and hidden');
+        Object.values(components).filter((d) => !/^(wocRestart|wocWifi|wocProfileStatus|wocTurnCardHint)/.test(d.name) && d.type !== 'title' &&
+            d.type !== 'preview')
             .forEach((d) => assert.strictEqual(byName[d.name].visible, true, `${d.name} stays on the page`));
         ['wocEnable', 'wocDisable', 'wocAaEnable', 'wocAaDisable', 'wocAaZoomOut', 'wocAaZoomIn', 'wocAaCard', 'wocGuide', 'wocShowOn', 'wocProfile', 'wocHudSize',
             'wocHudLeft', 'wocHudCentre', 'wocHudKeep']
@@ -836,6 +880,10 @@ async function main() {
         const focusOn = (name, params) => rhmi.emit('userEvent', { eventType: 'FOCUS', sourceId: byName[name].id, parameterMap: params });
         focusOn('wocGuide', { 0: true });
         await until('the turn box\'s preview', () => shows('wocGuide', null));
+        focusOn('wocTurnCard', { 0: true });
+        await until('the turn card\'s preview', () => shows('wocTurnCard', null));
+        focusOn('wocTurnCardShow', { 0: true });
+        await until('Show an example\'s preview', () => shows('wocTurnCardShow', null));
         focusOn('wocHudSize', { 0: true });
         await until('the size slider\'s preview', () => shows('wocHudSize', null));
         focusOn('wocGuide', { 0: false });
