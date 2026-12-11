@@ -1000,11 +1000,13 @@ neither on the cluster (CarPlay 22.28.3, NmeCarPlay r15):
   area of 20 bytes (width, height, x, y, a flag), a byte). Cinemo copies
   the info before it returns (it logs each view area as `viewAreas[n]
   origin: (x, y) size: (w, h)`).
-- `UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
-  indexes)`, slot 0xf8: calls Apple's `AirPlayReceiverSessionViewAreaUpdate`;
-  0x0d without a session. NmeCarPlay (0xa8950) locks the object's mutex
-  at `+0x7a8` and builds the `updateViewArea` message (0x93080), which reads
-  `count` 32-bit indexes from the list into `adjacentViewAreas`.
+- `UpdateViewArea(uuid, duration ms, index, adjacent indexes, their
+  count)`, slot 0xf8: calls Apple's `AirPlayReceiverSessionViewAreaUpdate`;
+  0x0d without a session. The slot (0x1c180) takes the list before its
+  count and passes them the other way round to 0xa8950, which locks the
+  object's mutex at `+0x7a8` and builds the `updateViewArea` message
+  (0x93080) from the count in its fifth argument and the list in its sixth:
+  it reads `count` 32-bit indexes from the list into `adjacentViewAreas`.
 
 The library exports `CinemoCreateCarPlay` (the SDK's, which carplay takes
 from its GOT): it calls the SDK's own (`dlsym(RTLD_NEXT)`) and, with the
@@ -1015,7 +1017,7 @@ flags, for that call only (the display's own areas are put back after
 it). Without the test, the SDK's object is left as it is. A thread reads
 `/run/woc-preload/carplay.viewarea` (which patchd's
 `{"cmd":"view-area","value":N}` writes) every 300 ms and calls
-`UpdateViewArea(<uuid>, 0, N, n, list)`, with every other area as
+`UpdateViewArea(<uuid>, 0, N, list, n)`, with every other area as
 adjacent, each time it is written after carplay started, again every
 300 ms until it returns 0. A file written before that start (the test
 turned on before a crash, say) is not asked for again. Everything the test
@@ -1042,9 +1044,14 @@ made carplay crash in 0x93158, reading the list (a NULL list with a count
 of about 3.3 billion), or hang there with the object's lock held until the
 systemd watchdog aborted it. The fork's 0.14.31 passed no adjacent areas
 (0, NULL): carplay no longer crashed, Cinemo returned 0, and 1.5 s later
-the phone ended the CarPlay session. Since the fork's 0.14.32 the list
-holds every other area advertised. The boot step (`woc-recovery`) refuses
-a plan with a line it does not know, so the test now has its own file.
+the phone ended the CarPlay session. The fork's 0.14.32 put every other
+area advertised in the list, but passed the count before the list (the
+order of 0xa8950, not of the slot): the message got a list at address 2
+and a count of a stack address, and carplay crashed in 0x93158 (on the
+car, with the test on; its crash's registers: `r14` 2, `r12`
+2 + 4 × 0xd3ffeb78). The list now comes before its count, as the slot
+takes them. The boot step (`woc-recovery`) refuses a plan with a line it
+does not know, so the test now has its own file.
 Not known yet: whether the phone takes a view area change on the cluster
 with that list, and a second ShowUI with another URL while the session
 runs, which would let each navigation app have its own layout at run time

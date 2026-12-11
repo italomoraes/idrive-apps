@@ -608,15 +608,18 @@ static void resolve_all(void) { INTERPOSERS(RESOLVE) }
  *     view areas [its own, then one per safe area of the file], each the
  *     same frame as its own and the flags of its own; then Cinemo's own,
  *     and the display's areas put back as they were.
- *   - UpdateViewArea(uuid, duration ms, index, adjacent count, adjacent
- *     indexes) (slot VT_UPDATE_VIEW_AREA) is Cinemo's own, called by a
+ *   - UpdateViewArea(uuid, duration ms, index, adjacent indexes, their
+ *     count) (slot VT_UPDATE_VIEW_AREA) is Cinemo's own, called by a
  *     thread that reads <file> every 300 ms and asks for the area again
  *     each time the file is written after carplay started (a file left from
  *     an earlier start is not asked for), with every other area advertised
- *     as adjacent. The phone ended the session on an empty list. NmeCarPlay's
- *     updateViewArea message reads that many indexes from that list
- *     (0x93158): with only the first four passed, whatever the registers
- *     held made carplay crash or hang.
+ *     as adjacent. The phone ended the session on an empty list. The slot
+ *     (0x1c180 in NmeCarPlay r15) takes the list before its count and hands
+ *     them to the updateViewArea message (0x93080) the other way round; the
+ *     message reads that many indexes from that list (0x93158). With only
+ *     the first four passed, whatever the registers held made carplay crash
+ *     or hang; with the count before the list, the message got a list at
+ *     address 2 and a stack address for a count, and carplay crashed.
  *
  * The layout of the info (CarPlay 22.28.3 with NmeCarPlay r15): displays at
  * +0x38 (count +0x40), 0x70 bytes each; in a display the uuid at +0x28, the
@@ -642,7 +645,7 @@ static int va_on;                       /* the number of extra areas, set once *
 
 static void *va_table[2 + VT_COPY];     /* offset-to-top, type info, slots */
 static int (*va_real_set_info)(void *, void *);
-static int (*va_real_update)(void *, const char *, uint32_t, uint32_t, uint32_t, const uint32_t *);
+static int (*va_real_update)(void *, const char *, uint32_t, uint32_t, const uint32_t *, uint32_t);
 static int (*va_real_show_ui)(void *, const char *, const char *);
 static int (*va_real_keyframe)(void *, const char *);
 static void *va_obj;
@@ -803,7 +806,7 @@ static void *va_loop(void *arg) {
             uint32_t na = 0;
             for (int k = 0; k <= va_on; k++) if (k != pending) adj[na++] = (uint32_t)k;
             if (logged == -2) say("wocpatch: view areas: calling UpdateViewArea(%s, 0, %d), adjacent %u of them\n", va_uuid, pending, na);
-            int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending, na, adj);
+            int r = va_real_update(obj, va_uuid, 0, (uint32_t)pending, adj, na);
             if (r == 0 || r != logged) say("wocpatch: view areas: UpdateViewArea(%s, 0, %d) %d\n", va_uuid, pending, r);
             logged = r;
             if (r != 0) continue;       /* again in 300 ms: no session yet */
@@ -828,7 +831,7 @@ static void va_wrap(void *obj) {
     if (vt == va_table + 2) { __atomic_store_n(&va_obj, obj, __ATOMIC_RELEASE); return; }
     memcpy(va_table, vt - 2, sizeof va_table);
     va_real_set_info = (int (*)(void *, void *))vt[VT_SET_INFO];
-    va_real_update = (int (*)(void *, const char *, uint32_t, uint32_t, uint32_t, const uint32_t *))vt[VT_UPDATE_VIEW_AREA];
+    va_real_update = (int (*)(void *, const char *, uint32_t, uint32_t, const uint32_t *, uint32_t))vt[VT_UPDATE_VIEW_AREA];
     va_real_show_ui = (int (*)(void *, const char *, const char *))vt[VT_SHOW_UI];
     va_real_keyframe = (int (*)(void *, const char *))vt[VT_FORCE_KEYFRAME];
     va_table[2 + VT_SET_INFO] = (void *)va_set_info;

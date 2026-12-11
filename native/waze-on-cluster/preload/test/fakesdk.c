@@ -2,10 +2,12 @@
 /* A stand-in for Cinemo's SDK, for preload_test.sh's view areas test:
  * CinemoCreateCarPlay makes an object whose table of methods has
  * SetInitialInfoResponse at 0xb0 (it prints the view areas of every display
- * it gets), UpdateViewArea at 0xf8 (uuid, ms, index, then the count and
- * list of adjacent areas, which NmeCarPlay reads; any shows in the print),
- * ShowUI at 0x58 and ForceKeyframe at 0x38 (each prints the call), as
- * NmeCarPlay r15 lays them out. */
+ * it gets), UpdateViewArea at 0xf8 (uuid, ms, index, then the list of
+ * adjacent areas and its count, which NmeCarPlay reads; any shows in the
+ * print), ShowUI at 0x58 and ForceKeyframe at 0x38 (each prints the call),
+ * as NmeCarPlay r15 lays them out. A list that is no pointer, or a count no
+ * area table has, prints "update ... not a list" instead: on the car,
+ * carplay crashed reading such a list (0x93158). */
 #include <stdint.h>
 #include <stdio.h>
 
@@ -33,9 +35,14 @@ static int set_info(void *self, void *info) {
 }
 
 static int sessions;
-static int update(void *self, const char *uuid, uint32_t ms, uint32_t idx, uint32_t n, const uint32_t *adjacent) {
+static int update(void *self, const char *uuid, uint32_t ms, uint32_t idx, const uint32_t *adjacent, uint32_t n) {
     (void)self;
     if (!sessions++) return 13;     /* no session yet, once */
+    if ((uintptr_t)adjacent < 4096 || n > 8) {
+        printf("update %s %u %u not a list: %p, %u of them\n", uuid, ms, idx, (const void *)adjacent, n);
+        fflush(stdout);
+        return 0;
+    }
     printf("update %s %u %u adjacent", uuid, ms, idx);
     for (uint32_t k = 0; k < n; k++) printf(" %u", adjacent[k]);
     printf("\n");
