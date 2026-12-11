@@ -74,6 +74,11 @@ The app is in the head unit's display language.
   its own, so ours shows over it only once you choose a place.
 - **Show an example:** an example turn card on the cluster for 10 seconds,
   to see where it sits.
+- While the turn card is on and the navigation guides with the map on the
+  cluster, the cluster's central display area set to Off or Assisted
+  Driving View leaves the card without manoeuvres; a line under these then
+  says what to set: `Instrument cluster › Central display area: Map view or
+  Route preview`.
 - **Logs:** opens the Logs page (see below).
 
 **HUD**

@@ -22,6 +22,9 @@
  *                   (idle's reason: why a live stream shows no map; hide_bmw_guidance 0|1,
  *                    absent from a tool before the switch; guide_disabled 1: the cluster
  *                    renderer keeps BMW's turn box shown whatever the switch)
+ *                   (turn_card_blocked "off"|"assisted_driving_view": only while the
+ *                    turn card is on, its map shows on the cluster, the navigation guides and the cluster's
+ *                    Central display area setting keeps its manoeuvres away)
  *                   {"ev":"log"}, {"ev":"slots"}   ignored here
  *
  *   Patch daemon socket (PATCH_PATH; root helper, group tm_oap_app)
@@ -926,6 +929,16 @@ class WazeClusterControl extends EventEmitter {
         const names = { off: t('Off'), bottom: t('Below the arrow'), top: t('At the top') };
         const mode = this.turnCard();
         return t('Turn card: {0}', mode === null ? '\u2014' : names[mode]);
+    }
+
+    /* The line under the turn card's rows: the setting to change while one
+     * keeps the card's manoeuvres away (the tool's turn_card_blocked, "off"
+     * or "assisted_driving_view"); '' otherwise, and with a tool that does
+     * not report it. */
+    turnCardHint() {
+        const v = this.renderStatus && this.renderStatus.turn_card_blocked;
+        return v === 'off' || v === 'assisted_driving_view'
+            ? t('Instrument cluster › Central display area: Map view or Route preview') : '';
     }
 
     /* The card follows the map on the cluster. */

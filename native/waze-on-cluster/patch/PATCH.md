@@ -811,9 +811,9 @@ update, until the Patch button; one boot recovery turned off stays off
 for the file it turned off, and the next install plans another build
 again, on trial.
 
-**The library.** `libwocpatch.so` (C, libc, libdl and libpthread only,
-exporting only the open functions its redirects take, below, and this
-fork's view areas test's `CinemoCreateCarPlay`) runs as
+**The library.** `libwocpatch.so` (C, libc and libdl only, exporting only
+the open functions its redirects take and the two its guidance hooks take,
+below) runs as
 a constructor of a preloaded library, after the libraries' own
 constructors and before carplay's: its static initialisers (Edit 5's site
 is one) and `main` have not run. It reads the plan and applies every edit
@@ -859,6 +859,87 @@ Auto's plan redirects `/etc/aapd.conf` ("Android Auto in memory"); carplay's
 has none. A library of an earlier release refuses a plan with a redirect
 whole (a kind of line it does not know), so the program runs as it ships.
 
+**The phone's guidance.** Once every edit is applied, and only then, the
+library also passes the phone's route guidance to waze-on-cluster's socket
+(`WOC_GUIDANCE_SOCKET`, `/run/waze-on-cluster/guidance.sock`, the tool's
+`guidance_socket`), by the hook `WOC_GUIDANCE_HOOK` names: arming writes
+`cinemo` for carplay and `someip` for aapd. A start armed by an earlier
+release's env file, without these lines, takes no hook; arming writes the
+env file again (the run's result kept), so the next start does. Each hook
+sends one datagram without waiting (dropped while nobody listens or the
+socket's queue is full) and then calls the program's own function with the
+same arguments, returning its result; nothing is changed on the way, and a
+hook that finds anything it does not expect sends nothing
+(`preload/wocpatch.c`, "The phone's guidance"; the datagrams:
+`src/guidance_hook.h`).
+
+- **carplay** makes its iAP2 session with the Cinemo SDK's
+  `CinemoCreateIAP(ICinemoIAP **)`, bound by name, which the library
+  exports: it calls the SDK's and, when the session is what it expects,
+  points the session object at a copy of its vtable whose `Open` (slot 5)
+  is the library's. `Open`'s fourth argument is carplay's configuration,
+  whose pointer at 0x78 is carplay's route guidance; when that object is
+  what it expects, the library points it at a copy of its 5-slot vtable
+  whose `RouteGuidanceUpdate` (slot 0) and `RouteGuidanceManeuverInformation`
+  (slot 1) are its own, then calls the SDK's `Open`.
+  `LaneGuidanceInformation` (slot 2) and the destructors stay carplay's.
+  Both objects' vtables are copied whole (every entry from slot 0 that
+  points into a loaded program's code, the session's at most 256, the route
+  guidance's exactly 5) and only the objects' own vtable pointers are
+  written: the SDK's and carplay's vtables stay as they are.
+
+  Each object is identified at run time by its C++ RTTI, the way the aapd
+  hook identifies its own, each vtable once with the answer kept: the
+  session's class implements Cinemo's `ICinemoIAP` (a public base at offset
+  0, as the SDK's `CinemoIAP` has it, beside `NmeUnknown`), and slot 5 is a
+  function of the library that defines that class (the SDK exports no name
+  for `Open`); the route guidance's class implements Cinemo's
+  `ICinemoIAPRouteGuidance` (as carplay's
+  `IapSessionWrapper::RouteGuidanceEvents` does) and its vtable is that
+  interface's 5 slots. The interfaces are checked, not carplay's or the
+  SDK's class names, so any build with these objects is hooked and no list
+  of builds is kept. An object that does not check is left alone: carplay
+  runs as it ships and the card uses the route box.
+
+  Every read of the SDK's or carplay's memory (the configuration's pointer,
+  the vtables and typeinfo, the callbacks' structs, their strings and lists)
+  is a copy through a pipe of the library's own: `write` returns `EFAULT`
+  for an address that cannot be read, so a layout other than the expected
+  one is an error, not a crash. (The head unit's Linux 4.14 kernels are
+  built without `process_vm_readv`.) Each callback's struct is copied
+  once, up to the last field carplay's own handlers read (at the same
+  offsets in carplay 22.28.3 and 23.12.3), and read from the copy. A
+  message goes out only when what it holds could be the SDK's: each "sent"
+  byte 0 or 1; each small enum that was sent within iAP2's range
+  (`routeGuidanceState` 0–6, `maneuverState` 0–3, display units 0–4,
+  `drivingSide` and `junctionType` 0–1); a list's entries readable where it
+  has any; each string readable and valid UTF-8 in its first 255 bytes (cut
+  before a character that does not fit there). One that does not is not
+  sent, and the next is looked at the same way. `maneuverType` and the
+  manoeuvre indices are not range-checked: they go out as the phone sent
+  them (the tool keeps at most 256 manoeuvres, and draws a type it has no
+  arrow for as the plain mark). A list goes out with its first 64 indices
+  (junction angles 16).
+- **aapd** sends Android Auto's guidance to the navigation through vsomeip,
+  whose `vsomeip_v3::application_impl::send(std::shared_ptr<message>)`
+  libvsomeip3 3.1.34 and 3.1.37 call through their vtable, bound by name;
+  the library exports it. For each message it asks the service (one call,
+  as `send` itself does); a ProjectedModeGuiding (0xFB35) request
+  `setGuidanceState` (9), `addEventsOnRoute` (11) or `updateEventsOnRoute`
+  (13) goes out with its payload as vsomeip sends it. The first message of
+  each type is checked once: vsomeip's `message_impl` with
+  `message_base_impl`'s `get_service`, `get_method` and
+  `get_interface_version` in its vtable, and the payload a `payload_impl`
+  with its `get_data` and `get_length`. Another type is passed on untouched.
+
+Each costs one datagram per call of the phone's guidance (about 1 to 2 a
+second while guiding); in carplay each call also makes 4 or 5 copies
+through the pipe (8 to 10 system calls), about 10 µs a call with the
+datagram on a desktop CPU (`make test-preload`'s programs; the datagram
+alone about 4 µs); every other vsomeip message in aapd, one comparison
+and one virtual call (about 10 ns on a desktop CPU, `make test-preload`'s
+programs). A crash of an armed start is boot recovery's as for the edits.
+
 **Arming.** The tool's drop-in for `carplay.service` has
 `EnvironmentFile=-/run/woc-preload/carplay.env`. Without that file carplay
 starts as it ships. Boot recovery writes it, only for a start it arms
@@ -866,7 +947,8 @@ starts as it ships. Boot recovery writes it, only for a start it arms
 `LD_PRELOAD` holds the unit's own preload (`carplay.service` has
 `Environment=LD_PRELOAD=/usr/lib/libschedconfig.so.1`; an `EnvironmentFile`
 setting replaces it, so it is read from the unit and kept first), then
-this version's library, and `WOC_PATCH_PLAN` and `WOC_PATCH_RESULT`. `/run`
+this version's library, `WOC_PATCH_PLAN`, `WOC_PATCH_RESULT`, and the
+guidance hook's `WOC_GUIDANCE_SOCKET` and `WOC_GUIDANCE_HOOK`. `/run`
 starts empty at every head-unit start, so a start is armed only by that
 boot's decision. carplay runs as `cia_13002` and is not setuid, so the
 loader honours the preload; the library and plan are world-readable.
@@ -960,102 +1042,6 @@ this version, installed again, never arms the plan over it
 (`rollback_test.js`, part 6). An older release's drop-in has no
 `EnvironmentFile`, so an env file left in `/run` from this boot is never
 read.
-
-### The view areas test (this fork)
-
-A test of this fork's, off unless turned on this boot. The plan is left as
-it is: the test reaches carplay through a file of its own in the preload's
-folder, `/run/woc-preload/carplay.viewareas`, which every head-unit start
-empties (view_areas.js).
-
-patchd's `{"cmd":"phone-card","value":"areas"}` (the name and values the
-screen test app sends) turns it on only while carplay runs CarPlay's patch
-and patchd may restart it, by the Patch button's rule: it writes that
-file, removes an area asked for earlier, and restarts carplay. `"off"`
-removes both files and restarts carplay where patchd may; elsewhere the
-running carplay keeps the test until its next start. Another value, or a
-`safe`, is refused. The status says `phoneCard`: `areas` while the file is
-there, else `off`.
-
-When carplay starts with its plan applied, libwocpatch.so reads the file
-(the result file's name with `.viewareas` for `.result`): one line,
-`viewareas <uuid> <file> <WxH+X+Y> ...`, with one to three safe areas. A
-line that is not whole leaves the test off (`wocpatch: view areas test
-off: ...` in the journal), the plan applied as ever. patchd writes the
-cluster's display (`dd44b566-…` in 22.28.3), the file
-`/run/woc-preload/carplay.viewarea` and two areas (view_areas.js `SAFES`):
-area 1, 504x440+286+0, the phone's own turn card at the top with the
-arrival time where it is; area 2, 400x328+338+0, its compact one. Area 0
-is the plan's own, the default 8x368+534+72.
-
-CarPlay then offers the phone three view areas on the cluster display
-instead of one, and switches between them while the session runs, with no
-restart. Cinemo's `ICinemoCarPlay` has both halves; BMW's carplay uses
-neither on the cluster (CarPlay 22.28.3, NmeCarPlay r15):
-
-- `SetInitialInfoResponse(info)`, slot 0xb0 of the interface's table of
-  methods: the displays carplay declares (`info`+0x38, count +0x40, 0x70
-  bytes each; in a display the uuid at +0x28, the view areas at +0x40,
-  count +0x48, 32 bytes each: width, height, x, y, a pointer to the safe
-  area of 20 bytes (width, height, x, y, a flag), a byte). Cinemo copies
-  the info before it returns (it logs each view area as `viewAreas[n]
-  origin: (x, y) size: (w, h)`).
-- `UpdateViewArea(uuid, duration ms, index, adjacent indexes, their
-  count)`, slot 0xf8: calls Apple's `AirPlayReceiverSessionViewAreaUpdate`;
-  0x0d without a session. The slot (0x1c180) takes the list before its
-  count and passes them the other way round to 0xa8950, which locks the
-  object's mutex at `+0x7a8` and builds the `updateViewArea` message
-  (0x93080) from the count in its fifth argument and the list in its sixth:
-  it reads `count` 32-bit indexes from the list into `adjacentViewAreas`.
-
-The library exports `CinemoCreateCarPlay` (the SDK's, which carplay takes
-from its GOT): it calls the SDK's own (`dlsym(RTLD_NEXT)`) and, with the
-test on, gives the object a copy of its table of methods with
-`SetInitialInfoResponse` replaced: the cluster's display gets its own view
-area and one more per safe area of the line, each with the same frame and
-flags, for that call only (the display's own areas are put back after
-it). Without the test, the SDK's object is left as it is. A thread reads
-`/run/woc-preload/carplay.viewarea` (which patchd's
-`{"cmd":"view-area","value":N}` writes) every 300 ms and calls
-`UpdateViewArea(<uuid>, 0, N, list, n)`, with every other area as
-adjacent, each time it is written after carplay started, again every
-300 ms until it returns 0. A file written before that start (the test
-turned on before a crash, say) is not asked for again. Everything the test
-does goes to the journal (`wocpatch: view areas: ...`).
-
-**The address test.** `{"cmd":"view-area","value":N,"url":name}` writes
-the ShowUI URL of that name after the area (`eta`, `map` or `phone`:
-`maps:/car/instrumentcluster?showETA=yes`, `.../map`, the plan's, or
-`...?showETA=yes&maneuverLayout=topaligned`, the phone's own card; view_areas.js
-`URLS`). Once the area is asked for, the thread sends the phone that URL
-with Cinemo's `ShowUI(url, uuid)` (slot 0x58) on the cluster display, then
-`ForceKeyframe(uuid)` (slot 0x38), as carplay's `requestStream` does
-(`0x18188f`: `rdi` the object, `rsi` the URL, `rdx` the uuid;
-`0x1818c1`: the object and the uuid). Each call is logged before it is
-made (`wocpatch: view areas: calling ...`), so one that never returns
-shows. A file whose URL does not start with `maps:` is refused whole.
-
-**Before.** The fork's 0.14.27 to 0.14.32 ran this test from a `viewareas`
-line in the plan, with the phone's card form and 504x440+286+0 as the
-plan's own area. Up to the fork's 0.14.30 the thread called
-`UpdateViewArea` with the first four arguments only, so the adjacent count
-and list were whatever the registers held: on the car the first request
-made carplay crash in 0x93158, reading the list (a NULL list with a count
-of about 3.3 billion), or hang there with the object's lock held until the
-systemd watchdog aborted it. The fork's 0.14.31 passed no adjacent areas
-(0, NULL): carplay no longer crashed, Cinemo returned 0, and 1.5 s later
-the phone ended the CarPlay session. The fork's 0.14.32 put every other
-area advertised in the list, but passed the count before the list (the
-order of 0xa8950, not of the slot): the message got a list at address 2
-and a count of a stack address, and carplay crashed in 0x93158 (on the
-car, with the test on; its crash's registers: `r14` 2, `r12`
-2 + 4 × 0xd3ffeb78). The list now comes before its count, as the slot
-takes them. The boot step (`woc-recovery`) refuses a plan with a line it
-does not know, so the test now has its own file.
-Not known yet: whether the phone takes a view area change on the cluster
-with that list, and a second ShowUI with another URL while the session
-runs, which would let each navigation app have its own layout at run time
-(robertnisipeanu/idrive-apps#366).
 
 ### Android Auto in memory
 

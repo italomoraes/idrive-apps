@@ -28,13 +28,16 @@
  * phone to another (ArrivalShown). The arrival time shows only as it checks
  * against the car's clock, KombiIF's statusShowTimeDate (0xB51B major 1,
  * instance 1, event 0x801E in eventgroup 1, which uid 5000's policy allows
- * as well; only that event is handled), plus the time left (arrival.h),
+ * as well), plus the time left (arrival.h),
  * once as each payload comes, its outcome kept until the next; the clock's
  * first payload is logged in hex, and each change of the check's outcome. The log has that event's length and its
  * first 26 bytes in hex, the ones the card reads, never the rest (the
  * destination's position and more): a change of them at most once a
  * minute, or once every 10 s when what the card shows changes, to check
- * their layout against a drive.
+ * their layout against a drive. From KombiIF it also reads the cluster's
+ * navigation view, statusConfigurationKombi5 (event 0x8037 in the same
+ * eventgroup, cluster_nav_view.h), logged with its bytes (the first payload,
+ * then each change), for main's status.
  *
  * vsomeip is the unit's libvsomeip3.so.3, loaded at start(), which main
  * calls once the turn card is first on: the binary does not link it, so it
@@ -48,7 +51,19 @@
  * time are not known.
  * The log names event kinds, directions and units the card does not know
  * yet (route_box.h; the first 64 of each), and guidanceState's and
- * guidingProvider's changes, never a road. */
+ * guidingProvider's changes, never a road.
+ *
+ * The phone's own guidance. While libwocpatch's hook in carplay or aapd
+ * reports (guidance_hook.h), the card's manoeuvre is the phone's, whatever
+ * the cluster shows: from the hook of the phone guidingProvider names, and
+ * only then. The hooks send their datagrams to a socket of this process
+ * (guidance_socket, made at start() and removed when this link is
+ * destroyed; writable by all, each datagram taken only
+ * from carplay's or aapd's user, root or this process's own, by the
+ * sender's credentials). A hook reports until its process ends (checked
+ * once a second) or its phone says no route is set. Otherwise, and for
+ * the car's own navigation, the card shows the route box as above. The log
+ * has each change of where the card's manoeuvre comes from. */
 #ifndef WOC_GUIDANCE_LINK_H
 #define WOC_GUIDANCE_LINK_H
 
@@ -61,8 +76,10 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "arrival.h"
+#include "guidance_hook.h"
 #include "guided_card.h"
 #include "turn_card.h"
 
@@ -77,6 +94,9 @@ public:
     GuidanceLink();
     ~GuidanceLink();
 
+    /* The hooks' socket (guidance_socket); "" none. Before start(). */
+    void set_hook_socket(const std::string &path) { hook_path_ = path; }
+
     /* Starts the application and its thread. false (and why) if vsomeip
      * cannot be loaded or does not initialise: the card then shows only the
      * app's example. */
@@ -86,12 +106,23 @@ public:
     /* Readable when a notification came, or a subscription may be due;
      * -1 before start. */
     int fd() const { return wake_[0]; }
+    /* Readable when a hook's datagram came; -1 without the socket. */
+    int hook_fd() const { return hook_fd_; }
+    /* Whether the card's manoeuvre is the phone's own (a hook's), not the
+     * route box's. Any thread. */
+    bool on_hook() const { return on_hook_.load(); }
     /* On the main loop, each pass: subscribes once due; true and the card's
      * manoeuvre when it changed since the last call. */
     bool take(Maneuver *m);
     /* The navigation's guidingProvider: 0 none, 1 CarPlay, 2 Android Auto,
      * ...; -1 not known. Any thread. */
     int provider() const { return provider_.load(); }
+    /* Whether the navigation guides: 1, 0, -1 not known (guided_card.h).
+     * Any thread. */
+    int guiding() const { return guiding_.load(); }
+    /* The cluster's navigation view (cluster_nav_view.h), -1 not known.
+     * Any thread. */
+    int nav_view() const { return nav_view_.load(); }
 
 private:
     void wake();
@@ -102,8 +133,12 @@ private:
     void on_destination(const std::shared_ptr<vsomeip_v3::message> &msg);
     void on_kombi_availability(bool up);
     void on_clock(const std::shared_ptr<vsomeip_v3::message> &msg);
+    void on_nav_view(const std::shared_ptr<vsomeip_v3::message> &msg);
     /* Logs a change of the arrival time's check (arrival.h); under mutex_. */
     void note_check();
+    bool open_hook(std::string *err);
+    /* Takes the hooks' datagrams; on the main loop. */
+    void read_hook(int64_t now);
 
     int wake_[2] = {-1, -1};
     std::shared_ptr<vsomeip_v3::application> app_;
@@ -134,6 +169,19 @@ private:
     uint64_t notifications_ = 0;
     bool first_logged_ = false;
     std::atomic<int> provider_{-1};
+    std::atomic<int> guiding_{-1};
+    std::atomic<int> nav_view_{-1};
+    bool nav_view_logged_ = false;   /* on_nav_view's own */
+
+    /* the hooks: on the main loop only */
+    std::string hook_path_;
+    int hook_fd_ = -1;
+    std::set<uint32_t> hook_uids_;   /* the senders taken */
+    PhoneGuidance phone_;
+    std::vector<uint8_t> hook_buf_;
+    int64_t alive_checked_ = 0;
+    int hook_source_ = -2;   /* the card's source last logged: -1 the route box */
+    std::atomic<bool> on_hook_{false};
 };
 
 }  // namespace woc

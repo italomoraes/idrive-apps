@@ -2,9 +2,28 @@
 
 ## Unreleased
 
+## 0.16.1
+
+Reading CarPlay's guidance for the turn card cannot crash CarPlay. On a
+CarPlay build where it does not find what it expects, CarPlay runs as it
+ships and the turn card shows the navigation's route box.
+
+## 0.16.0
+
+The turn card shows the phone's own next manoeuvre, from CarPlay's and
+Android Auto's guidance as carplay and aapd receive it, whatever the
+cluster's central display area is set to (Off and Assisted Driving View
+included). The patch in memory passes it on to the tool. While the
+navigation names no phone as guiding, or that phone's guidance doesn't
+come, the card falls back to the navigation's route box, and only then does
+the status line name the setting that keeps the card empty.
+
 ## 0.15.3
 
-**This fork, a test:** the cluster's view areas test is back on this version, off until the screen test app turns it on. CarPlay's patch stays as it is: the test is a file in `/run`, so it is off again after every head-unit start, and an area asked for before carplay started is not asked for again. Area 0 is now the default safe area, 1 the phone's own card at the top, 2 its compact one; the address test sends the arrival-time card's URL, the map's or the phone card's, with no new session. An area asked for now gives CarPlay the other areas in the order it takes them: the fork's 0.14.32 gave them the other way round, and carplay crashed.
+While the turn card is on, its map shows on the cluster and the navigation
+guides, the status line names the cluster setting that keeps the card
+without manoeuvres: the central display area set to Off or Assisted Driving
+View (`"turn_card_blocked":"off"` or `"assisted_driving_view"`).
 
 ## 0.15.2
 
