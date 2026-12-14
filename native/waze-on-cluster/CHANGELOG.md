@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.9
+
 This fork's: the package carries `phone_card.js`, which 0.16.8 lacked, so
 patchd starts. 0.16.8 could not be installed: its patchd stopped at once
 ("Cannot find module './phone_card.js'"), and the Store kept the version
