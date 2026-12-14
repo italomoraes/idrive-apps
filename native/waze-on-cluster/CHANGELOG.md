@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+This fork's: the package carries `phone_card.js`, which 0.16.8 lacked, so
+patchd starts. 0.16.8 could not be installed: its patchd stopped at once
+("Cannot find module './phone_card.js'"), and the Store kept the version
+before. A test now checks that every script the package ships finds each
+local module it requires in the package.
+
 ## 0.16.8
 
 This fork's: the turn card can be the phone's own. With Turn card set to
