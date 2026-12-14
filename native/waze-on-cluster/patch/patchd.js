@@ -101,6 +101,18 @@
  *                                   is to be moved to them) and own_settings, or
  *                                   reason. own_settings (also in each status):
  *                                   whether any driver has own map settings.
+ *                  {"cmd":"phone-card","value":"phone"|"compact"|"off"}
+ *                                   (this fork's phone turn card, phone_card.js)
+ *                                   the phone's own turn card on the cluster map
+ *                                   from the next phone session, asked for by this
+ *                                   connection and withdrawn by "off" or its close;
+ *                                   the newest request standing is the one written.
+ *                                   The reply (phone-card-reply) carries ok,
+ *                                   value, phone_card (the one written) and
+ *                                   written (false, with reason, where carplay
+ *                                   is not armed this boot), or refused. Every
+ *                                   status carries phone_card: "phone",
+ *                                   "compact" or null.
  *                  {"cmd":"capture-start"|"capture-stop"|"capture-status"}
  *                                   (capture-reply to the asker; every client gets
  *                                   ev capture, also once a second)
@@ -201,6 +213,7 @@ var headUnit = require('./head_unit.js');
 var record = require('./patch_record.js');
 var wifiBand = require('./wifi_band.js');
 var inmem = require('./inmem.js');
+var phoneCard = require('./phone_card.js');
 var patchReport = require('./patch_report.js');
 
 var HERE = __dirname;
@@ -261,6 +274,8 @@ function roTmo(ms) { return hookDeadline ? Math.max(1000, Math.min(ms, hookDeadl
 var OP_LOCK_WAIT_MS = parseInt(process.env.WOC_OP_LOCK_WAIT_MS, 10) || 15000;
 
 var clients = [];
+/* This fork's phone turn card: the requests standing, each its connection's. */
+var phoneCards = new phoneCard.Requests();
 var logLines = [];
 var busy = null;             /* the target an operation runs for: 'carplay' | 'aa' */
 var rebooting = false;       /* a reboot was requested; ignore further requests */
@@ -1264,6 +1279,8 @@ function status(extra, aaExtra, opts) {
         if (aaExtra) Object.keys(aaExtra).forEach(function (k) { msg.aa[k] = aaExtra[k]; });
         msg.wifi = wifi ? wifi.current() : null;
         msg.own_settings = ownSettings();
+        phoneCards.sync();
+        msg.phone_card = phoneCards.current();
         if (sock) reply(sock, msg); else send(msg);
     }
     readState(function (s) { st = s; done(); }, fresh);
@@ -2725,6 +2742,23 @@ function acceptLogs(sock) {
     sock.on('error', function () {});
 }
 
+/* This fork's phone turn card (phone_card.js): the asker's request taken or
+ * withdrawn, the file made to say the newest one standing, the reply, and a
+ * status to every client. */
+function phoneCardCmd(msg, sock) {
+    var r = phoneCards.ask(sock, msg.value);
+    if (!r.ok) { reply(sock, { ev: 'refused', cmd: 'phone-card', reason: r.reason }); return; }
+    var w = phoneCardChanged(msg.value === 'off' ? 'withdrawn' : msg.value + ' asked for');
+    reply(sock, { ev: 'phone-card-reply', ok: true, value: msg.value, phone_card: r.current, written: w.written, reason: w.reason });
+}
+function phoneCardChanged(why) {
+    var w = phoneCards.sync(), now = phoneCards.current();
+    log('phone card: ' + why + '; ' + (now ? now + ' from the next phone session' : 'none from the next phone session') +
+        (w.written ? '' : ' (not written: ' + w.reason + ')'));
+    status(null, null, {});
+    return w;
+}
+
 function handle(line, sock) {
     var msg;
     try { msg = JSON.parse(line); } catch (e) { return; }
@@ -2789,6 +2823,8 @@ function handle(line, sock) {
     /* The driver profile and its own settings: not operations on carplay either. */
     if (msg.cmd === 'profile' || msg.cmd === 'profile-own') { profileCmd(msg, sock); return; }
     if (msg.cmd === 'reboot') { rebootCmd(sock); return; }
+    /* This fork's phone turn card: a request of this connection's, not an operation on carplay. */
+    if (msg.cmd === 'phone-card') { phoneCardCmd(msg, sock); return; }
 
     /* A command not taken changes no state: only the asker hears why. */
     function refuse(why) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: why }); }
@@ -2889,6 +2925,7 @@ function accept(sock) {
     sock.on('close', function () {
         if (sock._initTimer) { clearTimeout(sock._initTimer); sock._initTimer = null; }
         clients = clients.filter(function (c) { return c !== sock; });
+        if (phoneCards.release(sock)) phoneCardChanged('its asker gone');
     });
     /* The backlog, then the current state after a brief delay so short-lived
      * one-shot clients (e.g. profile updates) do not trigger a status poll. */
