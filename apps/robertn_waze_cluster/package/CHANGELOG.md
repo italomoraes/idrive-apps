@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.3
+
 This fork's: Turn card adds **The phone's** and **The phone's, compact**
 after At the top. They draw none of ours: from the phone's next CarPlay
 connection the phone draws its own turn card at the top of the cluster map,
