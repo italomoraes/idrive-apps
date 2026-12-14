@@ -66,8 +66,14 @@
  * keeps the kernel's receive-buffer autotuning on ("Android Auto's receive
  * buffer" below).
  *
+ * In carplay, with the guidance hook on, it also takes Cinemo's CarPlay
+ * object, for this fork's phone turn card ("The phone's own turn card"
+ * below): with patchd's request there, the next phone session gets the
+ * request's safe area and the phone's own turn card; without it, nothing
+ * changes.
+ *
  * Built with the unit's toolchain (gcc 7.5, glibc 2.27). Exports the open
- * functions above, setsockopt, CinemoCreateIAP and
+ * functions above, setsockopt, CinemoCreateIAP, CinemoCreateCarPlay and
  * vsomeip_v3::application_impl::send, and nothing else.
  */
 #define _GNU_SOURCE
@@ -1174,6 +1180,257 @@ int woc_create_iap(void **out) {
     return r;
 }
 
+/* ---- the phone's own turn card (this fork's) ----------------------------- *
+ *
+ * A choice of this fork's (PATCH.md "The phone's turn card"): the phone
+ * draws its own turn card at the top of the cluster map, for any navigation
+ * app, in place of the map alone the plan asks for. It applies at the next
+ * phone connection; carplay is never restarted for it.
+ *
+ * In carplay, once its plan is applied and the guidance hook is "cinemo"
+ * (whose reads that cannot fault and RTTI this uses), the library takes the
+ * Cinemo SDK's CinemoCreateCarPlay(ICinemoCarPlay **) too, which carplay
+ * calls as it starts: it calls the SDK's, and when the object's class
+ * implements Cinemo's ICinemoCarPlay (its RTTI: that interface a public
+ * base at offset 0, as libNmeCarPlay's CinemoCarPlay has it) and the
+ * interface's ShowUI (slot 11) and SetInitialInfoResponse (slot 22) are
+ * functions of the library that defines that class, points the object at a
+ * copy of its vtable in which those two are ours. Without a request both
+ * call the SDK's with the same arguments.
+ *
+ * The request is the file carplay.phonecard next to the result file, one
+ * line `phonecard <display uuid> <WxH+X+Y>`, which patchd writes while
+ * someone asks for the phone's card and removes when nobody does
+ * (patchd.js "phone-card"). carplay hands Cinemo its info when it starts
+ * and again as each phone session starts (SetInitialInfoResponse). At each
+ * of those calls the file is read:
+ *
+ *   - with the request there and whole, the display <uuid>'s first view
+ *     area goes to Cinemo with the request's safe area (with the flag
+ *     carplay gave its own), and the session that follows is the phone
+ *     card's;
+ *   - in that session, carplay's ShowUI of the plan's map-alone URL on
+ *     <uuid> goes out as PHONE_URL instead, which asks the phone for its own
+ *     turn card at the top of the safe area, with the arrival time at its
+ *     foot.
+ *
+ * Without the file, or with one that is not whole, both pass through as
+ * they are. The phone settles its card when the session starts (a ShowUI
+ * later in a session brings only the arrival time, car-tested), so nothing
+ * is sent mid-session.
+ *
+ * The info's layout (CarPlay 22.28.3 with NmeCarPlay r15): the displays at
+ * +0x38 (their count at +0x40), 0x70 bytes each; in a display its uuid at
+ * +0x28 and its view areas at +0x40 (their count at +0x48), 32 bytes each:
+ * width, height, x, y (u32), the safe area (NULL: the view area itself;
+ * else u32 width, height, x, y and a flag), a byte of flags. Each read goes
+ * through safe_copy; anything that does not read, or does not hold the
+ * request's display with room for the safe area in its first view area,
+ * passes the info through untouched. The one write is the display's
+ * pointer to its view areas, pointed at a copy for the length of the call
+ * and put back; the copy and its safe area are kept until the next call,
+ * should Cinemo keep a pointer into them. */
+#define CP_SHOW_UI 11            /* the interface's slots (0x58 / 8, 0xb0 / 8) */
+#define CP_SET_INFO 22
+#define CP_DISPLAYS_MAX 16
+#define CP_AREAS_MAX 8
+#define CP_UUID_MAX 48
+#define CP_MAP_URL "maps:/car/instrumentcluster/map"
+#define PHONE_URL "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned"
+
+struct cp_safe { uint32_t w, h, x, y, flag; };
+struct cp_area { uint32_t w, h, x, y; struct cp_safe *safe; unsigned char flags, pad[7]; };
+
+static char pc_path[PATH_MAX_ + 16];   /* the request file; set once by the constructor, "" off */
+static char pc_uuid[CP_UUID_MAX];      /* the display of the phone card's session */
+static int pc_session;                 /* 1 while the session that follows is the phone card's */
+static int pc_lock;
+static struct cp_area pc_areas[CP_AREAS_MAX];
+static struct cp_safe pc_safe;
+static struct vt_types cp_types;
+static void *real_create_carplay;
+
+static void __attribute__((format(printf, 1, 2))) pc_say(const char *fmt, ...) {
+    char b[320];
+    va_list ap;
+    va_start(ap, fmt);
+    int l = vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    if (l > 0) (void)!write(2, b, (size_t)(l < (int)sizeof b ? l : (int)sizeof b - 1));
+}
+
+/* The request: 1 with its display and safe area, 0 with no file, -1 for a
+ * file that is not one whole phonecard line (said on stderr). */
+static int pc_request(char *uuid, struct cp_safe *safe) {
+    char text[160], area[32], tail;
+    size_t size, l1 = 0, l2 = 0, l3 = 0, l4 = 0;
+    unsigned w, h, x, y;
+    if (read_file(pc_path, text, sizeof text, &size) < 0) {
+        if (errno == ENOENT) return 0;
+        pc_say("wocpatch: phone card: %s: %s\n", pc_path, strerror(errno));
+        return -1;
+    }
+    const char *nl = memchr(text, '\n', size), *p = text;
+    const char *k = nl && nl + 1 == text + size ? field(&p, nl, &l1) : NULL;
+    const char *u = k ? field(&p, nl, &l2) : NULL, *a = u ? field(&p, nl, &l3) : NULL;
+    if (!k || !is(k, l1, "phonecard") || !u || l2 >= CP_UUID_MAX || memchr(u, 0, l2) || !a || l3 >= sizeof area ||
+        field(&p, nl, &l4)) {
+        pc_say("wocpatch: phone card: %s is not one phonecard line\n", pc_path);
+        return -1;
+    }
+    memcpy(area, a, l3);
+    area[l3] = 0;
+    if (sscanf(area, "%ux%u+%u+%u%c", &w, &h, &x, &y, &tail) != 4 || !w || !h || w > 8192 || h > 8192 || x > 8192 ||
+        y > 8192) {
+        pc_say("wocpatch: phone card: %s: bad safe area %s\n", pc_path, area);
+        return -1;
+    }
+    memcpy(uuid, u, l2);
+    uuid[l2] = 0;
+    *safe = (struct cp_safe){ w, h, x, y, 0 };
+    return 1;
+}
+
+typedef int (*set_info_fn)(void *, void *);
+typedef int (*show_ui_fn)(void *, const char *, const char *);
+
+static int cp_set_info(void *self, void *info) {
+    set_info_fn real = (set_info_fn)orig_of(*(void ***)self)[CP_SET_INFO];
+    char uuid[CP_UUID_MAX], u[CP_UUID_MAX];
+    struct cp_safe want;
+    __atomic_store_n(&pc_session, 0, __ATOMIC_RELEASE);
+    if (!info || pc_request(uuid, &want) <= 0) return real(self, info);
+    unsigned char head[0x48], d[0x50];
+    unsigned char *disp = NULL;
+    size_t nd = 0;
+    if (safe_copy(head, info, sizeof head) == 0) {
+        memcpy(&disp, head + 0x38, sizeof disp);
+        memcpy(&nd, head + 0x40, sizeof nd);
+    }
+    for (size_t i = 0; disp && i < nd && i < CP_DISPLAYS_MAX; i++) {
+        const char *up;
+        struct cp_area *areas, mine[CP_AREAS_MAX];
+        struct cp_safe own = { 0 };
+        size_t na;
+        long ul;
+        if (safe_copy(d, disp + i * 0x70, sizeof d) < 0) break;
+        memcpy(&up, d + 0x28, sizeof up);
+        if (!up || (ul = safe_cstr(u, up, sizeof u - 1)) < 0 || ul >= (long)sizeof u - 1) continue;
+        u[ul] = 0;
+        if (strcmp(u, uuid) != 0) continue;
+        memcpy(&areas, d + 0x40, sizeof areas);
+        memcpy(&na, d + 0x48, sizeof na);
+        if (!areas || na < 1 || na > CP_AREAS_MAX || safe_copy(mine, areas, na * sizeof mine[0]) < 0 ||
+            (mine[0].safe && safe_copy(&own, mine[0].safe, sizeof own) < 0)) {
+            pc_say("wocpatch: phone card: display %s: its view areas do not read\n", u);
+            break;
+        }
+        if (!mine[0].w || !mine[0].h || mine[0].w > 8192 || mine[0].h > 8192 || want.x + want.w > mine[0].w ||
+            want.y + want.h > mine[0].h) {
+            pc_say("wocpatch: phone card: %ux%u+%u+%u does not fit display %s's view area %ux%u\n", want.w, want.h,
+                   want.x, want.y, u, mine[0].w, mine[0].h);
+            break;
+        }
+        want.flag = mine[0].safe ? own.flag : 0;
+        lock(&pc_lock);
+        pc_safe = want;
+        memcpy(pc_areas, mine, na * sizeof mine[0]);
+        pc_areas[0].safe = &pc_safe;
+        struct cp_area **slot = (struct cp_area **)(disp + i * 0x70 + 0x40);
+        *slot = pc_areas;
+        int r = real(self, info);
+        *slot = areas;
+        unlock(&pc_lock);
+        if (mine[0].safe)
+            pc_say("wocpatch: phone card: display %s gets safe area %ux%u+%u+%u (carplay's %ux%u+%u+%u), "
+                   "SetInitialInfoResponse %d\n", u, want.w, want.h, want.x, want.y, own.w, own.h, own.x, own.y, r);
+        else
+            pc_say("wocpatch: phone card: display %s gets safe area %ux%u+%u+%u (carplay's none), "
+                   "SetInitialInfoResponse %d\n", u, want.w, want.h, want.x, want.y, r);
+        if (r == 0) {
+            memcpy(pc_uuid, uuid, sizeof pc_uuid);
+            __atomic_store_n(&pc_session, 1, __ATOMIC_RELEASE);
+        }
+        return r;
+    }
+    pc_say("wocpatch: phone card: no display %s in carplay's info\n", uuid);
+    return real(self, info);
+}
+
+static int cp_show_ui(void *self, const char *url, const char *display) {
+    show_ui_fn real = (show_ui_fn)orig_of(*(void ***)self)[CP_SHOW_UI];
+    if (__atomic_load_n(&pc_session, __ATOMIC_ACQUIRE) && url && display) {
+        char u[sizeof CP_MAP_URL + 1], d[CP_UUID_MAX];
+        long ul = safe_cstr(u, url, sizeof u - 1), dl = safe_cstr(d, display, sizeof d - 1);
+        if (ul == (long)sizeof CP_MAP_URL - 1 && dl >= 0 && dl < (long)sizeof d - 1) {
+            u[ul] = 0;
+            d[dl] = 0;
+            if (strcmp(u, CP_MAP_URL) == 0 && strcmp(d, pc_uuid) == 0) {
+                pc_say("wocpatch: phone card: calling ShowUI(%s, %s) for the map alone\n", PHONE_URL, d);
+                int r = real(self, PHONE_URL, display);
+                pc_say("wocpatch: phone card: ShowUI(%s, %s) %d\n", PHONE_URL, d, r);
+                return r;
+            }
+        }
+    }
+    return real(self, url, display);
+}
+
+/* Whether carplay's object is one of Cinemo's ICinemoCarPlay whose two
+ * slots this takes are the defining library's own functions. */
+static int carplay_ok(void **vt, void *obj) {
+    const void *h[2];
+    void *show, *info;
+    Dl_info of_show, of_info, of_class;
+    (void)obj;
+    return vt_head(vt, h) == 0 && !h[0] && derives(h[1], "14ICinemoCarPlay", 4) && slots_of(vt, VT_MAX) > CP_SET_INFO &&
+           safe_copy(&show, vt + CP_SHOW_UI, sizeof show) == 0 && safe_copy(&info, vt + CP_SET_INFO, sizeof info) == 0 &&
+           dladdr(show, &of_show) && dladdr(info, &of_info) && dladdr(h[1], &of_class) &&
+           of_show.dli_fbase == of_class.dli_fbase && of_info.dli_fbase == of_class.dli_fbase;
+}
+
+EXPORT int woc_create_carplay(void **out) __asm__("CinemoCreateCarPlay");
+int woc_create_carplay(void **out) {
+    create_fn f = (create_fn)__atomic_load_n(&real_create_carplay, __ATOMIC_ACQUIRE);
+    if (!f) {
+        f = (create_fn)dlsym(RTLD_NEXT, "CinemoCreateCarPlay");
+        if (!f) { pc_say("wocpatch: no CinemoCreateCarPlay to call\n"); return -1; }
+        __atomic_store_n(&real_create_carplay, (void *)f, __ATOMIC_RELEASE);
+    }
+    int r = f(out);
+    if (r != 0 || !out || !*out || !pc_path[0]) return r;
+    void *obj = *out, **vt;
+    if (((uintptr_t)obj & 7) || safe_copy(&vt, obj, sizeof vt) < 0 || !vt || ((uintptr_t)vt & 7) || orig_of(vt)) return r;
+    int n = checked(&cp_types, vt, obj, carplay_ok) ? slots_of(vt, VT_MAX) : -1;
+    if (n <= CP_SET_INFO || n > VT_MAX) {
+        pc_say("wocpatch: phone card off: carplay's object is not a CinemoCarPlay this library knows\n");
+        return r;
+    }
+    static const int repl[] = { CP_SHOW_UI, CP_SET_INFO };
+    void *const fns[] = { (void *)cp_show_ui, (void *)cp_set_info };
+    void **copy = copy_of(vt, n, repl, fns, 2);
+    if (!copy) {
+        pc_say("wocpatch: phone card off: no copy of its vtable\n");
+        return r;
+    }
+    __atomic_store_n((void ***)obj, copy, __ATOMIC_RELEASE);
+    pc_say("wocpatch: phone card: carplay's CinemoCarPlay taken, asked for by %s\n", pc_path);
+    return r;
+}
+
+/* The request file's name: the result file's with .phonecard for .result;
+ * only where the guidance hook is "cinemo" (carplay). */
+static void phone_card_init(void) {
+    static const char res_end[] = ".result", pc_end[] = ".phonecard";
+    const char *res = getenv("WOC_PATCH_RESULT");
+    size_t rl = res ? strlen(res) : 0, stem = rl - (sizeof res_end - 1);
+    if (__atomic_load_n(&guide_mode, __ATOMIC_ACQUIRE) != GUIDE_CINEMO || rl < sizeof res_end - 1 ||
+        strcmp(res + stem, res_end) != 0 || stem + sizeof pc_end > sizeof pc_path)
+        return;
+    memcpy(pc_path, res, stem);
+    memcpy(pc_path + stem, pc_end, sizeof pc_end);
+}
+
 /* ---- aapd ---------------------------------------------------------------- */
 
 /* vsomeip's message and payload, by their vtables (vsomeip 3.1's
@@ -1333,6 +1590,7 @@ __attribute__((constructor)) static void wocpatch_init(void) {
             report(s, 1);
             applied = 1;
             guidance_init();
+            phone_card_init();
         }
     }
     munmap(s, sizeof *s);

@@ -4,7 +4,8 @@
 # libwocpatch.so against a test program (target.c): all or nothing, only the
 # plan's program, the result file, the redirects, Android Auto's receive
 # buffer (fstatfail.c fails fstat); its guidance hooks against
-# stand-ins of the Cinemo SDK and vsomeip (guide.c, someip.cpp). Run by `make test-preload` in the unit's
+# stand-ins of the Cinemo SDK and vsomeip (guide.c, someip.cpp); this fork's phone turn card (pc.c).
+# Run by `make test-preload` in the unit's
 # toolchain image: preload_test.sh <libwocpatch.so> <target> <work dir>
 set -eu
 LIB=$1 BIN=$2 W=$3
@@ -263,13 +264,86 @@ out=$("$BIN" sock)
 [ "$out" = "$stock
 $passed" ] && ok "the test program alone: every SO_RCVBUF set" || bad "no library: '$out'"
 
+# This fork's phone turn card: carplay's CarPlay object against the Cinemo
+# stand-in (pc.c), the request in carplay.phonecard next to the result file.
+PC=$D/pc PCREQ=$W/carplay.phonecard
+gplan "$W/pp" "$PC"
+prun() {   # prun <hook> [args]: pc with its plan applied, the result file named as carplay's
+    h=$1; shift
+    : > "$W/carplay.result"
+    WOC_PATCH_PLAN=$W/pp WOC_PATCH_RESULT=$W/carplay.result WOC_GUIDANCE_SOCKET=$SOCK WOC_GUIDANCE_HOOK=$h LD_PRELOAD=$LIB "$PC" "$@" 2> "$W/err"
+}
+CL=dd44b566-fa53-4893-b573-b6344b262958 MN=9a1c5c6e-0000-4000-8000-000000000001
+own="info $MN 1920x720+0+0 safe none areas 1
+info $CL 1088x480+0+0 safe 8x368+534+72 flag 1 areas 2
+set info 0"
+map="showui maps:/car/instrumentcluster/map $CL
+show ui 0
+kept yes"
+phone="info $MN 1920x720+0+0 safe none areas 1
+info $CL 1088x480+0+0 safe 504x440+286+0 flag 1 areas 2
+set info 0
+showui maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned $CL
+show ui 0
+kept yes"
+rm -f "$PCREQ"
+out=$(prun cinemo)
+[ "$out" = "carplay hooked
+$own
+$map" ] && grep -q "phone card: carplay's CinemoCarPlay taken" "$W/err" && ok "phone card: no request, carplay's info and URL go as they are" || bad "no request: '$out' $(cat "$W/err")"
+echo "phonecard $CL 504x440+286+0" > "$PCREQ"
+out=$(prun cinemo)
+[ "$out" = "carplay hooked
+$phone" ] && grep -q "display $CL gets safe area 504x440+286+0 (carplay's 8x368+534+72), SetInitialInfoResponse 0" "$W/err" \
+    && grep -q "phone card: ShowUI(maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned, $CL) 0" "$W/err" \
+    && ok "phone card: the request's safe area on the cluster, the phone's card asked for, carplay's info put back" || bad "request: '$out' $(cat "$W/err")"
+out=$(prun cinemo twice "$PCREQ")
+[ "$out" = "carplay hooked
+$phone
+$own
+$map" ] && ok "phone card: the request gone, the next session as carplay has it" || bad "twice: '$out' $(cat "$W/err")"
+echo "phonecard $CL 504x440+286+0" > "$PCREQ"
+out=$(prun cinemo main)
+[ "$(echo "$out" | sed -n 5p)" = "showui maps:/car/instrumentcluster/map $MN" ] && ok "phone card: a ShowUI on another display goes as it is" || bad "main: '$out'"
+for req in "phonecard $CL" "phonecard $CL 504x440+286+0 more" "phonecard $CL 504x440+286" "other $CL 504x440+286+0"; do
+    echo "$req" > "$PCREQ"
+    out=$(prun cinemo)
+    [ "$out" = "carplay hooked
+$own
+$map" ] && grep -q 'phone card: .*carplay.phonecard' "$W/err" && ok "phone card: '$req' refused and said, nothing changed" || bad "bad request '$req': '$out' $(cat "$W/err")"
+done
+echo "phonecard 00000000-0000-0000-0000-000000000000 504x440+286+0" > "$PCREQ"
+out=$(prun cinemo)
+[ "$out" = "carplay hooked
+$own
+$map" ] && grep -q 'no display 00000000-0000-0000-0000-000000000000' "$W/err" && ok "phone card: a display carplay does not have, nothing changed" || bad "other display: '$out' $(cat "$W/err")"
+echo "phonecard $CL 504x440+700+100" > "$PCREQ"
+out=$(prun cinemo)
+[ "$out" = "carplay hooked
+$own
+$map" ] && grep -q 'does not fit' "$W/err" && ok "phone card: a safe area past the view area, nothing changed" || bad "too big: '$out' $(cat "$W/err")"
+echo "phonecard $CL 504x440+286+0" > "$PCREQ"
+export WOC_TEST_CARPLAY=other
+out=$(prun cinemo)
+unset WOC_TEST_CARPLAY
+[ "$out" = "carplay stock
+$own
+$map" ] && grep -q 'phone card off' "$W/err" && ok "phone card: an object that is not an ICinemoCarPlay, not taken" || bad "other class: '$out' $(cat "$W/err")"
+out=$(prun someip)
+[ "$(echo "$out" | sed -n 1p)" = "carplay stock" ] && ok "phone card: aapd's hook named, not taken" || bad "someip: '$out'"
+out=$(WOC_GUIDANCE_SOCKET=$SOCK WOC_GUIDANCE_HOOK=cinemo WOC_PATCH_RESULT=$W/carplay.result LD_PRELOAD=$LIB "$PC" 2>&1)
+[ "$out" = "carplay stock
+$own
+$map" ] && ok "phone card: no plan, not taken" || bad "unarmed: '$out'"
+rm -f "$PCREQ"
+
 # Only the linker's own symbols (_init, _fini, the section bounds), the
-# open functions the redirects take, setsockopt, and the two the guidance hooks take.
+# open functions the redirects take, setsockopt, the two guidance hooks and CinemoCreateCarPlay.
 OPENS='open|open64|openat|openat64|__open_2|__open64_2|__openat_2|__openat64_2|fopen|fopen64|freopen|freopen64'
 SOCKS='setsockopt'
-HOOKS='CinemoCreateIAP|_ZN10vsomeip_v316application_impl4sendESt10shared_ptrINS_7messageEE'
+HOOKS='CinemoCreateIAP|CinemoCreateCarPlay|_ZN10vsomeip_v316application_impl4sendESt10shared_ptrINS_7messageEE'
 nm -D --defined-only "$LIB" | grep -v -E " (__bss_start|_edata|_end|_init|_fini|$OPENS|$SOCKS|$HOOKS)\$" | grep -q . && bad "exports: $(nm -D --defined-only "$LIB")" || ok "exports the open functions, setsockopt and the hooks only"
-[ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($HOOKS)\$")" -eq 2 ] && ok "exports both hooks" || bad "hooks: $(nm -D --defined-only "$LIB")"
+[ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($HOOKS)\$")" -eq 3 ] && ok "exports the three hooks" || bad "hooks: $(nm -D --defined-only "$LIB")"
 [ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($SOCKS)\$")" -eq 1 ] && ok "exports setsockopt" || bad "setsockopt: $(nm -D --defined-only "$LIB")"
 [ "$(nm -D --defined-only "$LIB" | grep -c -E " T ($OPENS)\$")" -eq 12 ] && ok "exports each open function" || bad "open functions: $(nm -D --defined-only "$LIB")"
 [ $fails -eq 0 ] && echo "preload_test: all passed" || { echo "preload_test: $fails failed"; exit 1; }
