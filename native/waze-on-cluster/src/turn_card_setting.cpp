@@ -22,6 +22,10 @@ bool known(const std::string &value, TurnCardSetting::Mode *out)
         *out = TurnCardSetting::Bottom;
     else if (value == "top")
         *out = TurnCardSetting::Top;
+    else if (value == "phone")
+        *out = TurnCardSetting::Phone;
+    else if (value == "phone-compact")
+        *out = TurnCardSetting::PhoneCompact;
     else
         return false;
     return true;
@@ -33,7 +37,7 @@ TurnCardSetting::Mode parse(const std::string &value, const std::string &from)
 {
     TurnCardSetting::Mode m = TurnCardSetting::Off;
     if (!known(value, &m))
-        log_warn("%s: %s must be off, bottom or top, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
+        log_warn("%s: %s must be off, bottom, top, phone or phone-compact, not \"%s\": no turn card", from.c_str(), kKey, value.c_str());
     return m;
 }
 
@@ -62,7 +66,7 @@ TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &sta
 const char *TurnCardSetting::name() const
 {
     const Mode m = mode();
-    return m == Bottom ? "bottom" : m == Top ? "top" : "off";
+    return m == Bottom ? "bottom" : m == Top ? "top" : m == Phone ? "phone" : m == PhoneCompact ? "phone-compact" : "off";
 }
 
 bool TurnCardSetting::set_android_auto(bool aa)

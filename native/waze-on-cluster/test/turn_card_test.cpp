@@ -600,6 +600,24 @@ int main()
         ok("the app's off", s.set("off") && s.mode() == TurnCardSetting::Off);
     }
     ok("after a restart: off, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
+    {
+        /* this fork's phone card */
+        TurnCardSetting s("top", path);
+        ok("the app's phone: none of ours, the phone's card asked for",
+           s.set("phone") && s.mode() == TurnCardSetting::Phone && !s.ours() && std::string(s.phone()) == "phone" &&
+               std::string(s.name()) == "phone");
+        ok("the app's phone-compact: the compact one", s.set("phone-compact") && s.mode() == TurnCardSetting::PhoneCompact &&
+                                                         !s.ours() && std::string(s.phone()) == "compact" &&
+                                                         std::string(s.name()) == "phone-compact");
+        ok("a saved phone card stays over Android Auto's map", !s.set_android_auto(true) && std::string(s.phone()) == "compact");
+    }
+    ok("after a restart: still phone-compact", std::string(TurnCardSetting("top", path).name()) == "phone-compact");
+    {
+        TurnCardSetting s("off", path);
+        ok("bottom and top are ours, with no phone card", s.set("bottom") && s.ours() && !s.phone() && s.set("top") && s.ours() &&
+                                                            !s.phone());
+        ok("off: neither", s.set("off") && !s.ours() && !s.phone());
+    }
     std::ofstream(path) << "turn_card = sideways\n";
     ok("a saved value that is none of them: off", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
     std::ofstream(path) << "garbage\n";

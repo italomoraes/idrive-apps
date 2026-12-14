@@ -42,6 +42,7 @@
 #include "cluster_nav_view.h"
 #include "guidance_link.h"
 #include "turn_card_setting.h"
+#include "phone_card_link.h"
 #include "head_unit.h"
 #include "keys.h"
 #include "log.h"
@@ -98,7 +99,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
 
 class Server : public Control::Handler {
 public:
-    Server(MapFeeds *feeds, GuideSetting *guide, TurnCardSetting *card) : feeds_(feeds), guide_(guide), card_(card) {}
+    Server(MapFeeds *feeds, GuideSetting *guide, TurnCardSetting *card, PhoneCardLink *phone_card)
+        : feeds_(feeds), guide_(guide), card_(card), phone_card_(phone_card) {}
     void set_control(Control *c) { control_ = c; }
 
     /* cluster and hud turn the map on each off or on ("on"), hud also sizes
@@ -117,7 +119,9 @@ public:
         } else if (cmd == "turn_card" && msg.count("mode") && card_->set(msg.at("mode"))) {
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
-            feeds_->set_turn_card(card_->mode() != TurnCardSetting::Off, card_->mode() == TurnCardSetting::Top);
+            feeds_->set_turn_card(card_->ours(), card_->mode() == TurnCardSetting::Top);
+            /* this fork's phone card: asked of patchd while chosen (phone_card_link.h) */
+            phone_card_->want(card_->phone(), now_ms());
         } else if (cmd == "maneuver" && msg.count("kind")) {
             /* a manoeuvre for the turn card, the app's example: shown over
              * the navigation's until kind none comes, or for
@@ -232,6 +236,7 @@ private:
     MapFeeds *feeds_;
     GuideSetting *guide_;
     TurnCardSetting *card_;
+    PhoneCardLink *phone_card_;
     CardChoice choice_;
     Control *control_ = nullptr;
     uint64_t log_seq_ = 0;
@@ -357,8 +362,12 @@ int serve(Config cfg)
     VideoProducer producer(vc);
     MapFeeds feed(fc, cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
     TurnCardSetting card(cfg.str("turn_card"), cfg.str("turn_card_state_file"));
-    feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
-    Server server(&feed, &guide, &card);
+    feed.set_turn_card(card.ours(), card.mode() == TurnCardSetting::Top);
+    /* This fork's phone card: while the setting is the phone's, patchd is
+     * asked for it on a connection kept open (phone_card_link.h). */
+    PhoneCardLink phone_card(cfg.str("patch_socket"));
+    phone_card.want(card.phone(), now_ms());
+    Server server(&feed, &guide, &card, &phone_card);
     Control control(&server);
     server.set_control(&control);
     if (!control.listen(cfg.str("socket_path"), (unsigned)std::strtoul(cfg.str("socket_mode").c_str(), nullptr, 8),
@@ -415,11 +424,17 @@ int serve(Config cfg)
             p.push_back(pollfd{guidance.fd(), POLLIN, 0});   /* a new manoeuvre */
         if (guided && guidance.hook_fd() >= 0)
             p.push_back(pollfd{guidance.hook_fd(), POLLIN, 0});   /* the phone's own guidance */
+        const size_t phone_card_at = p.size();
+        if (phone_card.fd() >= 0)
+            p.push_back(pollfd{phone_card.fd(), POLLIN, 0});   /* patchd's lines, or its close */
         /* A decoded frame wakes it (the producer's ready fd), and so do the
          * renderer's socket and each scale worker's eventfd; otherwise poll
          * every 250 ms while active or disconnected, and every 1000 ms while
          * idle and connected. */
-        const int64_t wake = feed.wake_in_ms(now_ms());
+        int64_t wake = feed.wake_in_ms(now_ms());
+        const int64_t phone_card_wake = phone_card.wake_in_ms(now_ms());
+        if (phone_card_wake >= 0 && (wake < 0 || phone_card_wake < wake))
+            wake = phone_card_wake;
         const int base_poll = (!active && feed.connected()) ? 1000 : 250;
         int n = poll(p.data(), p.size(), wake >= 0 && wake < base_poll ? (int)wake : base_poll);
         if (n < 0 && errno != EINTR)
@@ -439,6 +454,9 @@ int serve(Config cfg)
         if (guided && guidance.take(&next))   /* each pass: it also subscribes once due */
             server.set_guided(next);
         const int64_t now = now_ms();
+        if (phone_card_at < p.size() && (p[phone_card_at].revents & (POLLIN | POLLHUP | POLLERR)))
+            phone_card.on_readable(now);
+        phone_card.tick(now);
         server.tick(now);
         feed.set_bmw_route(guided && guidance.bmw_route());
         uint64_t id = 0;
@@ -475,7 +493,7 @@ int serve(Config cfg)
             map_aa = alt_state != AltScreen::Connected && seq_w == 1280 && seq_h == 720;
         if (card.set_android_auto(map_aa)) {
             log_info("turn card: %s, the map %s's and no choice saved", card.name(), map_aa ? "Android Auto" : "CarPlay");
-            feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
+            feed.set_turn_card(card.ours(), card.mode() == TurnCardSetting::Top);
         }
         const VideoProducer::StreamState st = producer.update_live(live, now);
         producer.set_pictures(feed.wants_frames());
@@ -514,7 +532,7 @@ int serve(Config cfg)
             active = live || control.owner_fd() >= 0 || fs.state != "idle" ||
                      (fs.hud_state != "off" && fs.hud_state != "idle");
             status = status_line(fs, card.name(),
-                                 turn_card_blocked(guided && !guidance.on_hook() && card.mode() != TurnCardSetting::Off &&
+                                 turn_card_blocked(guided && !guidance.on_hook() && card.ours() &&
                                                        feed.card_has_map(),
                                                    guidance.guiding(), guidance.nav_view()));
             /* The frame rate changes the status every second; the log keeps

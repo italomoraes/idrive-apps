@@ -32,6 +32,9 @@ void define_keys(cld::Config *cfg)
     cfg->define("hide_bmw_guidance", "1");
     cfg->define("turn_card", "top");
     cfg->define("turn_card_state_file", "/var/opt/waze-on-cluster/state/turn-card.state.conf");
+    /* This fork's phone card: patchd's socket, asked for it while the turn
+     * card is the phone's (phone_card_link.h); "": never asked. */
+    cfg->define("patch_socket", "/dev/shm/waze-on-cluster/patch.sock");
     /* The turn card's manoeuvres from the navigation's route box
      * (guidance_link.h); 0: the app's example only. */
     cfg->define("guidance", "1");

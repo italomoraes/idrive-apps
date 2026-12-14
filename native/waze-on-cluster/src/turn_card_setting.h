@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Whether the turn card (turn_card.h) is drawn over the cluster map and
- * where: "off", "bottom" (under the phone's own UI) or "top". The app's
+ * where: "off", "bottom" (under the phone's own UI) or "top"; or, this
+ * fork's, "phone" or "phone-compact": none of ours, the phone's own card at
+ * the top of the map from its next CarPlay session instead, full or one
+ * line high (phone_card_link.h asks patchd for it). The app's
  * choice, saved in the state file, which the app's setting writes
  * ({"cmd":"turn_card","mode":...} on the control socket), wherever the map
  * comes from. Without one, turn_card in the configuration over CarPlay's
@@ -18,15 +21,19 @@ namespace woc {
 
 class TurnCardSetting {
 public:
-    enum Mode { Off, Bottom, Top };
+    enum Mode { Off, Bottom, Top, Phone, PhoneCompact };
 
     /* conf: turn_card's value; state_path: the app's choice. */
     TurnCardSetting(const std::string &conf, const std::string &state_path);
     /* Where the card goes now. */
     Mode mode() const { return saved_ ? saved_mode_ : android_auto_ ? Off : conf_mode_; }
     const char *name() const;
-    /* The app's choice, "off", "bottom" or "top"; false for any other
-     * value, nothing changed. */
+    /* Whether the card drawn is ours (bottom or top). */
+    bool ours() const { return mode() == Bottom || mode() == Top; }
+    /* The phone's card asked of patchd: "phone", "compact" or nullptr. */
+    const char *phone() const { return mode() == Phone ? "phone" : mode() == PhoneCompact ? "compact" : nullptr; }
+    /* The app's choice, "off", "bottom", "top", "phone" or
+     * "phone-compact"; false for any other value, nothing changed. */
     bool set(const std::string &value);
     /* Whether the map is Android Auto's (not CarPlay's); true when that
      * changes mode(). */
