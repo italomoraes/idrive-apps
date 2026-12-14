@@ -420,9 +420,17 @@ async function main() {
             'not supported on this cluster: every button greyed');
 
         {
-            /* the turn card: at the top as shipped, then off, below the arrow, at the top, in turn; the example only while it is on */
+            /* the turn card: at the top as shipped, then the phone's, its compact one (this fork's), off, below the arrow,
+             * at the top, in turn; the example only while ours is on */
             const card = byName.wocTurnCard, show = byName.wocTurnCardShow;
             await until('the turn card at the top, its example enabled', () => card.text === 'Turn card: At the top' && card.enabled === true && show.enabled === true);
+            card.press();
+            await until('the phone\'s', () => render.turnCard === 'phone' && card.text === 'Turn card: The phone\'s' && show.enabled === false);
+            await sleep(450);   /* past the press debounce */
+            card.press();
+            await until('the phone\'s, compact', () => render.turnCard === 'phone-compact' && card.text === 'Turn card: The phone\'s, compact' &&
+                show.enabled === false);
+            await sleep(450);
             card.press();
             await until('off', () => render.turnCard === 'off' && card.text === 'Turn card: Off' && show.enabled === false);
             await sleep(450);   /* past the press debounce */
@@ -435,7 +443,7 @@ async function main() {
             card.press();
             await until('at the top again', () => render.turnCard === 'top' && card.text === 'Turn card: At the top' && show.enabled === true);
             render.received = render.received.filter((m) => m.cmd !== 'turn_card' && m.cmd !== 'maneuver');
-            console.log('ok   the turn card: At the top as shipped, then Off, Below the arrow, At the top in turn as the render says; Show an example sends one, greyed while off');
+            console.log('ok   the turn card: At the top as shipped, then The phone\'s, The phone\'s, compact, Off, Below the arrow, At the top in turn as the render says; Show an example sends one, greyed while not ours');
 
             /* the line under the turn card: what to change in the car while a cluster setting keeps the card empty */
             const hint = byName.wocTurnCardHint, TO_DO = 'Instrument cluster \u203a Central display area: Map view or Route preview';

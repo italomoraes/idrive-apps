@@ -1290,6 +1290,46 @@ and planned there and then. A plan still to make is made at the boot step
 firmware's provider of `/run/variant/kombi`) once the cluster coding
 reads, and otherwise by the watcher.
 
+## The phone's turn card (this fork's)
+
+Not in upstream. With the turn card set to `phone` or `phone-compact`, the
+phone draws its own turn card at the top of the cluster map (iOS's
+CPSInstrumentClusterCardViewController, from the app's ordinary manoeuvres,
+so Waze too), instead of the map alone the plan asks for. Nothing in the
+plan changes, and carplay is never restarted for it: the choice applies
+from the next phone session.
+
+- **The request.** While the choice stays, waze-on-cluster keeps a
+  connection to `patch.sock` holding `{"cmd":"phone-card","value":"phone"}`
+  (or `"compact"`; `src/phone_card_link.h`). A request is its connection's:
+  it goes with `"off"` or the connection's close, and the newest one
+  standing is the one written (`phone_card.js`). patchd writes it to
+  `/run/woc-preload/carplay.phonecard`, one line
+  `phonecard <cluster uuid> <safe area>` (504x440+286+0 or 400x328+338+0),
+  or removes the file when none stands. Nothing is kept across restarts.
+- **The library.** In carplay, with the guidance hook on, libwocpatch.so
+  takes `CinemoCreateCarPlay` and, when the object's class implements
+  Cinemo's `ICinemoCarPlay` (RTTI) and its ShowUI (slot 11) and
+  SetInitialInfoResponse (slot 22) are the defining library's own, points
+  the object at a copy of its vtable with those two its own. carplay hands
+  Cinemo its info when it starts and again as each wireless session starts
+  (car-logged 11/12: a call right as the session came up). With the request
+  there, that call gives the cluster's first view area the request's safe
+  area, and the session's ShowUI of `maps:/car/instrumentcluster/map` on the
+  cluster goes out as
+  `maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned`.
+  Without it, both pass through.
+- **Why at the session's start.** Car-tested on 11/12: a ShowUI with that
+  URL in the middle of a session brings the phone's arrival bar but never
+  its turn card, with Waze and with Google Maps; on 28/11, with the session
+  starting on that URL, the card showed with both.
+- **The info's layout** (CarPlay 22.28.3, NmeCarPlay r15): the displays at
+  +0x38 (count +0x40), 0x70 bytes each; in a display its uuid at +0x28 and
+  its view areas at +0x40 (count +0x48), 32 bytes each: width, height, x,
+  y, the safe area (u32 width, height, x, y, a flag; NULL: none), a byte of
+  flags. Every read is fault-proof; the only write is the display's pointer
+  to its view areas, pointed at a copy for the call and put back.
+
 ## Reversibility
 
 Before the first edit the patcher writes the backup under a temporary name and

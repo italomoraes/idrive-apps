@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+This fork's: the turn card can be the phone's own. With Turn card set to
+"phone" or "phone-compact", none of ours is drawn, and from the next CarPlay
+session the phone draws its own turn card at the top of the cluster map, for
+any navigation app, Waze included: the full one (a safe area of 504x440 at
+286,0, the arrival time at its foot) or a compact one, one line high
+(400x328 at 338,0). While the choice stays, the tool holds a request on
+patchd's socket ({"cmd":"phone-card"}), and the patch's library, as each
+phone session starts, gives the cluster that safe area and asks the phone
+for its card instead of the map alone. The request goes with the choice or
+the tool; carplay is never restarted for it, and the plan does not change.
+
 ## 0.16.7
 
 While BMW's navigation guides a route of its own, the map is off on the

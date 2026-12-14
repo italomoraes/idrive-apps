@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+This fork's: Turn card adds **The phone's** and **The phone's, compact**
+after At the top. They draw none of ours: from the phone's next CarPlay
+connection the phone draws its own turn card at the top of the cluster map,
+for any navigation app, Waze included. Show an example stays for our card.
+Needs waze-on-cluster with the phone's card (this fork's).
+
 ## 0.7.2
 
 While BMW's navigation guides a route of its own, the cluster and HUD maps
