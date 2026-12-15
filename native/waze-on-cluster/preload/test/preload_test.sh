@@ -274,55 +274,138 @@ prun() {   # prun <hook> [args]: pc with its plan applied, the result file named
     WOC_PATCH_PLAN=$W/pp WOC_PATCH_RESULT=$W/carplay.result WOC_GUIDANCE_SOCKET=$SOCK WOC_GUIDANCE_HOOK=$h LD_PRELOAD=$LIB "$PC" "$@" 2> "$W/err"
 }
 CL=dd44b566-fa53-4893-b573-b6344b262958 MN=9a1c5c6e-0000-4000-8000-000000000001
-own="info $MN 1920x720+0+0 safe none areas 1
-info $CL 1088x480+0+0 safe 8x368+534+72 flag 1 areas 2
+PHONE_URL='maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned'
+COMPACT_URL='maps:/car/instrumentcluster?showETA=no&maneuverLayout=topaligned'
+SAFES='504x440+286+0 400x328+338+0'
+mainline="info $MN 1920x720+0+0 areas 1: none"
+own="$mainline
+info $CL 1088x480+0+0 areas 2: 8x368+534+72/1 none
 set info 0"
 map="showui maps:/car/instrumentcluster/map $CL
 show ui 0
 kept yes"
-phone="info $MN 1920x720+0+0 safe none areas 1
-info $CL 1088x480+0+0 safe 504x440+286+0 flag 1 areas 2
+asked() {   # asked <card>: the info and ShowUI of a session that starts with that card
+    case $1 in
+    off) echo "$mainline
+info $CL 1088x480+0+0 areas 4: 8x368+534+72/1 504x440+286+0/1 400x328+338+0/1 none
 set info 0
-showui maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned $CL
+$map" ;;
+    phone) echo "$mainline
+info $CL 1088x480+0+0 areas 4: 504x440+286+0/1 8x368+534+72/1 400x328+338+0/1 none
+set info 0
+showui $PHONE_URL $CL
 show ui 0
-kept yes"
+kept yes" ;;
+    compact) echo "$mainline
+info $CL 1088x480+0+0 areas 4: 400x328+338+0/1 8x368+534+72/1 504x440+286+0/1 none
+set info 0
+showui $COMPACT_URL $CL
+show ui 0
+kept yes" ;;
+    esac
+}
 rm -f "$PCREQ"
 out=$(prun cinemo)
 [ "$out" = "carplay hooked
 $own
 $map" ] && grep -q "phone card: carplay's CinemoCarPlay taken" "$W/err" && ok "phone card: no request, carplay's info and URL go as they are" || bad "no request: '$out' $(cat "$W/err")"
-echo "phonecard $CL 504x440+286+0" > "$PCREQ"
-out=$(prun cinemo)
-[ "$out" = "carplay hooked
-$phone" ] && grep -q "display $CL gets safe area 504x440+286+0 (carplay's 8x368+534+72), SetInitialInfoResponse 0" "$W/err" \
-    && grep -q "phone card: ShowUI(maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned, $CL) 0" "$W/err" \
-    && ok "phone card: the request's safe area on the cluster, the phone's card asked for, carplay's info put back" || bad "request: '$out' $(cat "$W/err")"
+for card in off phone compact; do
+    echo "phonecard $CL $card $SAFES" > "$PCREQ"
+    out=$(prun cinemo)
+    [ "$out" = "carplay hooked
+$(asked $card)" ] && grep -q "display $CL gets 4 view areas, the $card card's first (safe area $(echo "$out" | sed -n 3p | cut -d' ' -f6 | cut -d/ -f1); carplay's 8x368+534+72), SetInitialInfoResponse 0" "$W/err" \
+        && ok "phone card: '$card' asked for, the session starts with its view area first, the others after, its URL; carplay's info put back" \
+        || bad "request $card: '$out' $(cat "$W/err")"
+done
+echo "phonecard $CL phone $SAFES" > "$PCREQ"
 out=$(prun cinemo twice "$PCREQ")
 [ "$out" = "carplay hooked
-$phone
+$(asked phone)
 $own
 $map" ] && ok "phone card: the request gone, the next session as carplay has it" || bad "twice: '$out' $(cat "$W/err")"
-echo "phonecard $CL 504x440+286+0" > "$PCREQ"
 out=$(prun cinemo main)
 [ "$(echo "$out" | sed -n 5p)" = "showui maps:/car/instrumentcluster/map $MN" ] && ok "phone card: a ShowUI on another display goes as it is" || bad "main: '$out'"
-for req in "phonecard $CL" "phonecard $CL 504x440+286+0 more" "phonecard $CL 504x440+286" "other $CL 504x440+286+0"; do
+for req in "phonecard $CL phone 504x440+286+0" "phonecard $CL phone $SAFES more" "phonecard $CL top $SAFES" \
+    "phonecard $CL phone 504x440+286 400x328+338+0" "phonecard $CL $SAFES" "other $CL phone $SAFES"; do
     echo "$req" > "$PCREQ"
     out=$(prun cinemo)
     [ "$out" = "carplay hooked
 $own
 $map" ] && grep -q 'phone card: .*carplay.phonecard' "$W/err" && ok "phone card: '$req' refused and said, nothing changed" || bad "bad request '$req': '$out' $(cat "$W/err")"
 done
-echo "phonecard 00000000-0000-0000-0000-000000000000 504x440+286+0" > "$PCREQ"
+echo "phonecard 00000000-0000-0000-0000-000000000000 phone $SAFES" > "$PCREQ"
 out=$(prun cinemo)
 [ "$out" = "carplay hooked
 $own
 $map" ] && grep -q 'no display 00000000-0000-0000-0000-000000000000' "$W/err" && ok "phone card: a display carplay does not have, nothing changed" || bad "other display: '$out' $(cat "$W/err")"
-echo "phonecard $CL 504x440+700+100" > "$PCREQ"
+echo "phonecard $CL phone 504x440+286+0 400x328+700+100" > "$PCREQ"
 out=$(prun cinemo)
 [ "$out" = "carplay hooked
 $own
-$map" ] && grep -q 'does not fit' "$W/err" && ok "phone card: a safe area past the view area, nothing changed" || bad "too big: '$out' $(cat "$W/err")"
-echo "phonecard $CL 504x440+286+0" > "$PCREQ"
+$map" ] && grep -q 'does not fit' "$W/err" && ! grep -q 'no display' "$W/err" && ok "phone card: a safe area past the view area, nothing changed" || bad "too big: '$out' $(cat "$W/err")"
+
+# Switches while the session runs, by the library's thread.
+echo "phonecard $CL off $SAFES" > "$PCREQ"
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL phone $SAFES" 2000)
+[ "$out" = "carplay hooked
+$(asked off)
+update $CL 0 1 adjacent 0,2,3
+stopui $CL
+showui $PHONE_URL $CL
+keyframe $CL
+showui $PHONE_URL $CL
+show ui 0
+report 0 0
+report 1 1" ] && grep -q 'phone card: calling StopUI' "$W/err" && grep -q 'the session has the phone card, the phone card is asked for' "$W/err" \
+    && ok "phone card: off to phone mid-session: its view area, the cluster's UI down and up again with its URL, carplay's next ShowUI too; reported" \
+    || bad "switch off to phone: '$out' $(cat "$W/err")"
+echo "phonecard $CL phone $SAFES" > "$PCREQ"
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL compact $SAFES" 2000)
+[ "$out" = "carplay hooked
+$(asked phone)
+update $CL 0 2 adjacent 0,1,3
+stopui $CL
+showui $COMPACT_URL $CL
+keyframe $CL
+showui $COMPACT_URL $CL
+show ui 0
+report 1 1
+report 2 2" ] && ok "phone card: phone to compact mid-session, without the arrival time" || bad "switch phone to compact: '$out' $(cat "$W/err")"
+echo "phonecard $CL phone $SAFES" > "$PCREQ"
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL off $SAFES" 2000)
+[ "$out" = "carplay hooked
+$(asked phone)
+update $CL 0 1 adjacent 0,2,3
+stopui $CL
+showui maps:/car/instrumentcluster/map $CL
+keyframe $CL
+showui maps:/car/instrumentcluster/map $CL
+show ui 0
+report 1 1
+report 0 0" ] && ok "phone card: phone to off mid-session, the map alone again" || bad "switch phone to off: '$out' $(cat "$W/err")"
+echo "phonecard $CL off $SAFES" > "$PCREQ"
+export WOC_TEST_UPDATE=nosession
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL phone $SAFES" 4000)
+unset WOC_TEST_UPDATE
+[ "$(echo "$out" | grep -c "^update $CL 0 1 adjacent 0,2,3\$")" -eq 10 ] && ! echo "$out" | grep -q '^stopui' \
+    && [ "$(echo "$out" | grep '^report' | tr '\n' ' ')" = "report 0 0 report 1 1 " ] && grep -q 'no session: the next one starts with the phone card' "$W/err" \
+    && ok "phone card: no session to switch, tried 10 times, the next session's; nothing to reconnect" || bad "no session: '$out' $(cat "$W/err")"
+echo "phonecard $CL off $SAFES" > "$PCREQ"
+export WOC_TEST_UPDATE=refuse
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL phone $SAFES" 4000)
+unset WOC_TEST_UPDATE
+[ "$(echo "$out" | grep -c "^update $CL")" -eq 10 ] && ! echo "$out" | grep -q '^stopui' && echo "$out" | grep -q "^showui maps:/car/instrumentcluster/map $CL\$" \
+    && [ "$(echo "$out" | grep '^report' | tr '\n' ' ')" = "report 0 0 report 0 1 " ] && grep -q 'the phone must connect again for it' "$W/err" \
+    && ok "phone card: a switch the phone refuses, the session keeps its card, reconnecting asked for" || bad "refused: '$out' $(cat "$W/err")"
+rm -f "$PCREQ"
+out=$(prun cinemo switch "$PCREQ" "phonecard $CL phone $SAFES" 1500)
+[ "$out" = "carplay hooked
+$own
+$map
+showui maps:/car/instrumentcluster/map $CL
+show ui 0
+report 0 1" ] && ok "phone card: a session whose info had no request cannot switch: nothing called, reconnecting asked for" || bad "no areas: '$out' $(cat "$W/err")"
+echo "phonecard $CL phone $SAFES" > "$PCREQ"
 export WOC_TEST_CARPLAY=other
 out=$(prun cinemo)
 unset WOC_TEST_CARPLAY

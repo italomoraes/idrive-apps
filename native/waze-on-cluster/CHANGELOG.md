@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+This fork's: the phone's turn card switches while the CarPlay session runs.
+Each session starts with the cluster's view areas for the map alone, the
+phone's full card and its compact one, the chosen one first; a new choice
+asks the phone for its area and has it take the cluster's UI down and put
+it up again with the card's URL, as carplay does when the cluster stops and
+requests its stream. The compact card leaves out the arrival time, which
+sat in the middle of the map. When the session cannot switch, the status
+says so (`turn_card_reconnect`), and the iPhone has to connect again.
+patchd keeps the request file there, "off" with no request, while carplay
+is armed. The library now needs libpthread.
+
 ## 0.16.9
 
 This fork's: the package carries `phone_card.js`, which 0.16.8 lacked, so

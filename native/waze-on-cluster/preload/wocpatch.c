@@ -68,9 +68,10 @@
  *
  * In carplay, with the guidance hook on, it also takes Cinemo's CarPlay
  * object, for this fork's phone turn card ("The phone's own turn card"
- * below): with patchd's request there, the next phone session gets the
- * request's safe area and the phone's own turn card; without it, nothing
- * changes.
+ * below): with patchd's request there, each phone session gets the cluster
+ * view areas of the phone's own turn card and of the map alone, the one
+ * asked for first, and a thread switches between them as asked while the
+ * session runs; without it, nothing changes.
  *
  * Built with the unit's toolchain (gcc 7.5, glibc 2.27). Exports the open
  * functions above, setsockopt, CinemoCreateIAP, CinemoCreateCarPlay and
@@ -84,6 +85,8 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <link.h>
+#include <pthread.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -95,6 +98,7 @@
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 
 #define PLAN_MAX (32 * 1024)
@@ -1184,40 +1188,64 @@ int woc_create_iap(void **out) {
  *
  * A choice of this fork's (PATCH.md "The phone's turn card"): the phone
  * draws its own turn card at the top of the cluster map, for any navigation
- * app, in place of the map alone the plan asks for. It applies at the next
- * phone connection; carplay is never restarted for it.
+ * app, in place of the map alone the plan asks for: the full card, with the
+ * arrival time at the foot of the map ("phone"), or a one-line card without
+ * it ("compact"). carplay is never restarted for it.
  *
  * In carplay, once its plan is applied and the guidance hook is "cinemo"
- * (whose reads that cannot fault and RTTI this uses), the library takes the
- * Cinemo SDK's CinemoCreateCarPlay(ICinemoCarPlay **) too, which carplay
- * calls as it starts: it calls the SDK's, and when the object's class
- * implements Cinemo's ICinemoCarPlay (its RTTI: that interface a public
- * base at offset 0, as libNmeCarPlay's CinemoCarPlay has it) and the
- * interface's ShowUI (slot 11) and SetInitialInfoResponse (slot 22) are
+ * (whose reads that cannot fault, RTTI and socket this uses), the library
+ * takes the Cinemo SDK's CinemoCreateCarPlay(ICinemoCarPlay **) too, which
+ * carplay calls as it starts: it calls the SDK's, and when the object's
+ * class implements Cinemo's ICinemoCarPlay (its RTTI: that interface a
+ * public base at offset 0, as libNmeCarPlay's CinemoCarPlay has it) and the
+ * interface's slots this takes or calls, ForceKeyframe (7), ShowUI (11),
+ * StopUI (12), SetInitialInfoResponse (22) and UpdateViewArea (31), are
  * functions of the library that defines that class, points the object at a
- * copy of its vtable in which those two are ours. Without a request both
- * call the SDK's with the same arguments.
+ * copy of its vtable in which ShowUI and SetInitialInfoResponse are ours,
+ * and starts a thread for the switches below.
  *
  * The request is the file carplay.phonecard next to the result file, one
- * line `phonecard <display uuid> <WxH+X+Y>`, which patchd writes while
- * someone asks for the phone's card and removes when nobody does
+ * line `phonecard <display uuid> <off|phone|compact> <WxH+X+Y> <WxH+X+Y>`:
+ * the card asked for, then the safe areas of the full card and of the
+ * compact one. patchd keeps it there while this boot armed carplay
  * (patchd.js "phone-card"). carplay hands Cinemo its info when it starts
  * and again as each phone session starts (SetInitialInfoResponse). At each
- * of those calls the file is read:
+ * of those calls the file is read, and with it there and whole the display
+ * <uuid> goes to Cinemo with three view areas, each the frame of carplay's
+ * first one: the card asked for first (the one the session starts with),
+ * then the others in the order off, phone, compact. "off" has carplay's own
+ * safe area, the two others the request's, with the flag carplay gave its
+ * own; any other view areas of carplay's follow them.
  *
- *   - with the request there and whole, the display <uuid>'s first view
- *     area goes to Cinemo with the request's safe area (with the flag
- *     carplay gave its own), and the session that follows is the phone
- *     card's;
- *   - in that session, carplay's ShowUI of the plan's map-alone URL on
- *     <uuid> goes out as PHONE_URL instead, which asks the phone for its own
- *     turn card at the top of the safe area, with the arrival time at its
- *     foot.
+ * In a session that has them, carplay's ShowUI of the plan's map-alone URL
+ * on <uuid> goes out as the card's URL: PHONE_URL asks the phone for its
+ * card at the top of the safe area with the arrival time at its foot,
+ * COMPACT_URL for it without the arrival time; with "off" it passes as it
+ * is.
  *
- * Without the file, or with one that is not whole, both pass through as
- * they are. The phone settles its card when the session starts (a ShowUI
- * later in a session brings only the arrival time, car-tested), so nothing
- * is sent mid-session.
+ * A switch while a session runs: the thread reads the file each time it is
+ * written (its time looked at every PC_POLL_MS). When it asks for another
+ * card than the session has, the thread asks the phone for that card's view
+ * area (UpdateViewArea, every other area as adjacent: the phone ended the
+ * session on an empty list), then has it take the cluster's UI down and put
+ * it up again with the card's URL, as carplay itself does when the cluster
+ * stops its stream and asks for it again (StopUI; PC_GAP_MS later ShowUI,
+ * then ForceKeyframe). A ShowUI alone, mid-session, brought the arrival
+ * time but never the card (car-tested). A call the phone refuses is tried
+ * again, CP_TRIES times in all; UpdateViewArea refusing each time for want
+ * of a session (CP_NO_SESSION) means no phone now, and the next session
+ * starts with the card asked for. Each call is logged before it is made,
+ * and nothing of carplay's runs on the thread.
+ *
+ * The card the session has and the one asked for go to waze-on-cluster on
+ * the guidance socket at each change and every PC_RESEND_MS (kind
+ * GK_PHONE_CARD: u8 the session's card, u8 the one asked for; 0 off, 1
+ * phone, 2 compact). They differ when the session cannot switch (its info
+ * had no request) or the phone refused the switch: the app then asks for
+ * the phone to be reconnected.
+ *
+ * Without the file, or with one that is not whole, the info and ShowUI go
+ * as they are, and the session has carplay's own card ("off").
  *
  * The info's layout (CarPlay 22.28.3 with NmeCarPlay r15): the displays at
  * +0x38 (their count at +0x40), 0x70 bytes each; in a display its uuid at
@@ -1225,28 +1253,60 @@ int woc_create_iap(void **out) {
  * width, height, x, y (u32), the safe area (NULL: the view area itself;
  * else u32 width, height, x, y and a flag), a byte of flags. Each read goes
  * through safe_copy; anything that does not read, or does not hold the
- * request's display with room for the safe area in its first view area,
- * passes the info through untouched. The one write is the display's
- * pointer to its view areas, pointed at a copy for the length of the call
- * and put back; the copy and its safe area are kept until the next call,
- * should Cinemo keep a pointer into them. */
-#define CP_SHOW_UI 11            /* the interface's slots (0x58 / 8, 0xb0 / 8) */
+ * request's display with room for both safe areas in its first view area,
+ * passes the info through untouched. The only writes are the display's
+ * pointer to its view areas and their count, pointed at a copy for the
+ * length of the call and put back; the copy is kept until the info after
+ * next, should Cinemo keep a pointer into it. UpdateViewArea (NmeCarPlay
+ * r15's slot 31, 0x1c180) takes the adjacent areas' list before their count
+ * (car-tested; the other order crashed carplay); StopUI and ForceKeyframe
+ * take the display's uuid. */
+#define CP_FORCE_KEYFRAME 7      /* the interface's slots (0x38, 0x58, 0x60, 0xb0, 0xf8 / 8) */
+#define CP_SHOW_UI 11
+#define CP_STOP_UI 12
 #define CP_SET_INFO 22
+#define CP_UPDATE_VIEW_AREA 31
 #define CP_DISPLAYS_MAX 16
 #define CP_AREAS_MAX 8
 #define CP_UUID_MAX 48
+#define CP_NO_SESSION 13         /* Cinemo's answer while no session runs (0x0d) */
+#define CP_TRIES 10
+#define PC_POLL_MS 300
+#define PC_GAP_MS 500
+#define PC_RESEND_MS 10000
+#define GK_PHONE_CARD 4
 #define CP_MAP_URL "maps:/car/instrumentcluster/map"
 #define PHONE_URL "maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned"
+#define COMPACT_URL "maps:/car/instrumentcluster?showETA=no&maneuverLayout=topaligned"
+
+enum { PC_OFF, PC_PHONE, PC_COMPACT, PC_CARDS };
+static const char *const pc_names[PC_CARDS] = { "off", "phone", "compact" };
+static const char *const pc_urls[PC_CARDS] = { CP_MAP_URL, PHONE_URL, COMPACT_URL };
 
 struct cp_safe { uint32_t w, h, x, y, flag; };
 struct cp_area { uint32_t w, h, x, y; struct cp_safe *safe; unsigned char flags, pad[7]; };
+/* patchd's request: the display, the card asked for, the safe areas of the
+ * phone's two cards (safe[PC_OFF] unused). */
+struct pc_req { char uuid[CP_UUID_MAX]; int card; struct cp_safe safe[PC_CARDS]; };
+/* The session carplay's last info set up: gen counts the infos; count its
+ * view areas of ours on uuid (0: none, so no switching; -1 while the info
+ * is being handed over), order each card's index among them, card the one
+ * it has now. */
+struct pc_state { unsigned gen; int count, card, order[PC_CARDS]; char uuid[CP_UUID_MAX]; };
+
+typedef int (*set_info_fn)(void *, void *);
+typedef int (*show_ui_fn)(void *, const char *, const char *);
+typedef int (*uuid_fn)(void *, const char *);
+typedef int (*update_fn)(void *, const char *, uint32_t, uint32_t, const uint32_t *, uint32_t);
 
 static char pc_path[PATH_MAX_ + 16];   /* the request file; set once by the constructor, "" off */
-static char pc_uuid[CP_UUID_MAX];      /* the display of the phone card's session */
-static int pc_session;                 /* 1 while the session that follows is the phone card's */
-static int pc_lock;
-static struct cp_area pc_areas[CP_AREAS_MAX];
-static struct cp_safe pc_safe;
+static int pc_lock;                    /* pc_now's; never held across a call */
+static struct pc_state pc_now;
+static struct cp_area pc_areas[2][CP_AREAS_MAX + PC_CARDS];   /* the last two infos' copies */
+static struct cp_safe pc_safes[2][PC_CARDS];
+static void *pc_obj;                   /* carplay's CinemoCarPlay, once taken */
+static int pc_started;
+static int pc_sent_card = -1, pc_sent_asked = -1;   /* the thread's own */
 static struct vt_types cp_types;
 static void *real_create_carplay;
 
@@ -1259,12 +1319,48 @@ static void __attribute__((format(printf, 1, 2))) pc_say(const char *fmt, ...) {
     if (l > 0) (void)!write(2, b, (size_t)(l < (int)sizeof b ? l : (int)sizeof b - 1));
 }
 
-/* The request: 1 with its display and safe area, 0 with no file, -1 for a
- * file that is not one whole phonecard line (said on stderr). */
-static int pc_request(char *uuid, struct cp_safe *safe) {
-    char text[160], area[32], tail;
-    size_t size, l1 = 0, l2 = 0, l3 = 0, l4 = 0;
+static void pc_get(struct pc_state *s) {
+    lock(&pc_lock);
+    *s = pc_now;
+    unlock(&pc_lock);
+}
+
+/* What the info gen set up, unless another came since. */
+static void pc_set(unsigned gen, int count, int card, const int *order, const char *uuid) {
+    lock(&pc_lock);
+    if (pc_now.gen == gen) {
+        pc_now.count = count;
+        pc_now.card = card;
+        if (order) memcpy(pc_now.order, order, sizeof pc_now.order);
+        if (uuid) memcpy(pc_now.uuid, uuid, sizeof pc_now.uuid);
+    }
+    unlock(&pc_lock);
+}
+
+static void pc_sleep(long ms) {
+    struct timespec t = { ms / 1000, (ms % 1000) * 1000000L };
+    while (nanosleep(&t, &t) < 0 && errno == EINTR) ;
+}
+
+/* A safe area "WxH+X+Y" of l bytes at a: 0, or -1 when it is not one. */
+static int pc_area_of(const char *a, size_t l, struct cp_safe *out) {
+    char area[32], tail;
     unsigned w, h, x, y;
+    if (l >= sizeof area) return -1;
+    memcpy(area, a, l);
+    area[l] = 0;
+    if (sscanf(area, "%ux%u+%u+%u%c", &w, &h, &x, &y, &tail) != 4 || !w || !h || w > 8192 || h > 8192 || x > 8192 ||
+        y > 8192)
+        return -1;
+    *out = (struct cp_safe){ w, h, x, y, 0 };
+    return 0;
+}
+
+/* The request: 1 and q filled, 0 with no file, -1 for a file that is not
+ * one whole phonecard line (said on stderr). */
+static int pc_request(struct pc_req *q) {
+    char text[200];
+    size_t size, l1 = 0, l2 = 0, l3 = 0, l4 = 0, l5 = 0, l6 = 0;
     if (read_file(pc_path, text, sizeof text, &size) < 0) {
         if (errno == ENOENT) return 0;
         pc_say("wocpatch: phone card: %s: %s\n", pc_path, strerror(errno));
@@ -1272,37 +1368,44 @@ static int pc_request(char *uuid, struct cp_safe *safe) {
     }
     const char *nl = memchr(text, '\n', size), *p = text;
     const char *k = nl && nl + 1 == text + size ? field(&p, nl, &l1) : NULL;
-    const char *u = k ? field(&p, nl, &l2) : NULL, *a = u ? field(&p, nl, &l3) : NULL;
-    if (!k || !is(k, l1, "phonecard") || !u || l2 >= CP_UUID_MAX || memchr(u, 0, l2) || !a || l3 >= sizeof area ||
-        field(&p, nl, &l4)) {
+    const char *u = k ? field(&p, nl, &l2) : NULL, *c = u ? field(&p, nl, &l3) : NULL;
+    const char *a = c ? field(&p, nl, &l4) : NULL, *b = a ? field(&p, nl, &l5) : NULL;
+    int card = -1;
+    for (int i = 0; c && i < PC_CARDS; i++)
+        if (is(c, l3, pc_names[i])) card = i;
+    if (!k || !is(k, l1, "phonecard") || !u || l2 >= CP_UUID_MAX || memchr(u, 0, l2) || card < 0 || !b ||
+        field(&p, nl, &l6)) {
         pc_say("wocpatch: phone card: %s is not one phonecard line\n", pc_path);
         return -1;
     }
-    memcpy(area, a, l3);
-    area[l3] = 0;
-    if (sscanf(area, "%ux%u+%u+%u%c", &w, &h, &x, &y, &tail) != 4 || !w || !h || w > 8192 || h > 8192 || x > 8192 ||
-        y > 8192) {
-        pc_say("wocpatch: phone card: %s: bad safe area %s\n", pc_path, area);
+    if (pc_area_of(a, l4, &q->safe[PC_PHONE]) < 0 || pc_area_of(b, l5, &q->safe[PC_COMPACT]) < 0) {
+        pc_say("wocpatch: phone card: %s: bad safe area\n", pc_path);
         return -1;
     }
-    memcpy(uuid, u, l2);
-    uuid[l2] = 0;
-    *safe = (struct cp_safe){ w, h, x, y, 0 };
+    memcpy(q->uuid, u, l2);
+    q->uuid[l2] = 0;
+    q->card = card;
     return 1;
 }
 
-typedef int (*set_info_fn)(void *, void *);
-typedef int (*show_ui_fn)(void *, const char *, const char *);
-
 static int cp_set_info(void *self, void *info) {
     set_info_fn real = (set_info_fn)orig_of(*(void ***)self)[CP_SET_INFO];
-    char uuid[CP_UUID_MAX], u[CP_UUID_MAX];
-    struct cp_safe want;
-    __atomic_store_n(&pc_session, 0, __ATOMIC_RELEASE);
-    if (!info || pc_request(uuid, &want) <= 0) return real(self, info);
+    struct pc_req q;
+    char u[CP_UUID_MAX];
+    lock(&pc_lock);
+    unsigned gen = ++pc_now.gen;
+    pc_now.count = -1;
+    pc_now.card = PC_OFF;
+    unlock(&pc_lock);
+    if (!info || pc_request(&q) <= 0) {
+        int r = real(self, info);
+        pc_set(gen, 0, PC_OFF, NULL, NULL);
+        return r;
+    }
     unsigned char head[0x48], d[0x50];
     unsigned char *disp = NULL;
     size_t nd = 0;
+    int found = 0;
     if (safe_copy(head, info, sizeof head) == 0) {
         memcpy(&disp, head + 0x38, sizeof disp);
         memcpy(&nd, head + 0x40, sizeof nd);
@@ -1317,7 +1420,8 @@ static int cp_set_info(void *self, void *info) {
         memcpy(&up, d + 0x28, sizeof up);
         if (!up || (ul = safe_cstr(u, up, sizeof u - 1)) < 0 || ul >= (long)sizeof u - 1) continue;
         u[ul] = 0;
-        if (strcmp(u, uuid) != 0) continue;
+        if (strcmp(u, q.uuid) != 0) continue;
+        found = 1;
         memcpy(&areas, d + 0x40, sizeof areas);
         memcpy(&na, d + 0x48, sizeof na);
         if (!areas || na < 1 || na > CP_AREAS_MAX || safe_copy(mine, areas, na * sizeof mine[0]) < 0 ||
@@ -1325,50 +1429,66 @@ static int cp_set_info(void *self, void *info) {
             pc_say("wocpatch: phone card: display %s: its view areas do not read\n", u);
             break;
         }
-        if (!mine[0].w || !mine[0].h || mine[0].w > 8192 || mine[0].h > 8192 || want.x + want.w > mine[0].w ||
-            want.y + want.h > mine[0].h) {
-            pc_say("wocpatch: phone card: %ux%u+%u+%u does not fit display %s's view area %ux%u\n", want.w, want.h,
-                   want.x, want.y, u, mine[0].w, mine[0].h);
+        int fits = mine[0].w && mine[0].h && mine[0].w <= 8192 && mine[0].h <= 8192;
+        for (int c = PC_PHONE; fits && c < PC_CARDS; c++)
+            fits = q.safe[c].x + q.safe[c].w <= mine[0].w && q.safe[c].y + q.safe[c].h <= mine[0].h;
+        if (!fits) {
+            pc_say("wocpatch: phone card: %ux%u+%u+%u or %ux%u+%u+%u does not fit display %s's view area %ux%u\n",
+                   q.safe[PC_PHONE].w, q.safe[PC_PHONE].h, q.safe[PC_PHONE].x, q.safe[PC_PHONE].y,
+                   q.safe[PC_COMPACT].w, q.safe[PC_COMPACT].h, q.safe[PC_COMPACT].x, q.safe[PC_COMPACT].y, u,
+                   mine[0].w, mine[0].h);
             break;
         }
-        want.flag = mine[0].safe ? own.flag : 0;
-        lock(&pc_lock);
-        pc_safe = want;
-        memcpy(pc_areas, mine, na * sizeof mine[0]);
-        pc_areas[0].safe = &pc_safe;
-        struct cp_area **slot = (struct cp_area **)(disp + i * 0x70 + 0x40);
-        *slot = pc_areas;
-        int r = real(self, info);
-        *slot = areas;
-        unlock(&pc_lock);
-        if (mine[0].safe)
-            pc_say("wocpatch: phone card: display %s gets safe area %ux%u+%u+%u (carplay's %ux%u+%u+%u), "
-                   "SetInitialInfoResponse %d\n", u, want.w, want.h, want.x, want.y, own.w, own.h, own.x, own.y, r);
-        else
-            pc_say("wocpatch: phone card: display %s gets safe area %ux%u+%u+%u (carplay's none), "
-                   "SetInitialInfoResponse %d\n", u, want.w, want.h, want.x, want.y, r);
-        if (r == 0) {
-            memcpy(pc_uuid, uuid, sizeof pc_uuid);
-            __atomic_store_n(&pc_session, 1, __ATOMIC_RELEASE);
+        struct cp_area *list = pc_areas[gen & 1];
+        struct cp_safe *safes = pc_safes[gen & 1];
+        int order[PC_CARDS], n = 0;
+        order[q.card] = n++;
+        for (int c = 0; c < PC_CARDS; c++)
+            if (c != q.card) order[c] = n++;
+        for (int c = 0; c < PC_CARDS; c++) {
+            list[order[c]] = mine[0];
+            safes[c] = c == PC_OFF ? own : q.safe[c];
+            if (c != PC_OFF) safes[c].flag = mine[0].safe ? own.flag : 0;
+            list[order[c]].safe = c == PC_OFF && !mine[0].safe ? NULL : &safes[c];
         }
+        for (size_t k = 1; k < na; k++) list[n++] = mine[k];
+        unsigned char *at = disp + i * 0x70;
+        *(struct cp_area **)(at + 0x40) = list;
+        *(size_t *)(at + 0x48) = (size_t)n;
+        int r = real(self, info);
+        *(struct cp_area **)(at + 0x40) = areas;
+        *(size_t *)(at + 0x48) = na;
+        char first[48] = "none", theirs[48] = "none";
+        const struct cp_safe *f = list[0].safe;
+        if (f) snprintf(first, sizeof first, "%ux%u+%u+%u", f->w, f->h, f->x, f->y);
+        if (mine[0].safe) snprintf(theirs, sizeof theirs, "%ux%u+%u+%u", own.w, own.h, own.x, own.y);
+        pc_say("wocpatch: phone card: display %s gets %d view areas, the %s card's first (safe area %s; carplay's %s), "
+               "SetInitialInfoResponse %d\n", u, n, pc_names[q.card], first, theirs, r);
+        if (r == 0) pc_set(gen, n, q.card, order, q.uuid);
+        else pc_set(gen, 0, PC_OFF, NULL, NULL);
         return r;
     }
-    pc_say("wocpatch: phone card: no display %s in carplay's info\n", uuid);
-    return real(self, info);
+    if (!found) pc_say("wocpatch: phone card: no display %s in carplay's info\n", q.uuid);
+    int r = real(self, info);
+    pc_set(gen, 0, PC_OFF, NULL, NULL);
+    return r;
 }
 
 static int cp_show_ui(void *self, const char *url, const char *display) {
     show_ui_fn real = (show_ui_fn)orig_of(*(void ***)self)[CP_SHOW_UI];
-    if (__atomic_load_n(&pc_session, __ATOMIC_ACQUIRE) && url && display) {
+    struct pc_state s;
+    pc_get(&s);
+    if (s.count > 0 && s.card != PC_OFF && url && display) {
         char u[sizeof CP_MAP_URL + 1], d[CP_UUID_MAX];
         long ul = safe_cstr(u, url, sizeof u - 1), dl = safe_cstr(d, display, sizeof d - 1);
         if (ul == (long)sizeof CP_MAP_URL - 1 && dl >= 0 && dl < (long)sizeof d - 1) {
             u[ul] = 0;
             d[dl] = 0;
-            if (strcmp(u, CP_MAP_URL) == 0 && strcmp(d, pc_uuid) == 0) {
-                pc_say("wocpatch: phone card: calling ShowUI(%s, %s) for the map alone\n", PHONE_URL, d);
-                int r = real(self, PHONE_URL, display);
-                pc_say("wocpatch: phone card: ShowUI(%s, %s) %d\n", PHONE_URL, d, r);
+            if (strcmp(u, CP_MAP_URL) == 0 && strcmp(d, s.uuid) == 0) {
+                const char *to = pc_urls[s.card];
+                pc_say("wocpatch: phone card: calling ShowUI(%s, %s) for the map alone\n", to, d);
+                int r = real(self, to, display);
+                pc_say("wocpatch: phone card: ShowUI(%s, %s) %d\n", to, d, r);
                 return r;
             }
         }
@@ -1376,17 +1496,151 @@ static int cp_show_ui(void *self, const char *url, const char *display) {
     return real(self, url, display);
 }
 
-/* Whether carplay's object is one of Cinemo's ICinemoCarPlay whose two
- * slots this takes are the defining library's own functions. */
+/* Tells waze-on-cluster the session's card and the one asked for, when
+ * they changed or when again; the journal has each change. */
+static void pc_report(int card, int asked, int again) {
+    int changed = card != pc_sent_card || asked != pc_sent_asked;
+    if (!changed && !again) return;
+    if (changed)
+        pc_say("wocpatch: phone card: the session has the %s card, the %s card is asked for%s\n", pc_names[card],
+               pc_names[asked], card != asked ? ": the phone must connect again for it" : "");
+    pc_sent_card = card;
+    pc_sent_asked = asked;
+    unsigned char b[16];
+    struct wbuf w = { b, 0, sizeof b, 0 };
+    head(&w, GK_PHONE_CARD);
+    put8(&w, (unsigned)card);
+    put8(&w, (unsigned)asked);
+    send_buf(&w);
+}
+
+/* Whether another info came since s: its session took the request. */
+static int pc_moved(const struct pc_state *s) {
+    struct pc_state now;
+    pc_get(&now);
+    return now.gen != s->gen;
+}
+
+enum { SW_DONE, SW_NO_SESSION, SW_REFUSED, SW_MOVED };
+
+/* The switch to the card asked for in the session s (described above). */
+static int pc_switch(void *obj, const struct pc_state *s, int asked) {
+    void **vt = orig_of(*(void ***)obj);
+    if (!vt) return SW_REFUSED;
+    update_fn update = (update_fn)vt[CP_UPDATE_VIEW_AREA];
+    uuid_fn stop = (uuid_fn)vt[CP_STOP_UI], keyframe = (uuid_fn)vt[CP_FORCE_KEYFRAME];
+    show_ui_fn show = (show_ui_fn)vt[CP_SHOW_UI];
+    const char *d = s->uuid, *url = pc_urls[asked];
+    uint32_t adj[CP_AREAS_MAX + PC_CARDS], na = 0, at = (uint32_t)s->order[asked];
+    for (int k = 0; k < s->count; k++)
+        if ((uint32_t)k != at) adj[na++] = (uint32_t)k;
+    int r = -1;
+    for (int t = 0; t < CP_TRIES && r != 0; t++) {
+        if (t) pc_sleep(PC_POLL_MS);
+        if (pc_moved(s)) return SW_MOVED;
+        pc_say("wocpatch: phone card: calling UpdateViewArea(%s, 0, %u), adjacent %u of them\n", d, at, na);
+        r = update(obj, d, 0, at, adj, na);
+        pc_say("wocpatch: phone card: UpdateViewArea(%s, 0, %u) %d\n", d, at, r);
+    }
+    if (r == CP_NO_SESSION) return SW_NO_SESSION;
+    if (r != 0) return SW_REFUSED;
+    lock(&pc_lock);
+    if (pc_now.gen == s->gen) pc_now.card = asked;   /* carplay's own ShowUI asks for it from now on */
+    unlock(&pc_lock);
+    pc_say("wocpatch: phone card: calling StopUI(%s)\n", d);
+    r = stop(obj, d);
+    pc_say("wocpatch: phone card: StopUI(%s) %d\n", d, r);
+    r = -1;
+    for (int t = 0; t < CP_TRIES && r != 0; t++) {
+        pc_sleep(t ? PC_POLL_MS : PC_GAP_MS);
+        if (pc_moved(s)) return SW_MOVED;
+        pc_say("wocpatch: phone card: calling ShowUI(%s, %s)\n", url, d);
+        r = show(obj, url, d);
+        pc_say("wocpatch: phone card: ShowUI(%s, %s) %d\n", url, d, r);
+    }
+    if (r != 0) return SW_REFUSED;
+    pc_say("wocpatch: phone card: calling ForceKeyframe(%s)\n", d);
+    r = keyframe(obj, d);
+    pc_say("wocpatch: phone card: ForceKeyframe(%s) %d\n", d, r);
+    return SW_DONE;
+}
+
+static void *pc_loop(void *arg) {
+    sigset_t all;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, NULL);   /* carplay's signals are its own threads' */
+    pthread_setname_np(pthread_self(), "woc-phonecard");
+    (void)arg;
+    struct timespec seen = { -1, 0 };
+    unsigned tried_gen = 0;
+    int asked = -1, tried = -1, kept = -1;   /* kept: the card the session kept when the switch was refused */
+    long since = 0;
+    for (;;) {
+        pc_sleep(PC_POLL_MS);
+        since += PC_POLL_MS;
+        struct stat st;
+        if (stat(pc_path, &st) == 0 && (st.st_mtim.tv_sec != seen.tv_sec || st.st_mtim.tv_nsec != seen.tv_nsec)) {
+            struct pc_req q;
+            seen = st.st_mtim;
+            if (pc_request(&q) > 0) asked = q.card;
+        }
+        if (asked < 0) continue;             /* nothing asked yet: nothing to say */
+        struct pc_state s;
+        pc_get(&s);
+        if (s.count < 0) continue;           /* an info on its way to Cinemo */
+        if (s.gen != tried_gen || asked != tried) kept = -1;
+        void *obj = __atomic_load_n(&pc_obj, __ATOMIC_ACQUIRE);
+        if (asked != s.card && kept < 0 && obj) {
+            tried_gen = s.gen;
+            tried = asked;
+            int r = s.count ? pc_switch(obj, &s, asked) : SW_REFUSED;
+            if (r == SW_NO_SESSION) {
+                pc_say("wocpatch: phone card: no session: the next one starts with the %s card\n", pc_names[asked]);
+                lock(&pc_lock);
+                if (pc_now.gen == s.gen) pc_now.card = asked;
+                unlock(&pc_lock);
+            } else if (r == SW_REFUSED) {
+                kept = s.card;
+            }
+            pc_get(&s);
+        }
+        pc_report(kept >= 0 ? kept : s.card, asked, since >= PC_RESEND_MS);
+        if (since >= PC_RESEND_MS) since = 0;
+    }
+    return NULL;
+}
+
+/* The object the thread switches; the thread itself, once. */
+static void pc_start(void *obj) {
+    __atomic_store_n(&pc_obj, obj, __ATOMIC_RELEASE);
+    if (__atomic_exchange_n(&pc_started, 1, __ATOMIC_ACQ_REL)) return;
+    pthread_t t;
+    pthread_attr_t at;
+    int e = pthread_attr_init(&at);
+    if (e == 0) {
+        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+        e = pthread_create(&t, &at, pc_loop, NULL);
+        pthread_attr_destroy(&at);
+    }
+    if (e != 0) pc_say("wocpatch: phone card: no thread (%s), so no switching while a session runs\n", strerror(e));
+}
+
+/* Whether carplay's object is one of Cinemo's ICinemoCarPlay whose slots
+ * this takes or calls are the defining library's own functions. */
 static int carplay_ok(void **vt, void *obj) {
+    static const int need[] = { CP_FORCE_KEYFRAME, CP_SHOW_UI, CP_STOP_UI, CP_SET_INFO, CP_UPDATE_VIEW_AREA };
     const void *h[2];
-    void *show, *info;
-    Dl_info of_show, of_info, of_class;
+    Dl_info of_class;
     (void)obj;
-    return vt_head(vt, h) == 0 && !h[0] && derives(h[1], "14ICinemoCarPlay", 4) && slots_of(vt, VT_MAX) > CP_SET_INFO &&
-           safe_copy(&show, vt + CP_SHOW_UI, sizeof show) == 0 && safe_copy(&info, vt + CP_SET_INFO, sizeof info) == 0 &&
-           dladdr(show, &of_show) && dladdr(info, &of_info) && dladdr(h[1], &of_class) &&
-           of_show.dli_fbase == of_class.dli_fbase && of_info.dli_fbase == of_class.dli_fbase;
+    if (vt_head(vt, h) != 0 || h[0] || !derives(h[1], "14ICinemoCarPlay", 4) ||
+        slots_of(vt, VT_MAX) <= CP_UPDATE_VIEW_AREA || !dladdr(h[1], &of_class))
+        return 0;
+    for (size_t i = 0; i < sizeof need / sizeof need[0]; i++) {
+        void *f;
+        Dl_info of;
+        if (safe_copy(&f, vt + need[i], sizeof f) < 0 || !dladdr(f, &of) || of.dli_fbase != of_class.dli_fbase) return 0;
+    }
+    return 1;
 }
 
 EXPORT int woc_create_carplay(void **out) __asm__("CinemoCreateCarPlay");
@@ -1402,7 +1656,7 @@ int woc_create_carplay(void **out) {
     void *obj = *out, **vt;
     if (((uintptr_t)obj & 7) || safe_copy(&vt, obj, sizeof vt) < 0 || !vt || ((uintptr_t)vt & 7) || orig_of(vt)) return r;
     int n = checked(&cp_types, vt, obj, carplay_ok) ? slots_of(vt, VT_MAX) : -1;
-    if (n <= CP_SET_INFO || n > VT_MAX) {
+    if (n <= CP_UPDATE_VIEW_AREA || n > VT_MAX) {
         pc_say("wocpatch: phone card off: carplay's object is not a CinemoCarPlay this library knows\n");
         return r;
     }
@@ -1415,6 +1669,7 @@ int woc_create_carplay(void **out) {
     }
     __atomic_store_n((void ***)obj, copy, __ATOMIC_RELEASE);
     pc_say("wocpatch: phone card: carplay's CinemoCarPlay taken, asked for by %s\n", pc_path);
+    pc_start(obj);
     return r;
 }
 

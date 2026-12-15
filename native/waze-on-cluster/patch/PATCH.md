@@ -1295,40 +1295,74 @@ reads, and otherwise by the watcher.
 Not in upstream. With the turn card set to `phone` or `phone-compact`, the
 phone draws its own turn card at the top of the cluster map (iOS's
 CPSInstrumentClusterCardViewController, from the app's ordinary manoeuvres,
-so Waze too), instead of the map alone the plan asks for. Nothing in the
-plan changes, and carplay is never restarted for it: the choice applies
-from the next phone session.
+so Waze too), instead of the map alone the plan asks for: the full card,
+with the arrival time at the foot of the map, or a one-line card without
+it. Nothing in the plan changes, and carplay is never restarted for it:
+each phone session starts with the card asked for, and the session that
+runs switches to a new choice.
 
 - **The request.** While the choice stays, waze-on-cluster keeps a
   connection to `patch.sock` holding `{"cmd":"phone-card","value":"phone"}`
   (or `"compact"`; `src/phone_card_link.h`). A request is its connection's:
   it goes with `"off"` or the connection's close, and the newest one
-  standing is the one written (`phone_card.js`). patchd writes it to
-  `/run/woc-preload/carplay.phonecard`, one line
-  `phonecard <cluster uuid> <safe area>` (504x440+286+0 or 400x328+338+0),
-  or removes the file when none stands. Nothing is kept across restarts.
+  standing is the one written (`phone_card.js`). While this boot armed
+  carplay, patchd keeps `/run/woc-preload/carplay.phonecard` saying it, one
+  line `phonecard <cluster uuid> <off|phone|compact> 504x440+286+0
+  400x328+338+0` (the card asked for, then the safe areas of the full card
+  and of the compact one), `off` when none stands, so that each session has
+  the cards to switch between. Nothing is kept across restarts.
 - **The library.** In carplay, with the guidance hook on, libwocpatch.so
   takes `CinemoCreateCarPlay` and, when the object's class implements
-  Cinemo's `ICinemoCarPlay` (RTTI) and its ShowUI (slot 11) and
-  SetInitialInfoResponse (slot 22) are the defining library's own, points
-  the object at a copy of its vtable with those two its own. carplay hands
-  Cinemo its info when it starts and again as each wireless session starts
-  (car-logged 11/12: a call right as the session came up). With the request
-  there, that call gives the cluster's first view area the request's safe
-  area, and the session's ShowUI of `maps:/car/instrumentcluster/map` on the
-  cluster goes out as
-  `maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned`.
-  Without it, both pass through.
-- **Why at the session's start.** Car-tested on 11/12: a ShowUI with that
-  URL in the middle of a session brings the phone's arrival bar but never
-  its turn card, with Waze and with Google Maps; on 28/11, with the session
-  starting on that URL, the card showed with both.
+  Cinemo's `ICinemoCarPlay` (RTTI) and its ForceKeyframe (slot 7), ShowUI
+  (11), StopUI (12), SetInitialInfoResponse (22) and UpdateViewArea (31) are
+  the defining library's own, points the object at a copy of its vtable
+  with ShowUI and SetInitialInfoResponse its own, and starts a thread.
+  carplay hands Cinemo its info when it starts and again as each wireless
+  session starts (car-logged 11/12: a call right as the session came up).
+  With the file there, that call gives the cluster three view areas, each
+  of the frame of carplay's first one: the card asked for first, then the
+  others (off with carplay's own safe area, 8x368+534+72; the two of the
+  phone with the request's). In a session with a card of the phone's,
+  carplay's ShowUI of `maps:/car/instrumentcluster/map` on the cluster goes
+  out as `maps:/car/instrumentcluster?showETA=yes&maneuverLayout=topaligned`
+  (the full card) or `...?showETA=no&maneuverLayout=topaligned` (the
+  compact one, without the arrival time). Without the file, both pass
+  through.
+- **The switch in a running session** (not car-tested yet). The thread
+  reads the file each time it is written (its time looked at every 300 ms).
+  When it asks for another card than the session has, the thread asks the
+  phone for that card's view area (UpdateViewArea, every other area as
+  adjacent), then has it take the cluster's UI down and put it up again
+  with the card's URL, as carplay itself does when the cluster stops and
+  requests its stream (`AlternateDisplays::stopStream` and
+  `requestStream`: StopUI; 500 ms later ShowUI, then ForceKeyframe). A call
+  the phone refuses is tried again, 10 times in all; UpdateViewArea
+  refusing each time for want of a session (13) means no phone now, and the
+  next session starts with the card asked for. Each call is logged before
+  it is made.
+- **Why not a ShowUI alone.** Car-tested on 11/12: UpdateViewArea in the
+  middle of a session moves the map to the new area, and a ShowUI with the
+  card's URL brings the phone's arrival bar but never its turn card, with
+  Waze and with Google Maps; on 28/11, with the session starting on that
+  URL, the card showed with both. iOS 27.2.1's DashBoard logs hiding a
+  cluster's root view when a stopUI comes for its video stream and showing
+  it on a showUI (its gauge cluster's lines), so the switch sends both, as
+  carplay does; whether the instrument cluster's card comes back that way
+  is what the car test says.
+- **Reconnecting.** The thread tells waze-on-cluster the card the session
+  has and the one asked for (the guidance socket, kind 4, at each change and
+  every 10 s; `src/guidance_hook.h`). They differ while the session cannot
+  switch (its info had no file) or the phone refused the switch; the
+  status then carries `turn_card_reconnect`, and the app asks for the
+  iPhone to be connected again.
 - **The info's layout** (CarPlay 22.28.3, NmeCarPlay r15): the displays at
   +0x38 (count +0x40), 0x70 bytes each; in a display its uuid at +0x28 and
   its view areas at +0x40 (count +0x48), 32 bytes each: width, height, x,
   y, the safe area (u32 width, height, x, y, a flag; NULL: none), a byte of
-  flags. Every read is fault-proof; the only write is the display's pointer
-  to its view areas, pointed at a copy for the call and put back.
+  flags. Every read is fault-proof; the only writes are the display's
+  pointer to its view areas and their count, pointed at a copy for the call
+  and put back. UpdateViewArea takes the adjacent areas' list before their
+  count (the other order crashed carplay, 04/12).
 
 ## Reversibility
 

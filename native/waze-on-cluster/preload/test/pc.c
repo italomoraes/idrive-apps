@@ -13,13 +13,23 @@
  * its requestStream does. The stand-in prints what it got; then
  *   kept <yes|no>
  * says whether the info holds carplay's own view areas and safe area again.
+ *
  * With `twice <file>` it removes <file> and plays a second session. With
- * `main` the session's ShowUI goes to the main display. */
+ * `main` the session's ShowUI goes to the main display. With
+ * `switch <file> <line> <ms>` it binds WOC_GUIDANCE_SOCKET first; after the
+ * session it waits for the library's thread to read the request, then
+ * writes <line> to <file> as patchd does (a new file put in place), waits
+ * <ms> for the thread, asks for the cluster's stream again as carplay does,
+ * and prints each report the library sent on the socket:
+ *   report <the session's card> <the card asked for>   (0 off, 1 phone, 2 compact) */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #include "pc_info.h"
@@ -60,13 +70,35 @@ static void session(void *obj, const char *show_on) {
     printf("set info %ld\n", r);
     r = ((show_ui_fn)vt[11])(obj, MAP_URL, show_on);
     printf("show ui %ld\n", r);
-    int kept = displays[0].areas == main_areas && displays[1].areas == cluster_areas && cluster_areas[0].safe == &cluster_safe &&
-               cluster_safe.w == 8 && cluster_safe.h == 368 && cluster_safe.x == 534 && cluster_safe.y == 72 && cluster_safe.flag == 1;
+    int kept = displays[0].areas == main_areas && displays[0].nareas == 1 && displays[1].areas == cluster_areas &&
+               displays[1].nareas == 2 && cluster_areas[0].safe == &cluster_safe && cluster_safe.w == 8 &&
+               cluster_safe.h == 368 && cluster_safe.x == 534 && cluster_safe.y == 72 && cluster_safe.flag == 1;
     printf("kept %s\n", kept ? "yes" : "no");
     fflush(stdout);
 }
 
+static int listen_on(const char *path) {
+    struct sockaddr_un a;
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    if (!path || strlen(path) >= sizeof a.sun_path) return -1;
+    strcpy(a.sun_path, path);
+    unlink(path);
+    int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK, 0);
+    if (fd < 0 || bind(fd, (struct sockaddr *)&a, sizeof a) != 0) { perror("bind"); exit(1); }
+    return fd;
+}
+
+static void put_file(const char *path, const char *line) {
+    char tmp[512];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    FILE *f = fopen(tmp, "w");
+    if (!f || fprintf(f, "%s\n", line) < 0 || fclose(f) != 0 || rename(tmp, path) != 0) { perror(tmp); exit(1); }
+}
+
 int main(int argc, char **argv) {
+    int sw = argc > 4 && strcmp(argv[1], "switch") == 0;
+    int fd = sw ? listen_on(getenv("WOC_GUIDANCE_SOCKET")) : -1;
     void *obj = NULL;
     if (CinemoCreateCarPlay(&obj) != 0 || !obj) { puts("no object"); return 1; }
     printf("carplay %s\n", in_object(*(void **)obj) ? "stock" : "hooked");
@@ -76,6 +108,22 @@ int main(int argc, char **argv) {
     if (argc > 2 && strcmp(argv[1], "twice") == 0) {
         unlink(argv[2]);
         session(obj, CLUSTER);
+    }
+    if (sw) {
+        usleep(800000);
+        put_file(argv[2], argv[3]);
+        usleep((useconds_t)atoi(argv[4]) * 1000);
+        long r = ((show_ui_fn)(*(void ***)obj)[11])(obj, MAP_URL, CLUSTER);
+        printf("show ui %ld\n", r);
+        unsigned char b[64];
+        ssize_t n;
+        while ((n = recv(fd, b, sizeof b, 0)) > 0) {
+            if (n == 10 && memcmp(b, "WOCG", 4) == 0 && b[4] == 1 && b[5] == 4 && !b[6] && !b[7])
+                printf("report %u %u\n", b[8], b[9]);
+            else
+                printf("datagram of %zd bytes, kind %u\n", n, n > 5 ? b[5] : 0);
+        }
+        fflush(stdout);
     }
     return 0;
 }
