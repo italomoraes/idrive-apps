@@ -89,6 +89,36 @@ Maneuver carplay_maneuver(const CarPlayManeuver &m);
 /* A distance as the card shows it: "300 m", "1.5 km"; "" for a blank one. */
 std::string carplay_distance(const std::string &text, uint8_t units);
 
+/* This fork's phone turn card (preload/wocpatch.c "The phone's own turn
+ * card"): carplay's hook reports, kind 4, u8 the card the CarPlay session
+ * has and u8 the card asked for (0 off, the map alone; 1 the phone's card;
+ * 2 its compact one), at each change and every 10 s. They differ while the
+ * session keeps another card than the one asked for: only a new session,
+ * the phone connecting again, brings it. */
+const int kHookPhoneCard = 4;
+
+/* One phone card report: false (card and asked untouched) for anything
+ * else, a cut or padded one, or a card past 2. */
+bool decode_phone_card(const uint8_t *p, size_t n, int *card, int *asked);
+
+class PhoneCardReport {
+public:
+    /* A datagram from the process pid: false if it is not a phone card
+     * report; true, and *changed whether the card, the one asked for or the
+     * process changed, if it is. */
+    bool on_datagram(const uint8_t *p, size_t n, int pid, bool *changed);
+    /* The process that sent the last report is gone. */
+    void gone() { pid_ = 0; card_ = asked_ = 0; }
+    int pid() const { return pid_; }
+    int card() const { return card_; }
+    int asked() const { return asked_; }
+    /* Whether the phone must connect again for the card asked for. */
+    bool reconnect() const { return pid_ > 0 && card_ != asked_; }
+
+private:
+    int pid_ = 0, card_ = 0, asked_ = 0;
+};
+
 /* What the hooks said, each phone's on its own. */
 class PhoneGuidance {
 public:

@@ -74,8 +74,11 @@ namespace {
 const char kUnreadLocalConf[] = "/var/opt/waze-on-cluster/waze-on-cluster.local.conf";
 
 /* turn_card_blocked: why the turn card gets no manoeuvres
- * (cluster_nav_view.h), "" when nothing keeps them away. */
-std::string status_line(const FeedStatus &s, const char *turn_card, const char *turn_card_blocked)
+ * (cluster_nav_view.h), "" when nothing keeps them away. turn_card_reconnect
+ * (this fork's): the CarPlay session keeps another of the phone's cards than
+ * the one asked for, until the phone connects again (guidance_link.h). */
+std::string status_line(const FeedStatus &s, const char *turn_card, const char *turn_card_blocked,
+                        bool turn_card_reconnect)
 {
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
@@ -91,6 +94,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"turn_card\":" + json_escape(turn_card) +
            /* only while a cluster setting keeps the card's manoeuvres away */
            (*turn_card_blocked ? ",\"turn_card_blocked\":" + json_escape(turn_card_blocked) : std::string()) +
+           /* only while the phone must connect again for the card asked for */
+           (turn_card_reconnect ? ",\"turn_card_reconnect\":1" : "") +
            /* only while BMW's own route keeps the map away */
            (s.bmw_route ? ",\"bmw_route\":1" : "") +
            /* only while hosted: otherwise the line is as it always was */
@@ -534,7 +539,8 @@ int serve(Config cfg)
             status = status_line(fs, card.name(),
                                  turn_card_blocked(guided && !guidance.on_hook() && card.ours() &&
                                                        feed.card_has_map(),
-                                                   guidance.guiding(), guidance.nav_view()));
+                                                   guidance.guiding(), guidance.nav_view()),
+                                 guidance.phone_card_reconnect());
             /* The frame rate changes the status every second; the log keeps
              * to its state, reason and target, so the app's last lines are not
              * all status. */

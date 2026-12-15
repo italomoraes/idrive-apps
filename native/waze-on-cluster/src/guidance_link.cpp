@@ -295,6 +295,21 @@ bool GuidanceLink::open_hook(std::string *err)
     return true;
 }
 
+/* This fork's phone turn card: the report's change, and whether the phone
+ * must connect again. */
+void GuidanceLink::log_phone_card()
+{
+    static const char *const names[] = {"the map alone", "the phone's card", "the phone's compact card"};
+    const bool again = phone_card_.reconnect();
+    phone_card_reconnect_.store(again);
+    if (phone_card_.pid() <= 0) {
+        log_info("turn card: carplay's phone card reports ended with its process");
+        return;
+    }
+    log_info("turn card: the CarPlay session has %s, %s is asked for%s", names[phone_card_.card()],
+             names[phone_card_.asked()], again ? ": the phone must connect again for it" : "");
+}
+
 void GuidanceLink::read_hook(int64_t now)
 {
     for (int i = 0; hook_fd_ >= 0 && i < kHookBurst; i++) {
@@ -319,6 +334,12 @@ void GuidanceLink::read_hook(int64_t now)
         std::memcpy(&cr, CMSG_DATA(h), sizeof cr);
         if (!hook_uids_.count((uint32_t)cr.uid))
             continue;
+        bool changed = false;
+        if (phone_card_.on_datagram(hook_buf_.data(), (size_t)n, (int)cr.pid, &changed)) {
+            if (changed)
+                log_phone_card();
+            continue;
+        }
         phone_.on_datagram(hook_buf_.data(), (size_t)n, (int)cr.pid, now);
     }
     /* a hook whose process ended says nothing more */
@@ -331,6 +352,11 @@ void GuidanceLink::read_hook(int64_t now)
                 log_info("guidance: %s's hook ended with its process (%d)", s == PhoneGuidance::CarPlay ? "CarPlay" : "Android Auto",
                          pid);
             }
+        }
+        const int pc = phone_card_.pid();
+        if (pc > 0 && kill(pc, 0) != 0 && errno == ESRCH) {
+            phone_card_.gone();
+            log_phone_card();
         }
     }
 }

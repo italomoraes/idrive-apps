@@ -194,6 +194,28 @@ Maneuver carplay_maneuver(const CarPlayManeuver &c)
     return m;
 }
 
+bool decode_phone_card(const uint8_t *p, size_t n, int *card, int *asked)
+{
+    if (!p || n != 10 || std::memcmp(p, "WOCG", 4) != 0 || p[4] != 1 || p[5] != kHookPhoneCard || p[6] || p[7] ||
+        p[8] > 2 || p[9] > 2)
+        return false;
+    *card = p[8];
+    *asked = p[9];
+    return true;
+}
+
+bool PhoneCardReport::on_datagram(const uint8_t *p, size_t n, int pid, bool *changed)
+{
+    int card = 0, asked = 0;
+    if (!decode_phone_card(p, n, &card, &asked))
+        return false;
+    *changed = pid != pid_ || card != card_ || asked != asked_;
+    pid_ = pid;
+    card_ = card;
+    asked_ = asked;
+    return true;
+}
+
 bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now)
 {
     int kind = 0;

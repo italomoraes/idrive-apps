@@ -10,7 +10,8 @@
  * updateEventsOnRoute as the route box's events, setGuidanceState inactive
  * emptying them; which source the card follows for each guidingProvider,
  * and none once a source's process is gone; malformed input read without a
- * fault. */
+ * fault. This fork's phone turn card reports: decoded, refused when cut,
+ * padded or out of range, and whether the phone must connect again. */
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -258,6 +259,46 @@ int main()
         ok("a list cut short: ignored", g.list(PhoneGuidance::AndroidAuto).empty() && !g.active(PhoneGuidance::AndroidAuto));
         ok("a payload of garbage: no fault", feed(&g, someip(13, std::vector<uint8_t>(64, 0xFF)), 200, 60));
         ok("another method: nothing changes", feed(&g, someip(12, {0, 0, 0, 1}), 200, 70) && !g.active(PhoneGuidance::AndroidAuto));
+    }
+
+    {
+        /* this fork's phone turn card: carplay's hook says which card the
+         * session has and which is asked for */
+        int card = -1, asked = -1, kind = 0;
+        CarPlayUpdate u;
+        CarPlayManeuver m;
+        SomeipCall c;
+        Dgram kept(kHookPhoneCard), same(kHookPhoneCard), cut(kHookPhoneCard), pad(kHookPhoneCard), big(kHookPhoneCard);
+        Dgram other(kHookCarPlayUpdate);
+        kept.u8(1).u8(2);
+        same.u8(2).u8(2);
+        cut.u8(1);
+        pad.u8(1).u8(1).u8(0);
+        big.u8(3).u8(1);
+        other.u8(1).u8(1);
+        ok("a phone card report decoded: the session's card, the one asked for",
+           decode_phone_card(kept.b.data(), kept.b.size(), &card, &asked) && card == 1 && asked == 2);
+        card = asked = -1;
+        ok("one cut, padded, with a card past 2 or of another kind: refused, nothing set",
+           !decode_phone_card(cut.b.data(), cut.b.size(), &card, &asked) &&
+               !decode_phone_card(pad.b.data(), pad.b.size(), &card, &asked) &&
+               !decode_phone_card(big.b.data(), big.b.size(), &card, &asked) &&
+               !decode_phone_card(other.b.data(), other.b.size(), &card, &asked) && card == -1 && asked == -1);
+        ok("the guidance does not take a report", !decode_hook(kept.b.data(), kept.b.size(), &kind, &u, &m, &c) && kind == 0);
+        PhoneCardReport r;
+        bool changed = false;
+        ok("no report yet: nothing to connect again for", !r.reconnect() && r.pid() == 0);
+        ok("the card asked for: nothing to connect again for",
+           r.on_datagram(same.b.data(), same.b.size(), 77, &changed) && changed && !r.reconnect() && r.pid() == 77 &&
+               r.card() == 2 && r.asked() == 2);
+        ok("the same report again: no change", r.on_datagram(same.b.data(), same.b.size(), 77, &changed) && !changed);
+        ok("another card kept: the phone must connect again",
+           r.on_datagram(kept.b.data(), kept.b.size(), 77, &changed) && changed && r.reconnect());
+        ok("a guidance datagram is no report, the last one stands",
+           !r.on_datagram(other.b.data(), other.b.size(), 77, &changed) && r.reconnect());
+        ok("another carplay's report: a change", r.on_datagram(kept.b.data(), kept.b.size(), 78, &changed) && changed);
+        r.gone();
+        ok("its process gone: nothing to connect again for", !r.reconnect() && r.pid() == 0);
     }
 
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);

@@ -65,7 +65,12 @@
  * sender's credentials). A hook reports until its process ends (checked
  * once a second) or its phone says no route is set. Otherwise, and for
  * the car's own navigation, the card shows the route box as above. The log
- * has each change of where the card's manoeuvre comes from. */
+ * has each change of where the card's manoeuvre comes from.
+ *
+ * This fork's phone turn card: carplay's hook also says which of the
+ * phone's cards its session has and which is asked for (guidance_hook.h
+ * PhoneCardReport), until its process ends; main's status says when the
+ * phone must connect again for the card asked for. */
 #ifndef WOC_GUIDANCE_LINK_H
 #define WOC_GUIDANCE_LINK_H
 
@@ -128,6 +133,10 @@ public:
     /* The cluster's navigation view (cluster_nav_view.h), -1 not known.
      * Any thread. */
     int nav_view() const { return nav_view_.load(); }
+    /* This fork's phone turn card: whether carplay's hook says its session
+     * keeps another card than the one asked for (guidance_hook.h
+     * PhoneCardReport), so the phone must connect again. Any thread. */
+    bool phone_card_reconnect() const { return phone_card_reconnect_.load(); }
 
 private:
     void wake();
@@ -144,6 +153,7 @@ private:
     bool open_hook(std::string *err);
     /* Takes the hooks' datagrams; on the main loop. */
     void read_hook(int64_t now);
+    void log_phone_card();
 
     int wake_[2] = {-1, -1};
     std::shared_ptr<vsomeip_v3::application> app_;
@@ -184,10 +194,12 @@ private:
     int hook_fd_ = -1;
     std::set<uint32_t> hook_uids_;   /* the senders taken */
     PhoneGuidance phone_;
+    PhoneCardReport phone_card_;   /* this fork's */
     std::vector<uint8_t> hook_buf_;
     int64_t alive_checked_ = 0;
     int hook_source_ = -2;   /* the card's source last logged: -1 the route box */
     std::atomic<bool> on_hook_{false};
+    std::atomic<bool> phone_card_reconnect_{false};
 };
 
 }  // namespace woc
