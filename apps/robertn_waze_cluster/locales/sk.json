@@ -111,6 +111,7 @@
     "Own settings for this driver": "Vlastné nastavenia pre tohto vodiča",
     "Driver profile can't be read": "Profil vodiča sa nedá načítať",
     "Keep HUD map over BMW's pop-ups": "Ponechať mapu na HUD nad kontextovými oknami BMW",
-    "Instrument cluster › Central display area: Map view or Route preview": "Prístrojový panel › Centrálna zobrazovacia oblasť: Náhľad mapy alebo Náhľad trasy"
+    "Instrument cluster › Central display area: Map view or Route preview": "Prístrojový panel › Centrálna zobrazovacia oblasť: Náhľad mapy alebo Náhľad trasy",
+    "Reconnect your iPhone to change the turn card.": "Na zmenu karty odbočenia znova pripojte iPhone."
   }
 }

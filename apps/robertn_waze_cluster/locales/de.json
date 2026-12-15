@@ -111,6 +111,7 @@
     "Own settings for this driver": "Eigene Einstellungen für diesen Fahrer",
     "Driver profile can't be read": "Fahrerprofil kann nicht gelesen werden",
     "Keep HUD map over BMW's pop-ups": "Karte im HUD vor BMW-Pop-ups behalten",
-    "Instrument cluster › Central display area: Map view or Route preview": "Instrumentenkombination › Zentraler Anzeigebereich: Kartenansicht oder Routenvorschau"
+    "Instrument cluster › Central display area: Map view or Route preview": "Instrumentenkombination › Zentraler Anzeigebereich: Kartenansicht oder Routenvorschau",
+    "Reconnect your iPhone to change the turn card.": "Zum Wechseln der Abbiegekarte das iPhone neu verbinden."
   }
 }

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+This fork's: while the iPhone's CarPlay session keeps another of the
+phone's turn cards than the one chosen, a line under the turn card says to
+connect the iPhone again; it goes once the session has the one chosen.
+Needs the waze-on-cluster released with it.
+
 ## 0.7.3
 
 This fork's: Turn card adds **The phone's** and **The phone's, compact**

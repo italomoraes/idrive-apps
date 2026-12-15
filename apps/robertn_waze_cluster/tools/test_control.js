@@ -130,6 +130,25 @@ test('the turn card\'s line: what to set in the car while the render names a clu
         c.close();
     });
 
+test('the turn card\'s line, this fork\'s: to connect the iPhone again while its session keeps another of the phone\'s cards, before a cluster setting; gone once it has the one chosen',
+    async (render) => {
+        const c = control();
+        c.open();
+        await until('render status', () => c.renderStatus);
+        render.turnCardReconnect = true;
+        render.turnCardBlocked = 'off';
+        render.announce(render.state, render.reason);
+        await until('reconnect', () => c.turnCardHint() === 'Reconnect your iPhone to change the turn card.');
+        render.turnCardReconnect = false;
+        render.announce(render.state, render.reason);
+        await until('the cluster setting again', () => c.turnCardHint() === 'Instrument cluster \u203a Central display area: Map view or Route preview');
+        render.turnCardBlocked = null;
+        render.announce(render.state, render.reason);
+        await until('none', () => c.renderStatus.turn_card_blocked === undefined && c.renderStatus.turn_card_reconnect === undefined);
+        assert.strictEqual(c.turnCardHint(), '');
+        c.close();
+    });
+
 test('connected, original: not patched', async (render, patch) => {
     const c = control();
     c.open();
