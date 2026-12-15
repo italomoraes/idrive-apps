@@ -11,6 +11,12 @@ section apart, and the HUD's section is called Head-up display. The Logs
 page is laid out the same way, the QR code of the download address on its
 right.
 
+## 0.7.2
+
+While BMW's navigation guides a route of its own, the cluster and HUD maps
+are hidden and the status says **Hidden while BMW navigation guides**; they
+come back once the route ends. Needs the waze-on-cluster released with it.
+
 ## 0.7.1
 
 While the turn card is on and the navigation guides with the map on the
