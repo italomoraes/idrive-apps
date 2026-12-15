@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.10
+
 This fork's: the phone's turn card switches while the CarPlay session runs.
 Each session starts with the cluster's view areas for the map alone, the
 phone's full card and its compact one, the chosen one first; a new choice

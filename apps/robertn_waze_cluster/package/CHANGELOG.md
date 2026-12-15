@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.4
+
 This fork's: while the iPhone's CarPlay session keeps another of the
 phone's turn cards than the one chosen, a line under the turn card says to
 connect the iPhone again; it goes once the session has the one chosen.
