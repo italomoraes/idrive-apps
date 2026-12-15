@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Uloží záznamy mapy a nedávne správy hlavnej jednotky do súboru, ktorý priložíte k hláseniu problému.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Telefónom pripojeným k hotspotu Wi-Fi auta naskenujte kód alebo otvorte adresu a stiahnite záznamy.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Ďalšie odbočenie a čas príchodu na mape na prístrojovke. Stlačením kartu presuniete alebo vypnete.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Na 10 sekúnd zobrazí na prístrojovke ukážkovú kartu odbočenia, aby ste videli, kde bude."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Na 10 sekúnd zobrazí na prístrojovke ukážkovú kartu odbočenia, aby ste videli, kde bude.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Vlastná karta odbočenia telefónu hore na mape, pre každú navigačnú aplikáciu, aj Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Vlastná karta odbočenia telefónu, vysoká jeden riadok, hore na mape, pre každú navigačnú aplikáciu."
   }
 }

@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "지도 로그와 헤드 유닛의 최근 메시지를 문제 신고에 첨부할 파일로 저장합니다.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "차량 Wi-Fi 핫스팟에 연결한 휴대폰으로 코드를 스캔하거나 주소를 열어 로그를 내려받으세요.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "다음 회전과 도착 시간을 계기판 지도 위에 표시합니다. 누르면 카드 위치가 바뀌거나 꺼집니다.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "예시 회전 카드를 계기판에 10초 동안 표시해 위치를 확인할 수 있습니다."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "예시 회전 카드를 계기판에 10초 동안 표시해 위치를 확인할 수 있습니다.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "휴대폰 자체의 방향 안내 카드를 지도 위쪽에 표시합니다. Waze를 포함한 모든 내비게이션 앱에서 됩니다.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "휴대폰 자체의 방향 안내 카드를 한 줄 높이로 지도 위쪽에 표시합니다. 모든 내비게이션 앱에서 됩니다."
   }
 }

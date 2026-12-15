@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "地図のログとヘッドユニットの最近のメッセージを、問題報告に添付するファイルに保存します。",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "車のWi-Fiにつないだスマートフォンでコードを読み取るか、アドレスを開いてログを入手します。",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "次の曲がり角と到着時刻をメーターの地図に重ねて表示します。押すとカードの位置を変えるか、オフにします。",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "例の案内カードをメーターに10秒間表示し、位置を確かめられます。"
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "例の案内カードをメーターに10秒間表示し、位置を確かめられます。",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "スマートフォン独自の進路カードを地図の上部に表示します。Wazeを含むどのナビアプリでも使えます。",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "スマートフォン独自の進路カードを1行の高さで地図の上部に表示します。どのナビアプリでも使えます。"
   }
 }

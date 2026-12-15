@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "שומר את יומני המפה ואת ההודעות האחרונות של היחידה הראשית בקובץ לצירוף לדיווח על בעיה.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "בטלפון המחובר לנקודת ה-Wi-Fi של הרכב, סרקו את הקוד או פתחו את הכתובת להורדת היומנים.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "הפנייה הבאה ושעת ההגעה על המפה בלוח המחוונים. לחצו כדי להזיז את הכרטיס או לכבות אותו.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "מציג בלוח המחוונים כרטיס פנייה לדוגמה למשך 10 שניות, כדי לראות היכן הוא נמצא."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "מציג בלוח המחוונים כרטיס פנייה לדוגמה למשך 10 שניות, כדי לראות היכן הוא נמצא.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "כרטיס הפניות של הטלפון עצמו בראש המפה, לכל אפליקציית ניווט, כולל Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "כרטיס הפניות של הטלפון עצמו, בגובה שורה אחת, בראש המפה, לכל אפליקציית ניווט."
   }
 }

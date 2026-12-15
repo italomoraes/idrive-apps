@@ -462,7 +462,7 @@ class WazeClusterApp extends OnlineApp {
     /* Writes the preview of the row in focus, in the display language, unless
      * it shows it already. */
     _showPreview() {
-        const p = previews.preview(this._preview.name, this._preview.row);
+        const p = previews.preview(this._preview.name, this._preview.row, this._control.turnCard());
         const files = this._preview.files;
         if (!p || !files || this._shutdownPromise) {
             return Promise.resolve();
@@ -783,6 +783,8 @@ class WazeClusterApp extends OnlineApp {
         this._write(HUD_POS_NAME, c.hudPositionText());
         Object.values(HUD_MOVE_NAMES).forEach((n) => this._setEnabled(n, adjust));
         this._setEnabled(HUD_CENTRE_NAME, c.canCentreHud());
+        /* this fork's: the Turn card's preview follows its choice (the phone's have their own) */
+        this._showPreview();
     }
 
     _renderLogs() {

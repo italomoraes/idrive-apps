@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Αποθηκεύει τα αρχεία του χάρτη και τα πρόσφατα μηνύματα της κεντρικής μονάδας σε ένα αρχείο για αναφορά.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Με τηλέφωνο στο σημείο πρόσβασης Wi-Fi του αυτοκινήτου, σαρώστε τον κωδικό ή ανοίξτε τη διεύθυνση.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Η επόμενη στροφή και η ώρα άφιξης πάνω στον χάρτη των οργάνων. Πατήστε για μετακίνηση ή απενεργοποίηση της κάρτας.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Εμφανίζει για 10 δευτερόλεπτα ένα παράδειγμα κάρτας στροφής στα όργανα, για να δείτε πού μπαίνει."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Εμφανίζει για 10 δευτερόλεπτα ένα παράδειγμα κάρτας στροφής στα όργανα, για να δείτε πού μπαίνει.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Η κάρτα στροφής του ίδιου του τηλεφώνου στο πάνω μέρος του χάρτη, για κάθε εφαρμογή πλοήγησης, και το Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Η κάρτα στροφής του ίδιου του τηλεφώνου, ύψους μίας γραμμής, στο πάνω μέρος του χάρτη, για κάθε εφαρμογή πλοήγησης."
   }
 }

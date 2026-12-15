@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Lưu nhật ký bản đồ và tin nhắn gần đây của bộ điều khiển vào một tệp để đính kèm khi báo lỗi.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Với điện thoại trên điểm phát Wi-Fi của xe, quét mã hoặc mở địa chỉ để tải nhật ký.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Lượt rẽ tiếp theo và giờ đến trên bản đồ ở bảng đồng hồ. Nhấn để dời thẻ hoặc tắt thẻ.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Hiện một thẻ rẽ ví dụ trên bảng đồng hồ trong 10 giây, để xem thẻ nằm ở đâu."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Hiện một thẻ rẽ ví dụ trên bảng đồng hồ trong 10 giây, để xem thẻ nằm ở đâu.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Thẻ chỉ hướng riêng của điện thoại ở đầu bản đồ, cho mọi ứng dụng dẫn đường, kể cả Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Thẻ chỉ hướng riêng của điện thoại, cao một dòng, ở đầu bản đồ, cho mọi ứng dụng dẫn đường."
   }
 }

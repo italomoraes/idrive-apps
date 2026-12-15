@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Sparar kartans loggar och huvudenhetens senaste meddelanden i en fil att bifoga en felrapport.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Med en telefon på bilens Wi-Fi-hotspot: skanna koden eller öppna adressen för att hämta loggarna.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Nästa sväng och ankomsttiden över kartan i kombiinstrumentet. Tryck för att flytta svängkortet eller stänga av det.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Visar ett exempel på svängkortet i kombiinstrumentet i 10 sekunder, så att du ser var det hamnar."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Visar ett exempel på svängkortet i kombiinstrumentet i 10 sekunder, så att du ser var det hamnar.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Telefonens eget svängkort överst på kartan, för alla navigeringsappar, även Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Telefonens eget svängkort, en rad högt, överst på kartan, för alla navigeringsappar."
   }
 }

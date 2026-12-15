@@ -137,6 +137,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Slaat de logs van de kaart en de recente meldingen van de head unit op in een bestand voor een probleemmelding.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Scan de code met een telefoon op de hotspot van de auto, of open het adres, voor de logs.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Volgende afslag en aankomsttijd boven de kaart op het instrumentenpaneel. Druk om te verplaatsen of uit te zetten.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Toont de afslagkaart 10 seconden met een voorbeeld, om te zien waar ze staat."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Toont de afslagkaart 10 seconden met een voorbeeld, om te zien waar ze staat.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "De eigen afslagkaart van de telefoon boven op de kaart, voor elke navigatie-app, ook Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "De eigen afslagkaart van de telefoon, één regel hoog, boven op de kaart, voor elke navigatie-app."
   }
 }

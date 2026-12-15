@@ -137,6 +137,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "将地图日志和主机的最近消息保存为文件，以附在问题报告中。",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "用连接车辆 Wi-Fi 热点的手机扫描二维码或打开地址，下载日志。",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "在仪表盘地图上显示下一个转弯和到达时间。按下可移动卡片或关闭它。",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "在仪表盘上显示示例转向卡片 10 秒，查看它的位置。"
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "在仪表盘上显示示例转向卡片 10 秒，查看它的位置。",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "手机自己的转向卡片显示在地图顶部，适用于任何导航应用，包括 Waze。",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "手机自己的转向卡片，高一行，显示在地图顶部，适用于任何导航应用。"
   }
 }

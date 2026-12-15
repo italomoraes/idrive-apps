@@ -67,18 +67,33 @@ const SHOW_ON_CHOICES = [
     { image: 'off', text: () => t('The map shows on neither: the cluster and the HUD show BMW\'s own content.') }
 ];
 
+/* This fork's: the Turn card's choices that draw none of ours, the phone
+ * drawing its own card at the top of the map (TURN_CARD_MODES of
+ * waze_cluster_control.js). While one is chosen, the Turn card's preview is
+ * its own. */
+const TURN_CARD_PHONE = {
+    phone: { image: 'turn-card-phone',
+        text: () => t('The phone\'s own turn card at the top of the map, for any navigation app, Waze included.') },
+    'phone-compact': { image: 'turn-card-phone-compact',
+        text: () => t('The phone\'s own turn card, one line high, at the top of the map, for any navigation app.') }
+};
+
 /* What the preview shows for a row (and, for Show on, a choice: row 0 to 3
- * while the list is open, anything else its name): { image, text }, or null
- * for a row without one. */
-function preview(name, row) {
+ * while the list is open, anything else its name; for the Turn card, the
+ * phone's choices, turnCard naming the one in use): { image, text }, or
+ * null for a row without one. */
+function preview(name, row, turnCard) {
     const choice = name === 'wocShowOn' && Number.isInteger(row) && row >= 0 ? SHOW_ON_CHOICES[row] : null;
-    const entry = choice || ROWS[name] || LOGS_ROWS[name];
+    const phone = name === 'wocTurnCard' && Object.prototype.hasOwnProperty.call(TURN_CARD_PHONE, turnCard) ?
+        TURN_CARD_PHONE[turnCard] : null;
+    const entry = choice || phone || ROWS[name] || LOGS_ROWS[name];
     return entry ? { image: entry.image, text: entry.text() } : null;
 }
 
 /* Every picture the previews use, for the app to register at start. */
 function images() {
-    return [...new Set(Object.values(ROWS).concat(SHOW_ON_CHOICES).map((e) => e.image).concat('logs'))].sort();
+    return [...new Set(Object.values(ROWS).concat(SHOW_ON_CHOICES, Object.values(TURN_CARD_PHONE)).map((e) => e.image)
+        .concat('logs'))].sort();
 }
 
-module.exports = { ROWS, LOGS_ROWS, SHOW_ON_CHOICES, preview, images };
+module.exports = { ROWS, LOGS_ROWS, SHOW_ON_CHOICES, TURN_CARD_PHONE, preview, images };

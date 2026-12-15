@@ -890,6 +890,17 @@ async function main() {
         await until('the turn box\'s preview', () => shows('wocGuide', null));
         focusOn('wocTurnCard', { 0: true });
         await until('the turn card\'s preview', () => shows('wocTurnCard', null));
+        /* this fork's: on one of the phone's choices, the Turn card's preview is that choice's, then ours again */
+        for (const mode of ['phone', 'phone-compact']) {
+            render.turnCard = mode;
+            render.announce(render.state, render.reason);
+            const own = previews.TURN_CARD_PHONE[mode];
+            await until(`the turn card's preview on ${mode}`, () => pv.cells['0:Description'] === own.text() &&
+                path.basename(pv.cells['0:Illustration'] || '') === `${own.image}.png`);
+        }
+        render.turnCard = 'top';
+        render.announce(render.state, render.reason);
+        await until('the turn card\'s preview on top again', () => shows('wocTurnCard', null));
         focusOn('wocTurnCardShow', { 0: true });
         await until('Show an example\'s preview', () => shows('wocTurnCardShow', null));
         focusOn('wocHudSize', { 0: true });

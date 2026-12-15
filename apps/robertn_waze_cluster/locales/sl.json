@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Shrani dnevnike zemljevida in nedavna sporočila glavne enote v datoteko, ki jo priložite prijavi težave.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "S telefonom na dostopni točki Wi-Fi avtomobila skenirajte kodo ali odprite naslov in prenesite dnevnike.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Naslednji zavoj in čas prihoda na zemljevidu na armaturi. Pritisnite, da kartico premaknete ali izklopite.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Za 10 sekund prikaže na armaturi primer kartice zavoja, da vidite, kje bo."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Za 10 sekund prikaže na armaturi primer kartice zavoja, da vidite, kje bo.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Lastna kartica zavoja telefona na vrhu zemljevida, za vsako navigacijsko aplikacijo, tudi Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Lastna kartica zavoja telefona, visoka eno vrstico, na vrhu zemljevida, za vsako navigacijsko aplikacijo."
   }
 }

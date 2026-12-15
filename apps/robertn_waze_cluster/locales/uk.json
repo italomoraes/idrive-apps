@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Зберігає журнали карти та нещодавні повідомлення головного блока у файл для звіту про проблему.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "З телефона в точці доступу Wi-Fi авто відскануйте код або відкрийте адресу, щоб завантажити журнали.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Наступний поворот і час прибуття поверх карти на приладах. Натисніть, щоб перемістити або вимкнути.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Показує на приладах приклад картки маневру на 10 секунд, щоб побачити, де вона буде."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Показує на приладах приклад картки маневру на 10 секунд, щоб побачити, де вона буде.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Власна картка повороту телефона вгорі карти, для будь-якого навігатора, зокрема Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Власна картка повороту телефона, заввишки в один рядок, угорі карти, для будь-якого навігатора."
   }
 }

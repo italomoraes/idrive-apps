@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "บันทึกล็อกของแผนที่และข้อความล่าสุดของชุดควบคุมหลักเป็นไฟล์ เพื่อแนบในการรายงานปัญหา",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "ใช้โทรศัพท์ที่ต่อฮอตสปอต Wi-Fi ของรถ สแกนโค้ดหรือเปิดที่อยู่เพื่อดาวน์โหลดล็อก",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "ทางเลี้ยวถัดไปและเวลาถึง บนแผนที่หน้าปัด กดเพื่อย้ายการ์ดหรือปิด",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "แสดงการ์ดเลี้ยวตัวอย่างบนหน้าปัด 10 วินาที เพื่อดูว่าอยู่ตรงไหน"
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "แสดงการ์ดเลี้ยวตัวอย่างบนหน้าปัด 10 วินาที เพื่อดูว่าอยู่ตรงไหน",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เองที่ด้านบนแผนที่ สำหรับแอปนำทางใดก็ได้ รวมถึง Waze",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "การ์ดบอกทางเลี้ยวของโทรศัพท์เอง สูงหนึ่งบรรทัด ที่ด้านบนแผนที่ สำหรับแอปนำทางใดก็ได้"
   }
 }

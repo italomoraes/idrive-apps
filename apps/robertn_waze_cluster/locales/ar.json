@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "يحفظ سجلات الخريطة والرسائل الأخيرة للوحدة الرئيسية في ملف لإرفاقه بتقرير المشكلة.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "بهاتف متصل بنقطة اتصال Wi-Fi في السيارة، امسح الرمز أو افتح العنوان لتنزيل السجلات.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "المنعطف التالي ووقت الوصول فوق خريطة لوحة العدادات. اضغط لنقل البطاقة أو إيقافها.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "يعرض بطاقة منعطف تجريبية في لوحة العدادات لمدة 10 ثوانٍ، لترى أين تظهر."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "يعرض بطاقة منعطف تجريبية في لوحة العدادات لمدة 10 ثوانٍ، لترى أين تظهر.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "بطاقة المنعطف الخاصة بالهاتف أعلى الخريطة، لأي تطبيق ملاحة، بما فيه Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "بطاقة المنعطف الخاصة بالهاتف، بارتفاع سطر واحد، أعلى الخريطة، لأي تطبيق ملاحة."
   }
 }

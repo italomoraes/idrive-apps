@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Salva i log della mappa e i messaggi recenti dell'unità principale in un file da allegare a una segnalazione.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Con un telefono sull'hotspot Wi-Fi dell'auto, scansiona il codice o apri l'indirizzo per scaricare i log.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Prossima svolta e orario di arrivo sulla mappa del quadro strumenti. Premere per spostare la scheda o disattivarla.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Mostra per 10 secondi una scheda di svolta di esempio nel quadro strumenti, per vedere dove si trova."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Mostra per 10 secondi una scheda di svolta di esempio nel quadro strumenti, per vedere dove si trova.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "La scheda di svolta del telefono, in cima alla mappa, per qualsiasi app di navigazione, Waze compresa.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "La scheda di svolta del telefono, alta una riga, in cima alla mappa, per qualsiasi app di navigazione."
   }
 }

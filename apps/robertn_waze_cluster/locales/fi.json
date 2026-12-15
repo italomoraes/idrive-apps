@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Tallentaa kartan lokit ja pääyksikön viimeisimmät viestit tiedostoon, jonka voi liittää ongelmailmoitukseen.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Kun puhelin on auton Wi-Fi-yhteyspisteessä, skannaa koodi tai avaa osoite ladataksesi lokit.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Seuraava käännös ja saapumisaika mittariston kartan päällä. Paina siirtääksesi korttia tai poistaaksesi sen.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Näyttää esimerkin käännöskortista mittaristossa 10 sekunnin ajan, jotta näet, missä se on."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Näyttää esimerkin käännöskortista mittaristossa 10 sekunnin ajan, jotta näet, missä se on.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Puhelimen oma käännöskortti kartan yläreunassa, mille tahansa navigointisovellukselle, myös Wazelle.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Puhelimen oma käännöskortti, yhden rivin korkuinen, kartan yläreunassa, mille tahansa navigointisovellukselle."
   }
 }

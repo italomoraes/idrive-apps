@@ -9,7 +9,8 @@ in place, each with its own explanation, and shows the one in use under its
 name. A row's name too long for the list takes a second line instead of
 being cut off, a line sets each section apart, and the HUD's section is
 called Head-up display. The Logs page is laid out the same way, the QR code
-of the download address on its right.
+of the download address on its right. With Turn card on **The phone's** or
+**The phone's, compact**, the explanation and the picture are that choice's.
 
 ## 0.7.3
 

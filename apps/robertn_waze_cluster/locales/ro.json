@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Salvează jurnalele hărții și mesajele recente ale unității principale într-un fișier de atașat la o raportare.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Cu un telefon pe hotspotul Wi-Fi al mașinii, scanați codul sau deschideți adresa pentru a descărca jurnalele.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Următorul viraj și ora sosirii, peste harta din bord. Apăsați pentru a muta cardul sau a-l opri.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Arată 10 secunde un card de viraj de exemplu în bord, ca să vedeți unde apare."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Arată 10 secunde un card de viraj de exemplu în bord, ca să vedeți unde apare.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Cardul de viraj propriu al telefonului, sus pe hartă, pentru orice aplicație de navigație, inclusiv Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Cardul de viraj propriu al telefonului, înalt de un rând, sus pe hartă, pentru orice aplicație de navigație."
   }
 }

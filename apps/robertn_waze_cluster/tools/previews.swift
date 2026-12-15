@@ -128,6 +128,23 @@ let drawings: [(String, (CGContext) -> Void)] = [
         slash(c)
     }),
     ("turn-card", { c in cluster(c, 20, 30, 260, 160, map: true, card: true) }),
+    /* this fork's: the Turn card's phone choices. The phone's own card: as
+     * wide as the map, white (not ours), a phone beside it */
+    ("turn-card-phone", { c in
+        stroke(c, white, 7, rounded(70, 25, 160, 170, 16))
+        stroke(c, red, 7, arrow(150, 50, 30, 60))
+        stroke(c, white, 6, rounded(80, 132, 140, 50, 10))
+        stroke(c, white, 4, lines([[95, 148, 95, 166, 110, 166], [104, 172, 110, 166, 104, 160], [125, 164, 200, 164], [125, 149, 175, 149]]))
+        stroke(c, red, 6, rounded(244, 70, 42, 82, 10))
+    }),
+    /* the phone's compact card: narrower, one line high */
+    ("turn-card-phone-compact", { c in
+        stroke(c, white, 7, rounded(70, 25, 160, 170, 16))
+        stroke(c, red, 7, arrow(150, 50, 30, 60))
+        stroke(c, white, 6, rounded(96, 146, 108, 34, 9))
+        stroke(c, white, 4, lines([[110, 155, 110, 170, 122, 170], [117, 175, 122, 170, 117, 165], [136, 163, 188, 163]]))
+        stroke(c, red, 6, rounded(244, 70, 42, 82, 10))
+    }),
     ("logs", { c in
         stroke(c, red, 8, rounded(85, 20, 130, 180, 12))
         stroke(c, white, 6, lines([[110, 160, 190, 160], [110, 135, 190, 135], [110, 110, 190, 110]]))

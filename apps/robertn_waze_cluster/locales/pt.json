@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Guarda os registos do mapa e as mensagens recentes da unidade principal num ficheiro, para anexar a um relato.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Com um telemóvel no ponto de acesso Wi-Fi do carro, leia o código ou abra o endereço para transferir os registos.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "A próxima manobra e a hora de chegada sobre o mapa do quadrante. Prima para mudar o cartão de lugar ou desligá-lo.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Mostra um cartão de manobra de exemplo no quadrante durante 10 segundos, para ver onde fica."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Mostra um cartão de manobra de exemplo no quadrante durante 10 segundos, para ver onde fica.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "O cartão de viragem do telemóvel no topo do mapa, para qualquer app de navegação, incluindo o Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "O cartão de viragem do telemóvel, numa só linha, no topo do mapa, para qualquer app de navegação."
   }
 }

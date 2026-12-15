@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Speichert die Protokolle der Karte und die letzten Meldungen der Head Unit in einer Datei für einen Fehlerbericht.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Mit dem Telefon im Wi-Fi-Hotspot des Autos den Code scannen oder die Adresse öffnen und laden.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Nächste Abbiegung und Ankunftszeit über der Karte im Kombi. Drücken: verschieben oder ausschalten.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Zeigt 10 Sekunden lang eine Beispiel-Abbiegekarte im Kombi, um zu sehen, wo sie sitzt."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Zeigt 10 Sekunden lang eine Beispiel-Abbiegekarte im Kombi, um zu sehen, wo sie sitzt.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Die eigene Abbiegekarte des Telefons oben auf der Karte, für jede Navi-App, auch Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Die eigene Abbiegekarte des Telefons, eine Zeile hoch, oben auf der Karte, für jede Navi-App."
   }
 }

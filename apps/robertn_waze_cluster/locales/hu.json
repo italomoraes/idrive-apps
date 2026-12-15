@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Fájlba menti a térkép naplóit és a fejegység legutóbbi üzeneteit, hogy hibabejelentéshez csatolja.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Az autó Wi-Fi hotspotjára csatlakozó telefonnal olvassa be a kódot vagy nyissa meg a címet a naplókért.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "A következő kanyar és az érkezési idő a műszerfal térképén. Nyomja meg a kártya áthelyezéséhez vagy kikapcsolásához.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "10 másodpercig egy példa kanyarodási kártyát mutat a műszerfalon, hogy lássa, hol jelenik meg."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "10 másodpercig egy példa kanyarodási kártyát mutat a műszerfalon, hogy lássa, hol jelenik meg.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "A telefon saját kanyarkártyája a térkép tetején, bármely navigációs apphoz, a Waze-hez is.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "A telefon saját kanyarkártyája, egy sor magas, a térkép tetején, bármely navigációs apphoz."
   }
 }

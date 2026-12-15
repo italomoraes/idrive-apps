@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Haritanın günlüklerini ve ana ünitenin son iletilerini bir sorun bildirimine eklemek için dosyaya kaydeder.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Aracın Wi-Fi erişim noktasındaki bir telefonla kodu tarayın veya adresi açarak günlükleri indirin.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Sonraki dönüş ve varış saati, gösterge haritasının üstünde. Kartı taşımak veya kapatmak için basın.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Nerede durduğunu görmeniz için göstergede 10 saniye örnek bir dönüş kartı gösterir."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Nerede durduğunu görmeniz için göstergede 10 saniye örnek bir dönüş kartı gösterir.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Telefonun kendi dönüş kartı haritanın üstünde, Waze dahil her navigasyon uygulaması için.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Telefonun kendi dönüş kartı, tek satır yüksekliğinde, haritanın üstünde, her navigasyon uygulaması için."
   }
 }

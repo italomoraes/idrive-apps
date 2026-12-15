@@ -135,6 +135,8 @@
     "Saves the map's logs and the head unit's recent messages in a file, to attach to a problem report.": "Menyimpan log peta dan pesan terbaru head unit ke dalam file untuk dilampirkan pada laporan masalah.",
     "With a phone on the car's Wi-Fi hotspot, scan the code or open the address to download the saved logs.": "Dengan ponsel di hotspot Wi-Fi mobil, pindai kode atau buka alamatnya untuk mengunduh log.",
     "The next turn and the arrival time over the cluster map. Press to move the card or turn it off.": "Belokan berikutnya dan waktu tiba di atas peta panel instrumen. Tekan untuk memindahkan kartu atau mematikannya.",
-    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Menampilkan contoh kartu belokan di panel instrumen selama 10 detik, untuk melihat letaknya."
+    "Shows an example turn card on the cluster for 10 seconds, to see where it sits.": "Menampilkan contoh kartu belokan di panel instrumen selama 10 detik, untuk melihat letaknya.",
+    "The phone's own turn card at the top of the map, for any navigation app, Waze included.": "Kartu belok milik ponsel di atas peta, untuk aplikasi navigasi apa pun, termasuk Waze.",
+    "The phone's own turn card, one line high, at the top of the map, for any navigation app.": "Kartu belok milik ponsel, setinggi satu baris, di atas peta, untuk aplikasi navigasi apa pun."
   }
 }
