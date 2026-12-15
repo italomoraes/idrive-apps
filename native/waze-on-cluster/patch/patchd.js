@@ -103,10 +103,13 @@
  *                                   whether any driver has own map settings.
  *                  {"cmd":"phone-card","value":"phone"|"compact"|"off"}
  *                                   (this fork's phone turn card, phone_card.js)
- *                                   the phone's own turn card on the cluster map
- *                                   from the next phone session, asked for by this
- *                                   connection and withdrawn by "off" or its close;
- *                                   the newest request standing is the one written.
+ *                                   the phone's own turn card on the cluster map,
+ *                                   switched to in the phone session that runs and
+ *                                   the one each new session starts with, asked for
+ *                                   by this connection and withdrawn by "off" or its
+ *                                   close; the newest request standing is the one
+ *                                   written ("off" with none, every PHONE_CARD_MS
+ *                                   too, while carplay is armed this boot).
  *                                   The reply (phone-card-reply) carries ok,
  *                                   value, phone_card (the one written) and
  *                                   written (false, with reason, where carplay
@@ -1730,6 +1733,9 @@ function dltRetryNow() {
  * while one opens or is refused. Each change of the follow, with its
  * contexts or the reason it is refused, goes to the log once. */
 var FOLLOW_MS = parseInt(process.env.WOC_FOLLOW_MS, 10) || 5000;
+/* How often the phone turn card's request file is made to say the request
+ * standing (phone_card.js), should carplay's folder come after patchd. */
+var PHONE_CARD_MS = parseInt(process.env.WOC_PHONE_CARD_MS, 10) || 5000;
 var SESSION_END_MS = parseInt(process.env.WOC_SESSION_END_MS, 10) || 25000;
 var projection = null;
 var captureWindow = false;   /* a capture window is open */
@@ -2753,8 +2759,7 @@ function phoneCardCmd(msg, sock) {
 }
 function phoneCardChanged(why) {
     var w = phoneCards.sync(), now = phoneCards.current();
-    log('phone card: ' + why + '; ' + (now ? now + ' from the next phone session' : 'none from the next phone session') +
-        (w.written ? '' : ' (not written: ' + w.reason + ')'));
+    log('phone card: ' + why + '; carplay asked for ' + (now || 'off') + (w.written ? '' : ' (not written: ' + w.reason + ')'));
     status(null, null, {});
     return w;
 }
@@ -3126,6 +3131,9 @@ function main() {
             sys: process.env.WOC_PROJECTION_SYS || '/sys' });
         followSync();
         setInterval(followSync, FOLLOW_MS);
+        /* this fork's phone turn card: the request file there while carplay is armed */
+        phoneCards.sync();
+        setInterval(function () { phoneCards.sync(); }, PHONE_CARD_MS);
         wifi = wifiBand.start(log, function () { if (clients.length) status(); }, dir);
         setTimeout(function () { readState(function () { readAaState(function () {}, false, true); }, false, true); }, REPORT_AFTER_MS);
         /* The capture's state each second while a client is connected or a

@@ -325,7 +325,10 @@ function remove(name) {
     var p = paths(name);
     /* A copy in /run stays: the running program may read it again until it
      * ends, and /run is empty at the next head-unit start. */
-    [p.record, p.plan, p.record + '.tmp', p.armError, p.env, p.runPlan, p.result].concat(p.copies.map(function (c) { return c.state; })).forEach(function (f) {
+    /* this fork's phone turn card request (phone_card.js), which goes with the arming */
+    var phoneCard = path.join(RUN_DIR, name + '.phonecard');
+    [p.record, p.plan, p.record + '.tmp', p.armError, p.env, p.runPlan, p.result, phoneCard, phoneCard + '.tmp']
+        .concat(p.copies.map(function (c) { return c.state; })).forEach(function (f) {
         try { fs.unlinkSync(f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     });
     try { fs.rmdirSync(RUN_DIR); } catch (e) {}

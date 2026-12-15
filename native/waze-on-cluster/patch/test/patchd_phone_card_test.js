@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* patchd's {"cmd":"phone-card"} (this fork's phone turn card,
  * phone_card.js): a request is its connection's. Where carplay is not armed
- * this boot (no preload folder) it is kept and not written; once the folder
- * is there, the next status writes it. The file names the cluster and the
- * value's safe area, readable by carplay's user; the newest request
- * standing is the one written; "off" or the asker's close withdraws its
- * own, the one under it written again, and with none the file goes. A
- * value it does not know is refused and nothing changes. Every status
- * carries phone_card. carplay is never started, stopped or killed for it.
+ * this boot (no carplay.env in the preload folder) it is kept and not
+ * written; once carplay is armed, patchd writes it within WOC_PHONE_CARD_MS,
+ * without a status, and once it is not, removes it. The
+ * file names the cluster, the card asked for and the safe areas of both of
+ * the phone's cards, readable by carplay's user; the newest request standing
+ * is the one written; "off" or the asker's close withdraws its own, the one
+ * under it written again, and with none the file says off. A value it does
+ * not know is refused and nothing changes. Every status carries phone_card.
+ * carplay is never started, stopped or killed for it.
  *
  *   node patchd_phone_card_test.js
  */
@@ -54,6 +56,7 @@ var ENV = Object.assign({}, process.env, {
     WOC_DLT_RETRY_MS: '600000',
     WOC_REMOUNT_LOCK: path.join(dir, 'remount.lock'),
     WOC_REBOOT_CMD: path.join(dir, 'no-reboot'),
+    WOC_PHONE_CARD_MS: '300',
 });
 var out = '';
 var patchd = cp.spawn(process.execPath, [PATCHD], { env: ENV, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -114,7 +117,8 @@ function ok(name, cond, detail) {
 }
 
 var UUID = 'dd44b566-fa53-4893-b573-b6344b262958';
-var PHONE = 'phonecard ' + UUID + ' 504x440+286+0\n', COMPACT = 'phonecard ' + UUID + ' 400x328+338+0\n';
+function req(card) { return 'phonecard ' + UUID + ' ' + card + ' 504x440+286+0 400x328+338+0\n'; }
+var PHONE = req('phone'), COMPACT = req('compact'), OFF = req('off');
 
 (async function () {
     for (var t = 0; t < 5000 && out.split('patchd listening').length < 2; t += 50) await sleep(50);
@@ -124,9 +128,14 @@ var PHONE = 'phonecard ' + UUID + ' 504x440+286+0\n', COMPACT = 'phonecard ' + U
     ok('not armed this boot: phone kept, not written, said so', r.ok === true && r.phone_card === 'phone' && r.written === false &&
         /not armed/.test(r.reason) && text(FILE) === null, JSON.stringify(r));
     fs.mkdirSync(RUN);
+    await sleep(700);
+    ok('the folder alone is not armed: not written', text(FILE) === null, text(FILE));
+    fs.writeFileSync(path.join(RUN, 'carplay.env'), 'LD_PRELOAD=x\n');
+    for (var u = 0; u < 2000 && text(FILE) === null; u += 50) await sleep(50);
+    ok('armed: written without a status, readable by carplay\'s user', text(FILE) === PHONE && mode(FILE) === '644',
+        JSON.stringify([text(FILE), mode(FILE)]));
     s = await a.status();
-    ok('armed: the next status writes it, readable by carplay\'s user, and carries phone', s.phone_card === 'phone' &&
-        text(FILE) === PHONE && mode(FILE) === '644', JSON.stringify([s.phone_card, text(FILE), mode(FILE)]));
+    ok('every status carries phone', s.phone_card === 'phone', JSON.stringify(s.phone_card));
 
     r = await b.ask({ cmd: 'phone-card', value: 'compact' });
     ok('a second asker: its compact, the newest, written', r.ok === true && r.phone_card === 'compact' && r.written === true &&
@@ -143,17 +152,23 @@ var PHONE = 'phonecard ' + UUID + ' 504x440+286+0\n', COMPACT = 'phonecard ' + U
 
     r = await a.ask({ cmd: 'phone-card', value: 'off' });
     s = await a.status();
-    ok('off: none standing, the file gone, the status says null', r.ok === true && r.phone_card === null && text(FILE) === null &&
-        s.phone_card === null, JSON.stringify([r, s.phone_card]));
+    ok('off: none standing, the file says off, the status says null', r.ok === true && r.phone_card === null && text(FILE) === OFF &&
+        s.phone_card === null, JSON.stringify([r, s.phone_card, text(FILE)]));
 
     r = await a.ask({ cmd: 'phone-card', value: 'compact' });
     ok('asked again: written', r.ok === true && text(FILE) === COMPACT, text(FILE));
     await a.close();
-    ok('the asker gone: the file gone', text(FILE) === null, text(FILE));
+    ok('the asker gone: the file says off', text(FILE) === OFF, text(FILE));
+    fs.writeFileSync(FILE, 'garbage\n');
+    for (var g = 0; g < 2000 && text(FILE) !== OFF; g += 50) await sleep(50);
+    ok('a file someone else wrote: made to say the request again', text(FILE) === OFF, text(FILE));
 
     var c = await client();
     s = await c.status();
     ok('a new connection: none standing', s.phone_card === null, JSON.stringify(s.phone_card));
+    fs.unlinkSync(path.join(RUN, 'carplay.env'));
+    for (var v = 0; v < 2000 && text(FILE) !== null; v += 50) await sleep(50);
+    ok('carplay no longer armed: the file gone', text(FILE) === null, text(FILE));
     await c.close();
 
     var calls = fs.readFileSync(CALLS, 'utf8');
