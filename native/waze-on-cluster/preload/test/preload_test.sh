@@ -425,7 +425,7 @@ lrun() {    # lrun <plan> <layouts.c's args after its folder>
     WOC_PATCH_PLAN=$p WOC_PATCH_RESULT=$W/result WOC_KEYFRAME_DIR=$keydir LD_PRELOAD=$LIB "$LAY" "$LW" "$@" 2> "$W/err"
 }
 lplan "$W/pl"
-MAPA="[1088x480+0+0 safe 8x368+534+72]" PANA="[1920x720+0+0 safe 1920x720+0+0]" PHONEA="[1088x480+0+0 safe 504x368+286+72]"
+MAPA="[1088x480+0+0 safe 8x368+534+72]" PANA="[1920x720+0+0 safe 1920x720+0+0]" PHONEA="[1088x480+0+0 safe 504x440+286+0]"
 CAT='woclayouts 1\ngen 0123456789abcdef\nlayout zed.app/wide 1632 720 1000 560 316 80\nlayout acme/tall 960 720 400 600 280 60\nlayout acme/same 1632 720 1000 560 316 80\nlayout acme/map 1088 480 8 368 534 72\nend\n'
 CAT2='woclayouts 1\ngen fedcba9876543210\nlayout acme/tall 960 720 400 600 280 60\nend\n'
 
@@ -433,7 +433,7 @@ out=$(lrun "$W/pl" 300)
 case "$out" in "ret 0 cb 0 0 0 sir 1 areas 3 px 1920x720 mm 244x92 init 0 adj 2 $MAPA $PANA $PHONEA uva 0 index 0 others 0 uuid -"*) ok "layouts: the built-ins declared as specified: woc/map as Edit 4 has it, woc/panel whole, woc/phone wide, 1920x720 at the same pitch, every other area adjacent";;
     *) bad "layouts built-ins: '$out' $(cat "$W/err")";; esac
 grep -q '^area 0 1088 480 0 0 8 368 534 72 woc/map$' "$LW/run/carplay.session" && grep -q '^area 1 1920 720 0 0 1920 720 0 0 woc/panel$' "$LW/run/carplay.session" \
-    && grep -q '^area 2 1088 480 0 0 504 368 286 72 woc/phone$' "$LW/run/carplay.session" && grep -q '^gen builtin$' "$LW/run/carplay.session" && ok "layouts: carplay.session lists the built-ins" || bad "layouts session: $(cat "$LW/run/carplay.session" "$W/err")"
+    && grep -q '^area 2 1088 480 0 0 504 440 286 0 woc/phone$' "$LW/run/carplay.session" && grep -q '^gen builtin$' "$LW/run/carplay.session" && ok "layouts: carplay.session lists the built-ins" || bad "layouts session: $(cat "$LW/run/carplay.session" "$W/err")"
 grep -q 'layouts: on: SetInitialInfoResponse slot 22, SetCallbacks slot 21, UpdateViewArea slot 31' "$W/err" && grep -q 'layouts: 3 areas declared for the cluster dd44b566' "$W/err" \
     && ok "layouts: stderr names the slots and the areas" || bad "layouts stderr: $(cat "$W/err")"
 

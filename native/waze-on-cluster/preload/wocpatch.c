@@ -2340,12 +2340,13 @@ static struct lay_area *lay_build(int *n, int *kind, char *gen, size_t gcap) {
     if (oom) { lay_free(t, k); return NULL; }
     /* Only the standard map-alone layout (safe_area.js) needs a second
      * page. Give it its own index after the catalogue: a host can use
-     * this same geometry with the map alone, and keeps its place. */
+     * this same geometry with the map alone, and keeps its place. This
+     * fork's area starts at the map's top, where the card then stands. */
     if (!lay_phone_refused && k < LAY_MAX && g[LG_W] == 1088 && g[LG_H] == 480 &&
         g[LG_SW] == 8 && g[LG_SH] == 368 && g[LG_SX] == 534 && g[LG_SY] == 72 &&
         __atomic_load_n(&kf_obj, __ATOMIC_ACQUIRE) == lay_self) {
         char *id = strdup(lay_phone);
-        if (id) t[k++] = (struct lay_area){ 1088, 480, 504, 368, 286, 72, id };
+        if (id) t[k++] = (struct lay_area){ 1088, 480, 504, 440, 286, 0, id };
     }
     if (dropped) lay_say("the catalogue %s: %d layouts left out, %d areas at most", gen, dropped, LAY_MAX);
     *n = k;

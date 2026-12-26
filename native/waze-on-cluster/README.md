@@ -179,8 +179,9 @@ stays within 450 pixels of the map, the part the cluster shows in full.
 The app's slider sends a `maneuver` example with `if_idle` while it moves:
 shown only while the navigation does not guide, ended once it does.
 
-**From map app (CarPlay)** selects the full cluster page with a 504x368
-safe area and turns off the overlay. The phone decides which directions
+**From map app (CarPlay)** selects the full cluster page with a 504x440
+safe area from the map's top (this fork's; Robert's is 504x368 at y 72) and
+turns off the overlay. The phone decides which directions
 to include; it is asked to put a navigation app's turn card at the top of
 that area (PATCH.md, "From map app (CarPlay)"). This choice
 (`carplay_card = phone`) leaves the overlay position for Android Auto and
