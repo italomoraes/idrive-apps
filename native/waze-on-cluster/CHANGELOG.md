@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+With **Turn card → From map app (CarPlay)**, the iPhone draws the turn card
+of apps such as Waze and Google Maps at the top of the map.
+
 ## 0.21.3
 
 Clear stale directions when Android Auto restarts. Keep map layout registration consistent when saving a layout fails.
