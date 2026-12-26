@@ -50,6 +50,11 @@ const vsomeip::major_version_t kKombiMajor = 1;
 const vsomeip::event_t kShowTimeDate = 0x801E;   /* statusShowTimeDate: the car's clock (arrival.h) */
 const vsomeip::event_t kKombi5 = 0x8037;   /* statusConfigurationKombi5: the cluster's navigation view (cluster_nav_view.h) */
 const vsomeip::eventgroup_t kKombiGroup = 0x0001;   /* every KombiIF field */
+const vsomeip::service_t kVehicle = 0xB510;
+const vsomeip::instance_t kVehicleInstance = 1;
+const vsomeip::major_version_t kVehicleMajor = 1;
+const vsomeip::event_t kUnits = 0x802E;   /* statusNewCurrentUnitsStatusExt (arrival.h) */
+const vsomeip::eventgroup_t kVehicleGroup = 1;
 const char kAppName[] = "woc-guidance";
 const char kVsomeipLib[] = "libvsomeip3.so.3";
 /* The users of carplay and aapd, whose hooks send to the socket */
@@ -216,9 +221,21 @@ bool GuidanceLink::start(std::string *err)
                 log_warn("guidance: the car's clock: subscription refused (%u): no arrival time", (unsigned)code);
         },
         true);
+    app_->register_availability_handler(
+        kVehicle, kVehicleInstance,
+        [this](vsomeip::service_t, vsomeip::instance_t, bool up) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (up && !vehicle_up_)
+                vehicle_up_since_ = std::chrono::steady_clock::now();
+            vehicle_up_ = up;
+        },
+        kVehicleMajor, vsomeip::ANY_MINOR);
+    app_->register_message_handler(kVehicle, kVehicleInstance, kUnits,
+                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_units(m); });
     app_->request_service(kService, kInstance, kMajor, vsomeip::ANY_MINOR);
     app_->request_service(kGuidance, kInstance, kGuidanceMajor, vsomeip::ANY_MINOR);
     app_->request_service(kKombi, kKombiInstance, kKombiMajor, vsomeip::ANY_MINOR);
+    app_->request_service(kVehicle, kVehicleInstance, kVehicleMajor, vsomeip::ANY_MINOR);
     std::shared_ptr<vsomeip::application> app = app_;
     thread_ = std::thread([app] { app->start(); });
     log_info("guidance: vsomeip application %s, waiting for the navigation's route box (0x%04x.0x%04x)", kAppName,
@@ -230,12 +247,17 @@ void GuidanceLink::stop()
 {
     if (!app_)
         return;
-    bool subscribed, guide_subscribed, kombi_subscribed;
+    bool subscribed, guide_subscribed, kombi_subscribed, vehicle_subscribed;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         subscribed = subscribed_;
         guide_subscribed = guide_subscribed_;
         kombi_subscribed = kombi_subscribed_;
+        vehicle_subscribed = vehicle_subscribed_;
+    }
+    if (vehicle_subscribed) {
+        app_->unsubscribe(kVehicle, kVehicleInstance, kVehicleGroup, kUnits);
+        app_->release_event(kVehicle, kVehicleInstance, kUnits);
     }
     if (kombi_subscribed) {
         app_->unsubscribe(kKombi, kKombiInstance, kKombiGroup);
@@ -255,6 +277,7 @@ void GuidanceLink::stop()
     app_->release_service(kService, kInstance);
     app_->release_service(kGuidance, kInstance);
     app_->release_service(kKombi, kKombiInstance);
+    app_->release_service(kVehicle, kVehicleInstance);
     app_->clear_all_handler();
     app_->stop();
     if (thread_.joinable())
@@ -295,21 +318,6 @@ bool GuidanceLink::open_hook(std::string *err)
     return true;
 }
 
-/* This fork's phone turn card: the report's change, and whether the phone
- * must connect again. */
-void GuidanceLink::log_phone_card()
-{
-    static const char *const names[] = {"the map alone", "the phone's card", "the phone's compact card"};
-    const bool again = phone_card_.reconnect();
-    phone_card_reconnect_.store(again);
-    if (phone_card_.pid() <= 0) {
-        log_info("turn card: carplay's phone card reports ended with its process");
-        return;
-    }
-    log_info("turn card: the CarPlay session has %s, %s is asked for%s", names[phone_card_.card()],
-             names[phone_card_.asked()], again ? ": the phone must connect again for it" : "");
-}
-
 void GuidanceLink::read_hook(int64_t now)
 {
     for (int i = 0; hook_fd_ >= 0 && i < kHookBurst; i++) {
@@ -334,13 +342,7 @@ void GuidanceLink::read_hook(int64_t now)
         std::memcpy(&cr, CMSG_DATA(h), sizeof cr);
         if (!hook_uids_.count((uint32_t)cr.uid))
             continue;
-        bool changed = false;
-        if (phone_card_.on_datagram(hook_buf_.data(), (size_t)n, (int)cr.pid, &changed)) {
-            if (changed)
-                log_phone_card();
-            continue;
-        }
-        phone_.on_datagram(hook_buf_.data(), (size_t)n, (int)cr.pid, now);
+        phone_.on_datagram(hook_buf_.data(), (size_t)n, (int)cr.pid);
     }
     /* a hook whose process ended says nothing more */
     if (now - alive_checked_ >= 1000) {
@@ -352,11 +354,6 @@ void GuidanceLink::read_hook(int64_t now)
                 log_info("guidance: %s's hook ended with its process (%d)", s == PhoneGuidance::CarPlay ? "CarPlay" : "Android Auto",
                          pid);
             }
-        }
-        const int pc = phone_card_.pid();
-        if (pc > 0 && kill(pc, 0) != 0 && errno == ESRCH) {
-            phone_card_.gone();
-            log_phone_card();
         }
     }
 }
@@ -461,6 +458,20 @@ void GuidanceLink::on_clock(const std::shared_ptr<vsomeip::message> &msg)
     if (first)
         log_info("guidance: the car's clock (statusShowTimeDate), %zu bytes: %s (%s)", n,
                  hex(d, n < 16 ? n : 16).c_str(), sod < 0 ? "not a time" : "read");
+    if (changed)
+        wake();
+}
+
+void GuidanceLink::on_units(const std::shared_ptr<vsomeip::message> &msg)
+{
+    const std::shared_ptr<vsomeip::payload> pl = msg ? msg->get_payload() : nullptr;
+    if (!pl)
+        return;
+    bool changed;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed = arrival_.units(pl->get_data(), pl->get_length());
+    }
     if (changed)
         wake();
 }
@@ -594,7 +605,8 @@ bool GuidanceLink::take(Maneuver *m)
     char buf[64];
     while (read(wake_[0], buf, sizeof buf) > 0) {
     }
-    bool subscribe = false, guide_subscribe = false, kombi_subscribe = false, changed = false, first = false;
+    bool subscribe = false, guide_subscribe = false, kombi_subscribe = false, vehicle_subscribe = false;
+    bool changed = false, first = false;
     int source = -1;
     std::set<uint32_t> events, units;
     {
@@ -611,6 +623,10 @@ bool GuidanceLink::take(Maneuver *m)
         if (kombi_up_ && !kombi_subscribed_ && now - kombi_up_since_ >= std::chrono::milliseconds(kSettleMs)) {
             kombi_subscribed_ = true;
             kombi_subscribe = true;
+        }
+        if (vehicle_up_ && !vehicle_subscribed_ && now - vehicle_up_since_ >= std::chrono::milliseconds(kSettleMs)) {
+            vehicle_subscribed_ = true;
+            vehicle_subscribe = true;
         }
         if (notifications_ && !first_logged_) {
             first_logged_ = true;
@@ -669,6 +685,11 @@ bool GuidanceLink::take(Maneuver *m)
                             vsomeip::event_type_e::ET_UNKNOWN, vsomeip::reliability_type_e::RT_UNKNOWN);
         app_->subscribe(kKombi, kKombiInstance, kKombiGroup, kKombiMajor);
         log_info("guidance: asking for the car's clock, KombiIF offered %lld s ago", (long long)(kSettleMs / 1000));
+    }
+    if (vehicle_subscribe) {
+        app_->request_event(kVehicle, kVehicleInstance, kUnits, std::set<vsomeip::eventgroup_t>{kVehicleGroup},
+                            vsomeip::event_type_e::ET_UNKNOWN, vsomeip::reliability_type_e::RT_UNKNOWN);
+        app_->subscribe(kVehicle, kVehicleInstance, kVehicleGroup, kVehicleMajor, kUnits);
     }
     if (first)
         log_info("guidance: the first route box for the cluster came");

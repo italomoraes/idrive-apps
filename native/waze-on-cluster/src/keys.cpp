@@ -11,6 +11,7 @@ void define_keys(cld::Config *cfg)
     cfg->define("drm_device", "/dev/dri/renderD128");
     cfg->define("tex_size", "1088x480");
     cfg->define("src_crop", "");
+    cfg->define("id8_tex_size", "1024x480");
     cfg->define("map_rect", "");
     cfg->define("dirty_threshold", "8");
     cfg->define("dirty_settle_ms", "1000");
@@ -32,9 +33,6 @@ void define_keys(cld::Config *cfg)
     cfg->define("hide_bmw_guidance", "1");
     cfg->define("turn_card", "top");
     cfg->define("turn_card_state_file", "/var/opt/waze-on-cluster/state/turn-card.state.conf");
-    /* This fork's phone card: patchd's socket, asked for it while the turn
-     * card is the phone's (phone_card_link.h); "": never asked. */
-    cfg->define("patch_socket", "/dev/shm/waze-on-cluster/patch.sock");
     /* The turn card's manoeuvres from the navigation's route box
      * (guidance_link.h); 0: the app's example only. */
     cfg->define("guidance", "1");

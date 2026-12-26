@@ -194,29 +194,7 @@ Maneuver carplay_maneuver(const CarPlayManeuver &c)
     return m;
 }
 
-bool decode_phone_card(const uint8_t *p, size_t n, int *card, int *asked)
-{
-    if (!p || n != 10 || std::memcmp(p, "WOCG", 4) != 0 || p[4] != 1 || p[5] != kHookPhoneCard || p[6] || p[7] ||
-        p[8] > 2 || p[9] > 2)
-        return false;
-    *card = p[8];
-    *asked = p[9];
-    return true;
-}
-
-bool PhoneCardReport::on_datagram(const uint8_t *p, size_t n, int pid, bool *changed)
-{
-    int card = 0, asked = 0;
-    if (!decode_phone_card(p, n, &card, &asked))
-        return false;
-    *changed = pid != pid_ || card != card_ || asked != asked_;
-    pid_ = pid;
-    card_ = card;
-    asked_ = asked;
-    return true;
-}
-
-bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now)
+bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid)
 {
     int kind = 0;
     CarPlayUpdate u;
@@ -231,7 +209,6 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
             update_ = CarPlayUpdate();
         }
         s.pid = pid;
-        s.at = now;
         if (kind == kHookCarPlayUpdate) {
             /* fields an update leaves out keep their last value */
             if (u.fields & kUpdateState)
@@ -253,8 +230,9 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
         return true;
     }
     State &s = src_[AndroidAuto];
+    if (s.pid != pid)
+        s = State();
     s.pid = pid;
-    s.at = now;
     if (c.method == 9) {   /* setGuidanceState: u32 the state (0 inactive), u32 the provider */
         if (c.payload.size() >= 4 && be32(c.payload.data()) == 0) {
             s.guiding = false;

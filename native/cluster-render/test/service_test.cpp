@@ -1,75 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Robert Nisipeanu */
-/* Host test of the whole service over its socket (service.h, server.h,
- * PROTOCOL.md) with the C++ client (cluster_render/client.h), on fake
- * display backends: the hello; a video layer stalled until its first frame,
- * then mapped and shown with that frame; a second client's overlay in the
- * same scene with no second request; the stock HMI taking the slot from a
- * contending layer and the retry; a client going away taking its layers
- * and nothing else; the last one going releasing the slot after the linger;
- * the service restarting under a client, which makes its layers again and
- * sends its image whole; refusals reported to the client; the status;
- * assets, binds, uniform arrays, a turned image, a mesh layer with a part,
- * its geometry and transform, and animations, all made again after a
- * restart; malformed and oversized mesh messages and bad animation keys
- * refused without harm; on a KOMBI that parks a map behind the one it
- * shows: the map parked behind the stock map, which is unmapped as the HMI,
- * then shown and faded in, the stock map parked behind it; when the stream
- * ends the map fades out, is released and the stock map is shown again; the
- * stream back at once, the map is asked for again in the same scene as soon
- * as the KOMBI confirms the release; a target that does not take over stays parked, with no timeout, reported
- * as parked behind the stock HMI, and is shown when the stock content goes.
- * A hold of the guidance slot (slots.h): no client's target; held, with
- * the box taken over and parked behind it, while the map is shown, and with
- * the seat-belt panel parked there; released with the map and at stop; the
- * map's layer choosing it with guide_hold, and a client without the field
- * getting it. Cluster restarts right after the hold's mapping, again and
- * again: the map and the hold shown again after each. A video frame repeated: a few bytes
- * that keep the layer from stalling, to a service that takes repeats; the
- * last frame whole again to one that does not, to one that restarted and
- * after the service refuses the layer; a refused layer's still map answered
- * with one error; repeats waiting behind a whole frame sent as one, or not
- * at all once a newer frame is queued. The service's reads: a frame split
- * across reads, several messages in one, one of the largest length, and one
- * longer or empty disconnecting only its client. Scene files: refused on a
- * target that takes none, with a resource file's hash not its, from outside
- * the root and without a hash for each file; a synthetic one parked behind
- * the stock content, loaded with its edits, an edit held while parked and
- * flushed once shown; made again with its edits by the client after a
- * service restart; layers there waiting for it, named by its client or its
- * ref, and a second scene refused; unpublished for the HUD's shared scene
- * id and loaded again with every kept edit; dropped, the layers back; a
- * file of another scene id in error, the layers back; edit lines refused or
- * changing nothing reported; another file in place, the slot neither
- * released nor asked for again; its client gone, kept through the linger
- * and then released. The HUD's layers choose whether it gives way to the
- * stock pop-ups (yield), a client without the field getting it. A scene
- * with layers and a host of the map (layers_and_hosting); a host from a
- * client's layers, with no scene (hosting_from_layers, hosting_from_layers_more, holding_into). A layer's
- * preload, end to end (preload). A layer's others_fps holding another
- * client's video and releasing it (others_fps). Render state and samplers
- * (render_state_and_samplers). Canvases (canvases_over_socket). Eased curves
- * and part hierarchies (motion_over_socket). The loss guard on a KOMBI that
- * restarts 2 s after it shows an app's heavy layer: the heavy app alone
- * quarantined, on its own, beside another app on another target or on the
- * same one, with the boot hold, and let back by an ignition cycle; its
- * target parked through its turn and shown during another app's, which is
- * never struck; three apps, the heavy one's content late in its turn; a
- * restart 2.8 s after the heavy layer shows, and one away 60 s; an app whose
- * heavy layer comes after its turn's cap, ahead of waze; waze with only a
- * hidden layer beside the heavy app; a suspend between the mapping and
- * the loss, and one ending a quarantine; a drop
- * long after the last mapping leaving every app connected; the HUD moved
- * by hud_slot auto leaving a quarantined app's parked connection alone
- * (loss_guard).
- * Shader pacing: a burst of new shaders at once, then one every
- * shader_pace_ms, again after the display service came back, an app with a
- * burst's worth as without pacing, a burst counting once across targets
- * being fetched, a parked target holding nothing back, a failed fetch
- * (its scene kept or published again) bringing a burst at most at the
- * next, a shown mesh's new parts and an exclusive
- * layer waiting their turns, the exclusive one suspending nothing until
- * shown, shared ones and pacing 0 at once (shader_pacing). */
+/* The real service and C++ client talk over a Unix socket. Raw clients
+ * exercise the wire protocol (PROTOCOL.md). Rig drives a fake clock and
+ * display backends so tests can inspect the graph and logs at each step. */
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -88,6 +21,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -99,16 +33,10 @@
 #include "cluster_render/text.h"
 #include "fake_graph.h"
 #include "fake_port.h"
+#include "test_dir.h"
+#include "test_ok.h"
 
 using namespace crs;
-
-static int failures;
-
-static void ok(const char *name, bool cond)
-{
-    std::printf("%-4s %s\n", cond ? "ok" : "FAIL", name);
-    if (!cond) failures++;
-}
 
 struct Events {
     std::map<uint32_t, std::string> layer;    /* ref -> last state */
@@ -138,7 +66,16 @@ static int next_rig()
 struct Rig {
     std::string path = "/tmp/crs-service-test-" + std::to_string(getpid()) + "-" + std::to_string(next_rig()) + ".sock";
     FakeGpu gpu;
-    FakePort port;
+    struct : FakePort {
+        std::set<uint64_t> remembered;
+        void set_remember(uint64_t content, bool enabled) override
+        {
+            if (enabled)
+                remembered.insert(content);
+            else
+                remembered.erase(content);
+        }
+    } port;
     ServiceConfig sc;
     std::unique_ptr<Service> svc;
     std::vector<cr::Client *> clients;
@@ -158,7 +95,6 @@ struct Rig {
         sc.budget.floor_bps = budget_bps / 3;
         start();
     }
-    ~Rig() { svc.reset(); }
     void start()
     {
         port.m = nullptr;
@@ -197,6 +133,19 @@ struct Rig {
     }
 };
 
+template <size_t Size>
+static void read_available(int fd, std::string &in)
+{
+    char bytes[Size];
+    pollfd p{fd, POLLIN, 0};
+    while (fd >= 0 && ::poll(&p, 1, 0) > 0) {
+        const ssize_t n = read(fd, bytes, sizeof bytes);
+        if (n <= 0)
+            break;
+        in.append(bytes, (size_t)n);
+    }
+}
+
 /* A client that writes protocol bytes as given, to send what the clients
  * never would. */
 struct Raw {
@@ -209,7 +158,12 @@ struct Raw {
         a.sun_family = AF_UNIX;
         std::snprintf(a.sun_path, sizeof a.sun_path, "%s", path.c_str());
         fd = socket(AF_UNIX, SOCK_STREAM, 0);
-        connect(fd, (struct sockaddr *)&a, sizeof a);
+        if (fd < 0 || connect(fd, (struct sockaddr *)&a, sizeof a) != 0) {
+            ok("raw client connected", false);
+            if (fd >= 0)
+                close(fd);
+            fd = -1;
+        }
     }
     ~Raw() { close(fd); }
     void send(const std::string &json) { send_message(cr::encode(cr::kJson, json)); }
@@ -220,14 +174,7 @@ struct Raw {
     }
     std::string events()
     {
-        char b[4096];
-        pollfd p{fd, POLLIN, 0};
-        while (::poll(&p, 1, 0) > 0) {
-            ssize_t n = read(fd, b, sizeof b);
-            if (n <= 0)
-                break;
-            in.append(b, (size_t)n);
-        }
+        read_available<4096>(fd, in);
         return in;
     }
 };
@@ -287,12 +234,13 @@ static float atlas_opacity(FakeGraph *g)
     return -1.0f;
 }
 
+static const uint64_t kHmiMap = 0x01000300, kBox = 0x01000310, kGuide = 0x010004f1;
+
 static void take_over_and_fall_back()
 {
     Rig r;
     r.sc.targets[0].linger_ms = 0;   /* as the map's default */
     r.start();
-    const uint64_t kHmiMap = 0x01000300;
     r.port.stock_map(0x100, kHmiMap);   /* Map view: the HMI's map shown */
     cr::Client a("waze", r.path);
     Events ea;
@@ -379,8 +327,6 @@ static void take_over_and_fall_back()
     ok("the stock content gone: shown", ea.target["panel"] == "shown");
 }
 
-static const uint64_t kHmiMap = 0x01000300, kBox = 0x01000310, kGuide = 0x010004f1;
-
 /* The rig with a hold of the guidance slot following the map (slots.h), on
  * a KOMBI that shows the HMI's map and its turn-by-turn box. */
 static void hold_rig(Rig &r)
@@ -417,6 +363,56 @@ static uint32_t show_map(Rig &r, cr::Client &a, const cr::LayerOptions &lo)
     a.frame(map, f.data(), f.size(), 1);
     r.pump(400);
     return map;
+}
+
+static void layer_remember()
+{
+    Rig r;
+    const uint64_t widget = 43204001;
+    r.sc.targets[0].content = widget;
+    r.sc.fade_ms = 200;
+    r.start();
+    cr::Client client("widget", r.path);
+    r.clients = {&client};
+    r.pump(50);
+    cr::LayerOptions lo;
+    lo.target = "map";
+    cr::ImageOptions image;
+    image.w = image.h = 4;
+    const uint32_t first = client.image(lo, image);
+    const uint8_t pixels[4 * 4 * 4] = {};
+    client.pixels(first, {}, pixels, sizeof pixels);
+    r.pump(400);
+    ok("a ready layer defaults to remember 0", r.port.requests == 1 && r.port.remembered.empty());
+
+    cr::LayerOptions other = lo;
+    other.remember = other.prewarm = true;
+    const uint32_t second = client.video(other, cr::VideoOptions());
+    r.pump(100);
+    ok("a prewarmed layer opts an existing offer in", r.port.remembered.count(widget));
+    other.prewarm = false;
+    client.set(second, other);
+    r.pump(100);
+    ok("a layer without a frame or prewarm does not opt in", r.port.remembered.empty());
+    lo.remember = true;
+    client.set(first, lo);
+    r.pump(100);
+    ok("set on a ready layer updates the same offer", r.port.requests == 1 && r.port.remembered.count(widget));
+
+    r.svc.reset();
+    r.port.remembered.clear();
+    r.start();
+    r.pump(2000);
+    ok("reconnect offers the target with the latest layer option", r.port.remembered.count(widget));
+    other.prewarm = true;
+    other.visible = false;
+    client.set(second, other);
+    lo.visible = false;
+    client.set(first, lo);
+    r.pump(50);
+    ok("hiding the last visible layer opts out during the fade", r.port.remembered.empty());
+    r.pump(300);
+    ok("hidden layers remain opted out after the fade", r.port.remembered.empty());
 }
 
 /* A hold of the guidance slot following the map. */
@@ -527,6 +523,183 @@ static void guide_hold_choice()
     ours = r.port.row(0x105, kGuide);
     ok("a client that never sends guide_hold: the map shown and held",
        r.svc->slots().status(0).state == TargetState::Shown && ours && ours->map_status == 1 && box_status(r) == 3);
+}
+
+enum class HudRun { Morning, Restart, SwitchOff, Recovered, Suspended };
+
+/* Store #371. The afternoon trace averaged 504 KB/s with no holds.
+ * Model four 126 KB frames a second. The morning log lacks per-second
+ * samples, so model writes stopping at the last reply. */
+static void hud_link_loss(HudRun run)
+{
+    char dir[] = "/tmp/crs-hud-loss.XXXXXX";
+    if (!mkdtemp(dir)) {
+        ok("HUD loss state directory", false);
+        return;
+    }
+    Rig r(5500 * 1024);
+    TargetSpec &hud = r.sc.targets[1];
+    hud.name = "hud";
+    hud.slot = 0x323;
+    hud.width = 800;
+    hud.height = 480;
+    hud.share = true;
+    const std::string file = std::string(dir) + "/upload-ceiling";
+    r.sc.ceiling.path = file;
+    r.svc.reset();
+    r.start();
+    int64_t boot = 1000000;
+    r.svc->server().boot_clock = [&] { return boot + r.now; };
+    cr::Client c("map", r.path);
+    r.clients = {&c};
+    cr::LayerOptions lo;
+    lo.target = "hud";
+    cr::VideoOptions vo;
+    vo.w = 384;
+    vo.h = 224;
+    const uint32_t video = c.video(lo, vo);
+    std::vector<uint8_t> frame(vo.w * vo.h * 3 / 2);
+    int seq = 0;
+    auto draw = [&](int frames) {
+        while (frames--) {
+            ++seq;
+            std::fill(frame.begin(), frame.end(), (uint8_t)(seq * 37));
+            c.frame(video, frame.data(), frame.size(), seq);
+            r.pump(250, 10);
+        }
+    };
+    draw(4);   /* leave the initial fetch out of the 30 seconds */
+    const WriteStats start = r.svc->compositor().write_stats(1);
+    draw(120);
+    Governor &gov = r.svc->compositor().governor();
+    const WriteStats writes = r.svc->compositor().write_stats(1);
+    ok("HUD video alone: shown, writing without holds, outside the ordinary upload score",
+       r.svc->slots().status(1).state == TargetState::Shown && writes.bytes - start.bytes == 30 * 504 * 1024 &&
+           writes.holds == start.holds && !gov.active(r.now));
+    if (run == HudRun::SwitchOff) {
+        /* Dec 2: map hidden, HUD released, silence 24.7 s after hide,
+         * service gone 413 ms later, then a long absence. */
+        c.drop(video);
+        r.pump(24659, 1);
+        ok("HUD released before the silence", r.svc->slots().status(1).state == TargetState::Idle);
+        r.svc->heartbeat(true, r.now);
+        r.pump(413, 1);
+        r.port.set_up(false);
+        r.pump(180000, 1000);
+        ok("ordinary switch-off leaves no loss or lower cap", !gov.lost_level() && gov.cap() == 5500u * 1024);
+    } else {
+        const bool morning = run == HudRun::Morning;
+        if (morning) {
+            r.pump(2244 - 250, 1);
+        } else {
+            draw(8);
+            r.pump(3, 3);
+        }
+        r.svc->heartbeat(true, r.now);
+        if (!morning)
+            draw(6);
+        r.pump(morning ? 344 : 94, 1);
+        r.port.set_up(false);
+        ok("after the reply gap the HUD loss is pending without scoring a stall",
+           gov.score(r.now) == 0 && gov.lost_level() == 5500u * 1024);
+        r.pump(52000, 1000);
+        ok("52 seconds away: only the pending loss is on disk",
+           gov.cap() == 5500u * 1024 && access(file.c_str(), F_OK) != 0 && !access((file + ".lost").c_str(), F_OK));
+        if (morning) {
+            r.pump(160000, 1000);
+            ok("212 seconds away: one step down", gov.cap() == 5000u * 1024 && gov.removal_level() == 5500u * 1024);
+        } else if (run == HudRun::Recovered) {
+            r.port.set_up(true);
+        } else if (run == HudRun::Suspended) {
+            r.pump(67000, 1000);
+            boot += 300000;
+            r.pump(1000, 1000);
+            ok("wake on the confirmation tick cancels the loss", !gov.lost_level() && !gov.removal_level());
+        }
+    }
+    r.svc.reset();
+    r.start();
+    const bool lost = run == HudRun::Morning || run == HudRun::Restart;
+    ok(lost ? "restart remembers the HUD loss once" : "restart after recovery or sleep keeps the full ceiling",
+       r.svc->compositor().governor().cap() == (lost ? 5000u : 5500u) * 1024 && access((file + ".lost").c_str(), F_OK) != 0);
+    r.svc.reset();
+    unlink(file.c_str());
+    unlink((file + ".lost").c_str());
+    rmdir(dir);
+}
+
+static void link_loss_controls()
+{
+    enum Case { Still, Settle, Stale, Background, Released, Shutdown, Resumed, Slept, Back };
+    for (Case test : {Still, Settle, Stale, Background, Released, Shutdown, Resumed, Slept, Back}) {
+        Rig r(5500 * 1024);
+        int64_t boot = 1000000;
+        r.svc->server().boot_clock = [&] { return boot + r.now; };
+        cr::Client c("map", r.path);
+        r.clients = {&c};
+        r.pump(50);
+        cr::LayerOptions lo;
+        lo.target = "map";
+        const uint32_t map = show_map(r, c, lo);
+        r.pump(2000);
+        Governor &gov = r.svc->compositor().governor();
+        if (test == Settle) {
+            auto f = atlas(1);
+            f[0] += 100;
+            f[256] += 4;   /* another tile, below the noise threshold */
+            c.frame(map, f.data(), f.size(), 2);
+            r.pump(1000);
+            const auto before = r.svc->compositor().write_stats(0);
+            c.repeat(map, 3);
+            c.poll(r.now);
+            r.pump(10);
+            const auto after = r.svc->compositor().write_stats(0);
+            ok("repeat at the settle deadline writes the quiet tile", after.bytes > before.bytes &&
+                                                                      after.frames > before.frames);
+        } else {
+            for (int i = 2; i <= (test == Still ? 2 : 3); i++) {
+                const auto f = atlas(i * 5);
+                c.frame(map, f.data(), f.size(), i);
+                r.pump(250);
+            }
+        }
+        if (test == Slept)
+            boot += 3600000;
+        r.pump(test == Stale || test == Background ? 3100 : 1800);
+        if (test == Background) {
+            lo.target = "panel";
+            lo.visible = false;
+            lo.preload = true;
+            const uint32_t panel = show_map(r, c, lo);
+            r.port.stock_map(0x203, 0x02000001);
+            lo.visible = true;
+            c.set(panel, lo);
+            r.pump(200);
+            const auto f = atlas(6);
+            c.frame(panel, f.data(), f.size(), 2);
+            r.pump(200);
+            ok("the panel writes behind stock content while the map is still",
+               gov.active(r.now) && r.svc->slots().loaded(1));
+        }
+        r.svc->heartbeat(true, r.now);
+        if (test == Resumed)
+            r.svc->heartbeat(false, r.now);
+        if (test == Released)
+            c.drop(map);
+        r.pump(700);
+        if (test == Shutdown)
+            r.svc->shutdown(r.now);
+        r.port.set_up(false);
+        if (test == Back) {
+            ok("recent map frames qualify across a two-second gap", gov.lost_level() == 5500u * 1024);
+            r.pump(10000, 100);
+            r.port.set_up(true);
+        }
+        const char *names[] = {"one still frame", "settling repeat", "stale video", "unrelated upload",
+                               "map released", "shutdown", "replies resumed", "slept before silence",
+                               "display back in 10 s"};
+        ok((std::string(names[test]) + ": no pending loss").c_str(), !gov.lost_level());
+    }
 }
 
 /* The KOMBI restarting: our mappings dropped and the display service gone,
@@ -791,6 +964,19 @@ static void loss_guard_sleep()
     ok("a sleep of ignition_ms or more ends the quarantine", h.quarantine.empty() && heavy_made(r));
 }
 
+static void f40_slots(Rig &r)
+{
+    std::vector<SlotInfo> f40;
+    for (const auto &e : std::vector<std::pair<uint64_t, uint32_t>>{
+             {0x321, 0}, {0x322, 0}, {0x323, 0}, {0x371, 1}, {0x372, 1}, {0x373, 1}}) {
+        SlotInfo s;
+        s.slot = e.first;
+        s.status = e.second;
+        f40.push_back(s);
+    }
+    r.svc->slots().on_slots(f40, r.now);
+}
+
 /* hud_slot = auto moving the HUD while heavy is quarantined: its parked
  * connection is left alone (told nothing again), waze's too. */
 static void loss_guard_hud_move()
@@ -814,15 +1000,7 @@ static void loss_guard_hud_move()
     drive(r, 240000);
     const int before = told;
     const int ready = ew.ready;
-    std::vector<SlotInfo> f40;
-    for (const auto &e : std::vector<std::pair<uint64_t, uint32_t>>{
-             {0x321, 0}, {0x322, 0}, {0x323, 0}, {0x371, 1}, {0x372, 1}, {0x373, 1}}) {
-        SlotInfo s;
-        s.slot = e.first;
-        s.status = e.second;
-        f40.push_back(s);
-    }
-    r.svc->slots().on_slots(f40, r.now);
+    f40_slots(r);
     r.pump(12000);
     ok(("hud move while heavy is quarantined: its parked connection left alone (" + std::to_string(before) + ", " +
         std::to_string(told) + "), waze's too")
@@ -911,6 +1089,18 @@ static void shader_pacing()
         return "#version 100\nprecision mediump float;\nvoid main(){gl_FragColor=vec4(" + std::to_string(i) +
                ".0/1000.0,0.2,0.3,1.0);}";
     };
+    const auto panel_grid = [](cr::Client &c, int count, const auto &shader) {
+        cr::LayerOptions lo;
+        lo.target = "panel";
+        lo.contend = true;
+        for (int i = 0; i < count; i++) {
+            lo.x = (i % 16) * 120;
+            lo.y = (i / 16) * 90;
+            lo.w = 110;
+            lo.h = 80;
+            c.effect(lo, cr::EffectOptions{shader(i), "", 0});
+        }
+    };
     {
         Rig r;
         cr::Client c("theme", r.path);
@@ -918,16 +1108,7 @@ static void shader_pacing()
         ec.wire(c);
         r.clients = {&c};
         r.pump(50);
-        cr::LayerOptions lo;
-        lo.target = "panel";
-        lo.contend = true;
-        for (int i = 0; i < 60; i++) {
-            lo.x = (i % 16) * 120;
-            lo.y = (i / 16) * 90;
-            lo.w = 110;
-            lo.h = 80;
-            c.effect(lo, cr::EffectOptions{fs(i), "", 0});
-        }
+        panel_grid(c, 60, fs);
         r.pump(1000);
         const int first = shown(ec);
         const std::string st = r.svc->server().status_text(r.now);
@@ -956,16 +1137,7 @@ static void shader_pacing()
         ec.wire(c);
         r.clients = {&c};
         r.pump(50);
-        cr::LayerOptions lo;
-        lo.target = "panel";
-        lo.contend = true;
-        for (int i = 0; i < 60; i++) {
-            lo.x = (i % 16) * 120;
-            lo.y = (i / 16) * 90;
-            lo.w = 110;
-            lo.h = 80;
-            c.effect(lo, cr::EffectOptions{fs(1), "", 0});
-        }
+        panel_grid(c, 60, [&](int) { return fs(1); });
         r.pump(1000);
         ok("pacing: 60 layers sharing one shader: all shown at once", shown(ec) == 60);
     }
@@ -1123,16 +1295,7 @@ static void shader_pacing()
             ec.wire(c);
             r.clients = {&c};
             r.pump(50);
-            cr::LayerOptions lo;
-            lo.target = "panel";
-            lo.contend = true;
-            for (int i = 0; i < 40; i++) {
-                lo.x = (i % 16) * 120;
-                lo.y = (i / 16) * 90;
-                lo.w = 110;
-                lo.h = 80;
-                c.effect(lo, cr::EffectOptions{fs(300 + i), "", 0});
-            }
+            panel_grid(c, 40, [&](int i) { return fs(300 + i); });
             const uint64_t scene = r.sc.targets[1].scene_id;
             bool failed = true;
             for (int f = 0; f < fails; f++) {
@@ -1169,16 +1332,7 @@ static void shader_pacing()
         ec.wire(c);
         r.clients = {&c};
         r.pump(50);
-        cr::LayerOptions lo;
-        lo.target = "panel";
-        lo.contend = true;
-        for (int i = 0; i < 60; i++) {
-            lo.x = (i % 16) * 120;
-            lo.y = (i / 16) * 90;
-            lo.w = 110;
-            lo.h = 80;
-            c.effect(lo, cr::EffectOptions{fs(i), "", 0});
-        }
+        panel_grid(c, 60, fs);
         r.pump(1000);
         ok("pacing 0: 60 shaders of their own all shown at once", shown(ec) == 60);
     }
@@ -1294,14 +1448,7 @@ struct Answering {
                 if (write(fd, m.data(), m.size()) != (ssize_t)m.size())
                     std::printf("answering: write failed\n");
             }
-            char b[65536];
-            pollfd q{fd, POLLIN, 0};
-            while (fd >= 0 && ::poll(&q, 1, 0) > 0) {
-                const ssize_t n = read(fd, b, sizeof b);
-                if (n <= 0)
-                    break;
-                in.append(b, (size_t)n);
-            }
+            read_available<65536>(fd, in);
         }
     }
     void send(const std::string &json)
@@ -1331,12 +1478,44 @@ struct Answering {
     }
 };
 
+static bool refused(const std::string &ev, const std::string &op, uint32_t ref, const std::string &why)
+{
+    return ev.find("\"op\":\"" + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
+           std::string::npos;
+}
+
 static bool has(const std::vector<std::string> &m, const std::string &s)
 {
     for (const std::string &x : m)
         if (x.find(s) != std::string::npos)
             return true;
     return false;
+}
+
+static void refused_changes()
+{
+    Rig r;
+    cr::Client live("live", r.path);
+    r.clients = {&live};
+    Raw raw(r.path);
+    raw.send(R"({"op":"hello","app":"rejected","proto":1})");
+    raw.send(R"({"op":"layer","target":"map","kind":"video","ref":1})");
+    r.pump(50);
+    effect_on(live, "map", 1);
+    r.pump(15000, 50);   /* the mapping and creation are outside the loss window */
+    raw.send(R"({"op":"layer","target":"map","kind":"bogus","ref":2})");
+    raw.send_message(cr::frame_head(1, 1, {}, 1) + "x");
+    effect_on(live, "map", 2);
+    r.pump(100);
+    const std::string ev = raw.events();
+    ok("loss guard: rejected layer and wrong-size first frame on an active target",
+       refused(ev, "layer", 2, "kind must be") && refused(ev, "frame", 1, "a video frame is") &&
+           r.svc->slots().requested(0));
+    kombi_restart(r);
+    r.pump(100);
+    const std::string status = r.svc->server().status_text(r.now);
+    ok("only the app that made a layer is struck",
+       has(status, "loss guard: live") && !has(status, "loss guard: rejected"));
 }
 
 static void repeats()
@@ -1402,9 +1581,16 @@ static void repeats()
             Raw raw(r.path);
             raw.send("{\"op\":\"hello\",\"app\":\"legacy\",\"proto\":1}");
             r.pump(20);
-            raw.send("{\"op\":\"slot\",\"ref\":99,\"slot\":0}");
-            r.pump(20);
-            ok("shared frames: legacy JSON slot op remains accepted", has(raw.events(), "no shared frames for this layer"));
+            for (const char *field : {"", R"(,"slot":"x")", R"(,"slot":"0x")", R"(,"slot":4294967296)"}) {
+                raw.send(std::string(R"({"op":"slot","ref":99)") + field + "}");
+                r.pump(20);
+                ok("shared frames: an invalid slot is not zero", refused(raw.events(), "slot", 99, "no such slot"));
+                raw.in.clear();
+                raw.send(R"({"op":"slot","ref":99,"slot":0})");
+                r.pump(20);
+                ok("shared frames: legacy JSON slot op remains accepted", has(raw.events(), "no shared frames for this layer"));
+                raw.in.clear();
+            }
         }
     }
 #endif
@@ -1583,24 +1769,29 @@ static void framing()
 {
     Rig r;
     Raw raw(r.path);
-    fcntl(raw.fd, F_SETFL, fcntl(raw.fd, F_GETFL) | O_NONBLOCK);
     /* All of m, a piece at a time, the service running between pieces. */
     auto put = [&](const std::string &m, size_t piece) {
+        int stalled = 0;
         for (size_t off = 0; off < m.size();) {
-            const ssize_t k = write(raw.fd, m.data() + off, std::min(piece, m.size() - off));
-            if (k > 0)
+            const ssize_t k = send(raw.fd, m.data() + off, std::min(piece, m.size() - off), MSG_DONTWAIT);
+            if (k > 0) {
                 off += (size_t)k;
+                stalled = 0;
+            } else if (k == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) || ++stalled >= 100) {
+                ok("framing: write made progress", false);
+                return;
+            }
             r.pump(5);
         }
     };
     auto gone = [&](int fd) {
         char b[4096];
         for (int i = 0; i < 100; i++) {
-            const ssize_t n = read(fd, b, sizeof b);
-            if (n == 0)
+            const ssize_t n = recv(fd, b, sizeof b, MSG_DONTWAIT);
+            if (n == 0 || (n < 0 && errno == ECONNRESET))
                 return true;
             if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
-                return true;
+                return false;
             r.pump(5);
         }
         return false;
@@ -1667,10 +1858,13 @@ static void framing()
     ok("a message longer than the largest: its client disconnected, its layer removed",
        gone(raw.fd) && r.svc->compositor().layers().empty() && r.svc->server().clients() == 1);
     Raw empty(r.path);
-    empty.send_message(std::string(4, '\0') + "J{}");
+    const std::string invalid = std::string(4, '\0') + "J{}";
+    const bool sent = empty.fd >= 0 &&
+                      send(empty.fd, invalid.data(), invalid.size(), MSG_DONTWAIT) == (ssize_t)invalid.size();
     r.pump(20);
     ok("an empty message: its client disconnected, the other kept",
-       gone(empty.fd) && r.svc->server().clients() == 1 && other.events().find("\"ev\":\"hello\"") != std::string::npos);
+       sent && gone(empty.fd) && r.svc->server().clients() == 1 &&
+           other.events().find("\"ev\":\"hello\"") != std::string::npos);
 }
 
 /* A synthetic scene file of a gauge (fake_graph.h FakeFileScene): a needle
@@ -1720,15 +1914,7 @@ static void hud_auto_move()
     h.alt_slot = 0x373; h.alt_width = 480; h.alt_height = 240; h.alt_yield_slots = {0x371, 0x372};
     r.sc.targets.push_back(h);
     r.start();
-    std::vector<SlotInfo> f40;
-    for (const auto &e : std::vector<std::pair<uint64_t, uint32_t>>{
-             {0x321, 0}, {0x322, 0}, {0x323, 0}, {0x371, 1}, {0x372, 1}, {0x373, 1}}) {
-        SlotInfo s;
-        s.slot = e.first;
-        s.status = e.second;
-        f40.push_back(s);
-    }
-    r.svc->slots().on_slots(f40, r.now);
+    f40_slots(r);
     cr::Client a("waze-hud", r.path), b("waze-map", r.path), c("later", r.path);
     Events ea, eb, ec;
     ea.wire(a);
@@ -1824,8 +2010,8 @@ static void hud_yield_choice()
  * scene_anim 0 where the display cannot play sequences. */
 static void scene_sequence_ticks()
 {
-    char tmpl[] = "/tmp/crs-service-ticks-XXXXXX";
-    const std::string root = mkdtemp(tmpl) ? tmpl : "/nonexistent";
+    TestDir fixture;
+    const std::string root = fixture.path();
     /* 3 MB of blank lines: its upload charged at 2 MB/s */
     const std::string file =
         written(root + "/big.scene", std::string(kGaugeScene) + "sequence intro 3200\n" + std::string(3 << 20, ' ') + "\n");
@@ -1862,7 +2048,7 @@ static void scene_sequence_ticks()
                   "then once a tick",
                   t.size(), (unsigned long long)(t.size() > 1 ? t[1] - t[0] : 0));
     ok(name, t.size() > 1 && t[0] == 600000 && t[1] - t[0] >= 500 && t.size() < 3200 / 33 && steady);
-    ok("ticks: the last at the sequence's end exactly, then none", t.back() == 603200 && !f->ticking());
+    ok("ticks: the last at the sequence's end exactly, then none", !t.empty() && t.back() == 603200 && !f->ticking());
     const size_t sets = t.size();
     r.pump(1000);
     ok("ticks: nothing set once it ended", f->times.size() == sets);
@@ -1872,18 +2058,17 @@ static void scene_sequence_ticks()
     r.clients = {&a, &b};
     r.pump(100);
     ok("a display that cannot play sequences: the hello says scene_anim 0", !b.takes_scene_anim());
-    const int removed = std::system(("rm -rf " + root).c_str());
-    (void)removed;
 }
 
 static void scene_files()
 {
-    char tmpl[] = "/tmp/crs-service-scenes-XXXXXX";
-    const std::string root = mkdtemp(tmpl) ? tmpl : "/nonexistent";
+    TestDir fixture;
+    const std::string root = fixture.path();
     const std::string gauge = written(root + "/gauge.scene", kGaugeScene);
     const std::string res = written(root + "/gauge.res", "resources");
     const std::string other = written(root + "/other.scene", "scene 0x010004f0\nnode a -\n");
-    const std::string outside = written("/tmp/crs-service-outside-" + std::to_string(getpid()) + ".scene", kGaugeScene);
+    TestDir outside_dir;
+    const std::string outside = written(outside_dir.path() + "/outside.scene", kGaugeScene);
     Rig r;
     r.sc.targets[1].scene_files = true;
     TargetSpec h;
@@ -2068,9 +2253,6 @@ static void scene_files()
     ok("the client gone: the scene kept through the linger", eb.target["panel"] == "lingering" && r.gpu.file("panel"));
     r.pump(2500);
     ok("then released and unpublished", eb.target["panel"] == "idle" && !r.gpu.file("panel") && !r.gpu.graph("panel"));
-    unlink(outside.c_str());
-    const int removed = std::system(("rm -rf " + root).c_str());
-    (void)removed;
 }
 
 /* over_order (PROTOCOL.md "Layers over a scene file"): the overlay layer in
@@ -2078,8 +2260,8 @@ static void scene_files()
  * layers_order; without over_order, no band and both from layers_order. */
 static void over_band()
 {
-    char tmpl[] = "/tmp/crs-service-band-XXXXXX";
-    const std::string root = mkdtemp(tmpl) ? tmpl : "/nonexistent";
+    TestDir fixture;
+    const std::string root = fixture.path();
     const std::string gauge = written(root + "/gauge.scene", kGaugeScene);
     Rig r;
     r.sc.targets[1].scene_files = true;
@@ -2139,8 +2321,8 @@ static void over_band()
  * backend drawing nothing over files: the layers wait, the file shown. */
 static void layers_and_hosting()
 {
-    char tmpl[] = "/tmp/crs-service-hosting-XXXXXX";
-    const std::string root = mkdtemp(tmpl) ? tmpl : "/nonexistent";
+    TestDir fixture;
+    const std::string root = fixture.path();
     const std::string gauge = written(root + "/gauge.scene", kGaugeScene);
     Rig r;
     r.sc.targets[1].scene_files = true;
@@ -2382,6 +2564,14 @@ static void layers_and_hosting()
     r.pump(100);
     ok("and a host there refused, nobody told: the producer stays where it is drawn",
        has(ea.errors, "host: the display draws no layers over this scene") && !b.hosts.count("map"));
+    r.gpu.refuse_layers = false;
+    const TargetSpec &panel = r.svc->slots().targets()[1];
+    r.svc->compositor().unpublish(panel);
+    std::string err;
+    ok("republishing the same file succeeds with layers", r.svc->compositor().publish(panel, &err) && r.gpu.graph("panel"));
+    a.host(sc2, h);
+    r.pump(100);
+    ok("the earlier refusal does not block hosting", b.hosts.count("map") && b.hosts.at("map").into == "panel");
     {
         Raw raw(r.path);
         raw.send("{\"op\":\"hello\",\"app\":\"raw3\",\"proto\":1}");
@@ -2390,8 +2580,6 @@ static void layers_and_hosting()
         ok("a host's error names its target", raw.events().find("\"op\":\"host\",\"ref\":7,\"target\":\"map\"") !=
                                                   std::string::npos);
     }
-    const int removed = std::system(("rm -rf " + root).c_str());
-    (void)removed;
 }
 
 /* Preload with the C++ client: the hello says the service knows it; a
@@ -2738,19 +2926,15 @@ static void render_state_and_samplers()
              "\"fs\":\"void main(){}\",\"depth_func\":\"sometimes\"}");
     r.pump(50);
     const std::string ev = raw.events();
-    auto refused = [&](const char *op, int ref, const char *why) {
-        return ev.find(std::string("\"op\":\"") + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
-               std::string::npos;
-    };
     ok("render state: a colour blend factor RAMSES 19 lacks is refused",
-       refused("layer", 1, "blend_src must be zero, one, src_alpha"));
-    ok("render state: a malformed colour mask is refused", refused("layer", 2, "color_mask must be"));
-    ok("render state: blend factors with blend none are refused", refused("layer", 3, "blend none takes no"));
-    ok("render state: an unknown sampling is refused", refused("asset", 4, "sampling must be nearest, bilinear"));
-    ok("render state: a fractional anisotropy is refused", refused("asset", 5, "anisotropy must be a whole number"));
-    ok("render state: an unknown wrap is refused", refused("asset", 6, "wrap_v must be clamp, repeat or mirror"));
-    ok("render state: a depth test without depth is refused", refused("part", 7, "depth 0 takes no depth_func"));
-    ok("render state: an unknown depth test is refused", refused("part", 7, "depth_func must be less"));
+       refused(ev, "layer", 1, "blend_src must be zero, one, src_alpha"));
+    ok("render state: a malformed colour mask is refused", refused(ev, "layer", 2, "color_mask must be"));
+    ok("render state: blend factors with blend none are refused", refused(ev, "layer", 3, "blend none takes no"));
+    ok("render state: an unknown sampling is refused", refused(ev, "asset", 4, "sampling must be nearest, bilinear"));
+    ok("render state: a fractional anisotropy is refused", refused(ev, "asset", 5, "anisotropy must be a whole number"));
+    ok("render state: an unknown wrap is refused", refused(ev, "asset", 6, "wrap_v must be clamp, repeat or mirror"));
+    ok("render state: a depth test without depth is refused", refused(ev, "part", 7, "depth 0 takes no depth_func"));
+    ok("render state: an unknown depth test is refused", refused(ev, "part", 7, "depth_func must be less"));
     size_t layers = 0;
     for (const Layer *l : r.svc->compositor().layers())
         layers += std::string(l->kind()) == "effect";
@@ -2777,29 +2961,31 @@ static std::string stack_of(FakeGraph *g, const std::vector<std::pair<std::strin
     return out;
 }
 
-/* A host from layers (PROTOCOL.md "Hosting from layers"): a theme drawing
- * the panel with layers only hosts the map at a rect; the producer, told,
- * moves its video there marked as the hosted map (as waze-on-cluster does)
- * and it is drawn just under the theme's lowest drawn layer, over another
- * client's layers below that and under its layers above; another client's
- * unmarked video inside the rect keeps its place; a hidden theme layer is
- * no anchor; an exclusive lowest theme layer: the map just over it, still
- * shown; the edge; refusals (its own target, ref with into, an unknown
- * into), each ending the client's host of the target, also a refused move,
- * which the client forgets too (not sent again after a restart); a host
- * with no layer drawn waits and blocks nobody; of two live themes the one
- * sent first is live, the other waits, told why, and takes over while the
- * first is hidden; live only while a theme layer is drawn and the panel is
- * on screen (hidden, or the stock HMI taking the panel: the producer is
- * told the map is not hosted, the theme why); a scene file with layers 1 on
- * the panel keeps it live and the scene's own host wins over it, one
- * without layers makes it wait; unhost; kept by the client across a service
- * restart; the theme's client gone or crashed (its socket closed with
- * nothing said): the map not hosted any more. */
+static void record_hosting(cr::Client &client, std::map<std::string, std::string> &states)
+{
+    client.on_hosting = [&states](const std::string &target, const std::string &, const std::string &state,
+                                  const std::string &why) {
+        states[target] = state + (why.empty() ? "" : ": " + why);
+    };
+}
+
+static cr::LayerOptions lo_at(const char *target, const Rect &q, const char *klass, int z = 0)
+{
+    cr::LayerOptions l;
+    l.target = target;
+    l.klass = klass;
+    l.z = z;
+    l.x = q.x; l.y = q.y; l.w = q.w; l.h = q.h;
+    return l;
+}
+
+/* PROTOCOL.md "Hosting from layers": a theme draws the panel and offers
+ * a rect for the map. The producer moves its video there and marks it as
+ * the hosted map, as waze-on-cluster does. */
 static void hosting_from_layers()
 {
-    char tmpl[] = "/tmp/crs-service-layerhost-XXXXXX";
-    const std::string root = mkdtemp(tmpl) ? tmpl : "/nonexistent";
+    TestDir fixture;
+    const std::string root = fixture.path();
     const std::string gauge = written(root + "/gauge.scene", kGaugeScene);
     Rig r;
     r.sc.targets[1].scene_files = true;
@@ -2814,8 +3000,7 @@ static void hosting_from_layers()
     std::vector<cr::Host> told;
     b.on_host = [&told](const cr::Host &h) { told.push_back(h); };
     std::map<std::string, std::string> hosting;   /* the theme's hosting events: state[: reason] */
-    a.on_hosting = [&hosting](const std::string &t, const std::string &, const std::string &state,
-                              const std::string &why) { hosting[t] = state + (why.empty() ? "" : ": " + why); };
+    record_hosting(a, hosting);
     r.clients = {&a, &b, &o};
     r.pump(50);
     ok("layer hosts: the hello says the service takes them", a.takes_host_layers());
@@ -2836,20 +3021,12 @@ static void hosting_from_layers()
     const Rect R_BG{0, 0, 1920, 720}, R_FRAME{690, 150, 580, 420}, R_MAP{700, 160, 560, 400}, R_LOW{10, 10, 100, 100},
                R_HIGH{20, 20, 50, 50}, R_MID{30, 600, 80, 80}, R_OVID{760, 200, 128, 96}, R_AMB{40, 40, 60, 60},
                R_T2{620, 500, 50, 50};
-    auto lo_at = [](const Rect &q, const char *klass, int z) {
-        cr::LayerOptions l;
-        l.target = "panel";
-        l.klass = klass;
-        l.z = z;
-        l.x = q.x; l.y = q.y; l.w = q.w; l.h = q.h;
-        return l;
-    };
-    const cr::LayerOptions bg_lo = lo_at(R_BG, "content", 0), frame_lo = lo_at(R_FRAME, "content", 0);
-    const uint32_t low = o.effect(lo_at(R_LOW, "ambient", 0), fx);
-    const uint32_t mid = o.effect(lo_at(R_MID, "content", -1), fx);
+    const cr::LayerOptions bg_lo = lo_at("panel", R_BG, "content"), frame_lo = lo_at("panel", R_FRAME, "content");
+    const uint32_t low = o.effect(lo_at("panel", R_LOW, "ambient"), fx);
+    const uint32_t mid = o.effect(lo_at("panel", R_MID, "content", -1), fx);
     const uint32_t bg = a.effect(bg_lo, fx);
     const uint32_t frame = a.effect(frame_lo, fx);
-    const uint32_t high = o.effect(lo_at(R_HIGH, "overlay", 0), fx);
+    const uint32_t high = o.effect(lo_at("panel", R_HIGH, "overlay"), fx);
     r.pump(1500);
     ok("layer hosts: the theme and the other client shown on the panel",
        ea.layer[bg] == "shown" && ea.layer[frame] == "shown" && eo.layer[low] == "shown" && eo.layer[mid] == "shown" &&
@@ -2868,11 +3045,10 @@ static void hosting_from_layers()
     std::map<std::string, std::string> hosting_bg;
     {
         cr::Client bgc("background", r.path);
-        bgc.on_hosting = [&hosting_bg](const std::string &t, const std::string &, const std::string &state,
-                                       const std::string &why) { hosting_bg[t] = state + (why.empty() ? "" : ": " + why); };
+        record_hosting(bgc, hosting_bg);
         r.clients.push_back(&bgc);
         r.pump(50);
-        bgc.effect(lo_at(Rect{710, 170, 1, 1}, "ambient", 0), fx);
+        bgc.effect(lo_at("panel", Rect{710, 170, 1, 1}, "ambient"), fx);
         bgc.host(gh);
         r.pump(300);
         ok("layer hosts: a background client's early host with a tiny layer: live while alone",
@@ -2896,7 +3072,7 @@ static void hosting_from_layers()
      * marked as the hosted map, made after the theme's layers, content z 0,
      * which alone would be on top of the frame. */
     b.drop(video);
-    cr::LayerOptions hl = lo_at(R_MAP, "content", 0);
+    cr::LayerOptions hl = lo_at("panel", R_MAP, "content");
     hl.hosted = "map";
     cr::VideoOptions crop;
     crop.w = 560;
@@ -2929,8 +3105,8 @@ static void hosting_from_layers()
         cr::Client top("top", r.path);
         r.clients.push_back(&top);
         r.pump(50);
-        top.effect(lo_at(Rect{710, 170, 1, 1}, "ambient", 0), fx);
-        top.effect(lo_at(Rect{712, 172, 1, 1}, "overlay", 0), fx);
+        top.effect(lo_at("panel", Rect{710, 170, 1, 1}, "ambient"), fx);
+        top.effect(lo_at("panel", Rect{712, 172, 1, 1}, "overlay"), fx);
         top.host(gh);
         r.pump(300);
         ok("layer hosts: a client drawing over the theme wins, the theme told why, the map over the theme's layers",
@@ -2945,11 +3121,10 @@ static void hosting_from_layers()
     {
         cr::Client ghost("ghost", r.path);
         std::map<std::string, std::string> hosting_ghost;
-        ghost.on_hosting = [&hosting_ghost](const std::string &t, const std::string &, const std::string &state,
-                                            const std::string &why) { hosting_ghost[t] = state + (why.empty() ? "" : ": " + why); };
+        record_hosting(ghost, hosting_ghost);
         r.clients.push_back(&ghost);
         r.pump(50);
-        cr::LayerOptions clear = lo_at(Rect{712, 172, 4, 4}, "overlay", 0);
+        cr::LayerOptions clear = lo_at("panel", Rect{712, 172, 4, 4}, "overlay");
         clear.opacity = 0;
         cr::ImageOptions io4;
         io4.w = io4.h = 4;
@@ -2972,11 +3147,11 @@ static void hosting_from_layers()
         r.clients.push_back(&off);
         r.clients.push_back(&away);
         r.pump(50);
-        off.effect(lo_at(Rect{720, 180, 4, 4}, "alert", 0), fx);
+        off.effect(lo_at("panel", Rect{720, 180, 4, 4}, "alert"), fx);
         cr::Host hidden_host = gh;
         hidden_host.shown = false;
         off.host(hidden_host);
-        away.effect(lo_at(Rect{730, 190, 4, 4}, "alert", 0), fx);
+        away.effect(lo_at("panel", Rect{730, 190, 4, 4}, "alert"), fx);
         cr::Host elsewhere = gh;
         elsewhere.x = 100; elsewhere.y = 40; elsewhere.w = 100; elsewhere.h = 50;
         away.host(elsewhere);
@@ -3042,7 +3217,7 @@ static void hosting_from_layers()
     small.w = 128;
     small.h = 96;
     small.stall_ms = 600000;
-    const uint32_t ovid = o.video(lo_at(R_OVID, "overlay", 0), small);
+    const uint32_t ovid = o.video(lo_at("panel", R_OVID, "overlay"), small);
     std::vector<uint8_t> f3(128 * 144, 60);
     o.frame(ovid, f3.data(), f3.size(), 1);
     r.pump(1000);
@@ -3053,7 +3228,7 @@ static void hosting_from_layers()
 
     /* A hidden theme layer is no anchor: one of a lower class leaves the
      * map where it was, over the other client's content. */
-    cr::LayerOptions amb_lo = lo_at(R_AMB, "ambient", 0);
+    cr::LayerOptions amb_lo = lo_at("panel", R_AMB, "ambient");
     amb_lo.visible = false;
     const uint32_t amb = a.effect(amb_lo, fx);
     r.pump(200);
@@ -3123,11 +3298,10 @@ static void hosting_from_layers()
     {
         cr::Client t2("theme2", r.path);
         std::map<std::string, std::string> hosting2;
-        t2.on_hosting = [&hosting2](const std::string &t, const std::string &, const std::string &state,
-                                    const std::string &why) { hosting2[t] = state + (why.empty() ? "" : ": " + why); };
+        record_hosting(t2, hosting2);
         r.clients.push_back(&t2);
         r.pump(50);
-        const uint32_t t2_layer = t2.effect(lo_at(R_T2, "content", 0), fx);
+        const uint32_t t2_layer = t2.effect(lo_at("panel", R_T2, "content"), fx);
         cr::Host h2 = h;
         h2.x = 600;
         t2.host(h2);
@@ -3136,7 +3310,7 @@ static void hosting_from_layers()
            b.hosts["map"].x == 600 && hosting2["map"] == "live" &&
                hosting["map"] == "waiting: target map is hosted by another client's layers, drawn higher over it" &&
                has(r.svc->server().status_text(r.now), "(theme2)"));
-        cr::LayerOptions t2_hidden = lo_at(R_T2, "content", 0);
+        cr::LayerOptions t2_hidden = lo_at("panel", R_T2, "content");
         t2_hidden.visible = false;
         t2.set(t2_layer, t2_hidden);
         r.pump(500);
@@ -3227,9 +3401,12 @@ static void hosting_from_layers()
     r.pump(1500);
     ok("layer hosts: after a restart the client sends no host it was refused", !b.hosts.count("map"));
 
-    /* Kept by the client across a restart. */
+    /* Kept by the client across a restart, its layout too (PROTOCOL.md "The host's layout"). */
+    h.layout = "my_app/wide";
     a.host(h);
     r.pump(100);
+    ok("layer hosts: the host's layout told to the producer, the hello saying the service takes it",
+       a.takes_host_layout() && b.hosts.count("map") && b.hosts["map"].layout == "my_app/wide");
     r.svc.reset();
     r.pump(100);
     ok("layer hosts: the service gone: nothing hosted", b.hosts.empty());
@@ -3238,8 +3415,114 @@ static void hosting_from_layers()
     b.frame(video, f2.data(), f2.size(), 3);
     r.pump(1000);
     ok("layer hosts: after a restart the client sends it again: hosted, the map under the theme again",
-       b.hosts.count("map") && b.hosts["map"].into == "panel" &&
+       b.hosts.count("map") && b.hosts["map"].into == "panel" && b.hosts["map"].layout == "my_app/wide" &&
            stack_of(r.gpu.graph("panel"), names) == "low mid map bg frame high");
+    h.layout = "my_app/wide.x";
+    a.host(h);
+    r.pump(100);
+    ok("layer hosts: a layout name with a dot refused, the host ended", !b.hosts.count("map"));
+    h.layout.clear();
+    a.host(h);
+    r.pump(100);
+    ok("layer hosts: hosted again with no layout: the event says none",
+       b.hosts.count("map") && b.hosts["map"].layout.empty());
+
+    /* A place for the producer's turn card (PROTOCOL.md "The host's turn
+     * card"): in the event only when the host gives one; the producer's
+     * marked image is then by its video, over it, else at its own place. */
+    const Rect R_CARD{800, 170, 360, 56};
+    std::vector<std::pair<std::string, Rect>> cards = names;
+    cards.push_back({"card", R_CARD});
+    cr::LayerOptions card_lo = lo_at("panel", R_CARD, "content", 1);
+    card_lo.hosted = "map";
+    cr::ImageOptions card_io;
+    card_io.w = R_CARD.w;
+    card_io.h = R_CARD.h;
+    const uint32_t card = b.image(card_lo, card_io);
+    const std::vector<uint8_t> card_px((size_t)R_CARD.w * R_CARD.h * 4, 200);
+    b.pixels(card, {}, card_px.data(), card_px.size());
+    r.pump(500);
+    const auto stacked = [&]() { return stack_of(r.gpu.graph("panel"), cards); };
+    const auto host_event = [&r]() {
+        Raw raw(r.path);
+        raw.send("{\"op\":\"hello\",\"app\":\"raw\",\"proto\":1}");
+        r.pump(100);
+        const std::string got = raw.events();
+        const size_t from = got.find("{\"ev\":\"host\",");
+        return from == std::string::npos ? std::string() : got.substr(from, got.find('}', from) + 1 - from);
+    };
+    const std::string plain = "{\"ev\":\"host\",\"target\":\"map\",\"into\":\"panel\",\"shown\":1,\"x\":700,\"y\":160,"
+                              "\"w\":560,\"h\":400,\"src_x\":264,\"src_y\":40,\"src_w\":560,\"src_h\":400,\"layout\":\"\"";
+    ok("layer hosts: no place for a turn card: the event as before, a marked image at its own place",
+       a.takes_host_card() && host_event() == plain + "}" && eb.layer[card] == "shown" &&
+           stacked() == "low mid map bg frame card high");
+    h.card_x = 980; h.card_top = 170; h.card_w = 360;
+    a.host(h);
+    r.pump(200);
+    ok("layer hosts: a place at the top: told, the marked image just over the video, under the theme",
+       b.hosts["map"].card_x == 980 && b.hosts["map"].card_top == 170 && b.hosts["map"].card_w == 360 &&
+           b.hosts["map"].card_bottom == 0 &&
+           host_event() == plain + ",\"card_x\":980,\"card_top\":170,\"card_w\":360}" &&
+           stacked() == "low mid map card bg frame high" &&
+           has(r.svc->server().status_text(r.now), ", turn card 360 wide at 980, top 170; live"));
+    b.drop(video);
+    video = b.video(hl, crop);
+    b.frame(video, f2.data(), f2.size(), 4);
+    r.pump(1000);
+    ok("layer hosts: the video made again after the image: still under it", stacked() == "low mid map card bg frame high");
+    a.set(bg, ex);
+    r.pump(500);
+    ok("layer hosts: an exclusive background: the video just over it, the card over that",
+       stacked() == "bg map card frame high");
+    a.set(bg, bg_lo);
+    h.card_x = 1080; h.card_top = 160; h.card_bottom = 560;
+    a.host(h);
+    r.pump(500);
+    ok("layer hosts: another place, to the rect's edges, with one at the bottom: told",
+       b.hosts["map"].card_x == 1080 && b.hosts["map"].card_top == 160 && b.hosts["map"].card_bottom == 560 &&
+           host_event() == plain + ",\"card_x\":1080,\"card_top\":160,\"card_w\":360,\"card_bottom\":560}" &&
+           stacked() == "low mid map card bg frame high");
+    r.svc.reset();
+    r.pump(100);
+    r.start();
+    r.pump(1500);
+    b.frame(video, f2.data(), f2.size(), 4);
+    r.pump(1000);
+    ok("layer hosts: after a restart the client sends the place again, the card over the video again",
+       b.hosts.count("map") && b.hosts["map"].card_w == 360 && b.hosts["map"].card_bottom == 560 &&
+           stacked() == "low mid map card bg frame high");
+    {
+        Raw raw(r.path);
+        raw.send("{\"op\":\"hello\",\"app\":\"raw\",\"proto\":1}");
+        size_t sent = 0, refused = 0;
+        for (const char *place :
+             {"\"card_x\":980,\"card_top\":170", "\"card_x\":980,\"card_w\":360", "\"card_top\":170,\"card_w\":360",
+              "\"card_bottom\":550", "\"card_x\":879,\"card_top\":170,\"card_w\":360",
+              "\"card_x\":1081,\"card_top\":170,\"card_w\":360", "\"card_x\":980,\"card_top\":159,\"card_w\":360",
+              "\"card_x\":980,\"card_top\":560,\"card_w\":360",
+              "\"card_x\":980,\"card_top\":170,\"card_w\":360,\"card_bottom\":160",
+              "\"card_x\":980,\"card_top\":170,\"card_w\":360,\"card_bottom\":561",
+              "\"card_x\":-1,\"card_top\":170,\"card_w\":360"}) {
+            raw.send(std::string("{\"op\":\"host\",\"into\":\"panel\",\"target\":\"map\",\"x\":700,\"y\":160,\"w\":560,"
+                                 "\"h\":400,") + place + "}");
+            sent++;
+        }
+        r.pump(100);
+        const std::string got = raw.events();
+        for (size_t p = 0; (p = got.find("\"op\":\"host\"", p)) != std::string::npos; p++)
+            refused++;
+        ok("layer hosts: refused: a part of a turn card's place, a place outside the rect on any side",
+           sent == 11 && refused == sent && has(got, "card_x, card_top, card_w go together, card_bottom only with them") &&
+               has(got, "the turn card's place must lie within the host's x, y, w, h") &&
+               has(got, "card_x must be a number from 0 to 65535"));
+    }
+    h.card_x = h.card_top = h.card_bottom = 0;
+    h.card_w = 0;
+    a.host(h);
+    r.pump(200);
+    ok("layer hosts: no place any more: the event as before, the image at its own place",
+       host_event() == plain + "}" && stacked() == "low mid map bg frame card high");
+    b.drop(card);
 
     /* The theme's client gone (it exits). */
     a.unhost("map");
@@ -3272,8 +3555,6 @@ static void hosting_from_layers()
     r.pump(100);
     ok("layer hosts: its socket closed with nothing said: the map not hosted",
        !b.hosts.count("map") && told.back().into.empty());
-    const int removed = std::system(("rm -rf " + root).c_str());
-    (void)removed;
 }
 
 /* Hosts from layers with a third target, hud: two hosted targets, each with
@@ -3293,20 +3574,11 @@ static void hosting_from_layers_more()
     r.start();
     cr::Client a("themeA", r.path), bb("themeB", r.path), pm("mapper", r.path), ph("hudder", r.path);
     std::map<std::string, std::string> hosting_a, hosting_b;
-    a.on_hosting = [&hosting_a](const std::string &t, const std::string &, const std::string &state,
-                                const std::string &why) { hosting_a[t] = state + (why.empty() ? "" : ": " + why); };
-    bb.on_hosting = [&hosting_b](const std::string &t, const std::string &, const std::string &state,
-                                 const std::string &why) { hosting_b[t] = state + (why.empty() ? "" : ": " + why); };
+    record_hosting(a, hosting_a);
+    record_hosting(bb, hosting_b);
     r.clients = {&a, &bb, &pm, &ph};
     r.pump(50);
     const cr::EffectOptions fx{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}", "", 0};
-    auto lo_at = [](const char *target, const Rect &q, const char *klass) {
-        cr::LayerOptions l;
-        l.target = target;
-        l.klass = klass;
-        l.x = q.x; l.y = q.y; l.w = q.w; l.h = q.h;
-        return l;
-    };
     const Rect R_A{0, 0, 1920, 720}, R_B{1000, 100, 600, 400}, R_MV{100, 100, 560, 400}, R_HV{1040, 140, 400, 240};
     const uint32_t a_layer = a.effect(lo_at("panel", R_A, "content"), fx);
     bb.effect(lo_at("panel", R_B, "content"), fx);
@@ -3396,20 +3668,11 @@ static void holding_into()
     std::unique_ptr<cr::Client> a(new cr::Client("themeA", r.path));
     cr::Client bb("themeB", r.path), cc("themeC", r.path), pm("mapper", r.path);
     std::map<std::string, std::string> hosting_b, hosting_c;
-    bb.on_hosting = [&hosting_b](const std::string &t, const std::string &, const std::string &state,
-                                 const std::string &why) { hosting_b[t] = state + (why.empty() ? "" : ": " + why); };
-    cc.on_hosting = [&hosting_c](const std::string &t, const std::string &, const std::string &state,
-                                 const std::string &why) { hosting_c[t] = state + (why.empty() ? "" : ": " + why); };
+    record_hosting(bb, hosting_b);
+    record_hosting(cc, hosting_c);
     r.clients = {a.get(), &bb, &cc, &pm};
     r.pump(50);
     const cr::EffectOptions fx{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}", "", 0};
-    auto lo_at = [](const char *target, const Rect &q, const char *klass) {
-        cr::LayerOptions l;
-        l.target = target;
-        l.klass = klass;
-        l.x = q.x; l.y = q.y; l.w = q.w; l.h = q.h;
-        return l;
-    };
     auto host = [](const char *into, int x, unsigned w, unsigned h) {
         cr::Host o;
         o.into = into; o.target = "map";
@@ -3545,17 +3808,13 @@ static void canvases_over_socket()
     raw.send("{\"op\":\"canvas\",\"ref\":8,\"target\":\"panel\",\"w\":64,\"h\":64,\"clear\":\"1 1\"}");
     r.pump(50);
     const std::string ev = raw.events();
-    auto refused = [&](const char *op, int ref, const char *why) {
-        return ev.find(std::string("\"op\":\"") + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
-               std::string::npos;
-    };
-    ok("canvas: stencil on screen refused", refused("layer", 1, "stencil fields are for layers in a canvas with depth"));
-    ok("canvas: another client's canvas is not one's own", refused("layer", 2, "no such canvas"));
-    ok("canvas: an image does not draw in a canvas", refused("layer", 4, "only effect and mesh layers"));
-    ok("canvas: stencil in a canvas without depth refused", refused("layer", 5, "stencil fields are for layers"));
-    ok("canvas: past 2048 refused", refused("canvas", 6, "w must be a number from 1 to 2048"));
-    ok("canvas: mipmapped sampling refused", refused("canvas", 7, "a canvas has no mip levels"));
-    ok("canvas: a clear colour of two numbers refused", refused("canvas", 8, "clear is four numbers"));
+    ok("canvas: stencil on screen refused", refused(ev, "layer", 1, "stencil fields are for layers in a canvas with depth"));
+    ok("canvas: another client's canvas is not one's own", refused(ev, "layer", 2, "no such canvas"));
+    ok("canvas: an image does not draw in a canvas", refused(ev, "layer", 4, "only effect and mesh layers"));
+    ok("canvas: stencil in a canvas without depth refused", refused(ev, "layer", 5, "stencil fields are for layers"));
+    ok("canvas: past 2048 refused", refused(ev, "canvas", 6, "w must be a number from 1 to 2048"));
+    ok("canvas: mipmapped sampling refused", refused(ev, "canvas", 7, "a canvas has no mip levels"));
+    ok("canvas: a clear colour of two numbers refused", refused(ev, "canvas", 8, "clear is four numbers"));
     ok("canvas: the raw client's one canvas made, nothing else",
        r.svc->compositor().canvases().size() == 2 && r.svc->compositor().layers().size() == 2);
 
@@ -3629,14 +3888,7 @@ struct FakeService {
             c.poll(*now);
             if (fd < 0)
                 fd = accept(ls, nullptr, nullptr);
-            char b[65536];
-            pollfd p{fd, POLLIN, 0};
-            while (fd >= 0 && ::poll(&p, 1, 0) > 0) {
-                const ssize_t n = read(fd, b, sizeof b);
-                if (n <= 0)
-                    break;
-                in.append(b, (size_t)n);
-            }
+            read_available<65536>(fd, in);
             size_t off = 0, used = 0, len = 0;
             uint8_t type = 0;
             const char *body = nullptr;
@@ -3666,13 +3918,7 @@ struct FakeService {
         json.clear();
         in.clear();
     }
-    bool sent(const std::string &part) const
-    {
-        for (const std::string &j : json)
-            if (j.find(part) != std::string::npos)
-                return true;
-        return false;
-    }
+    bool sent(const std::string &part) const { return has(json, part); }
 };
 
 /* Rolled back to a service without canvases (its hello without canvas):
@@ -3806,17 +4052,13 @@ static void motion_over_socket()
     raw.send_message(mesh_body(1, 1, 3, 3, 0, std::string(36, '\0') + std::string("\0\0\1\0\2\0", 6)));
     r.pump(50);
     const std::string ev = raw.events();
-    auto refused = [&](const char *op, int ref, const char *why) {
-        return ev.find(std::string("\"op\":\"") + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
-               std::string::npos;
-    };
-    ok("motion: an unknown interp refused", refused("animate", 1, "interp must be linear, step, ease_in"));
+    ok("motion: an unknown interp refused", refused(ev, "animate", 1, "interp must be linear, step, ease_in"));
     const crs::MeshLayer *rm = nullptr;
     for (const crs::Layer *l : r.svc->compositor().layers())
         if (std::string(l->kind()) == "mesh" && (!rm || l->id() > rm->id()))
             rm = static_cast<const crs::MeshLayer *>(l);
     ok("motion: a parent that is not there refused, the part not made",
-       refused("part", 1, "a part's parent is another part") && rm && rm->has_part(1) && !rm->has_part(2));
+       refused(ev, "part", 1, "a part's parent is another part") && rm && rm->has_part(1) && !rm->has_part(2));
     raw.send("{\"op\":\"animate\",\"ref\":1,\"part\":1,\"anim\":2,\"property\":\"rotate\","
              "\"keys\":\"0:0,0,3.4e38 10:0,0,3.4e38 20:0,0,-3.4e38\",\"interp\":\"smooth\"}");
     r.pump(50);
@@ -4018,20 +4260,31 @@ static void values_over_socket()
     raw.send("{\"op\":\"animate\",\"ref\":3,\"anim\":1,\"property\":\"uniform\",\"name\":\"u_level\",\"keys\":\"0:0 9:1\"}");
     r.pump(50);
     const std::string ev = raw.events();
-    auto refused = [&](const char *op, int ref, const char *why) {
-        return ev.find(std::string("\"op\":\"") + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
-               std::string::npos;
-    };
-    ok("values: v not of the type's width refused", refused("value", 1, "v is 3 finite numbers"));
-    ok("values: a link to no value refused", refused("link", 3, "no such value"));
+    ok("values: v not of the type's width refused", refused(ev, "value", 1, "v is 3 finite numbers"));
+    ok("values: a link to no value refused", refused(ev, "link", 3, "no such value"));
     size_t malformed = 0;
     for (size_t at = ev.find("value is a value's ref, or 0 to unlink"); at != std::string::npos;
          at = ev.find("value is a value's ref, or 0 to unlink", at + 1))
         malformed++;
     ok("values: a link's value not a ref refused, all three", malformed == 3);
-    ok("values: a value animated as a node refused", refused("animate", 2, "a value's animation has no property"));
-    ok("values: its type set when made", refused("value", 2, "a value's type and target are set when it is made"));
-    ok("values: a linked uniform's own animation refused", refused("animate", 3, "the uniform follows a value"));
+    ok("values: a value animated as a node refused", refused(ev, "animate", 2, "a value's animation has no property"));
+    ok("values: its type set when made", refused(ev, "value", 2, "a value's type and target are set when it is made"));
+    ok("values: a linked uniform's own animation refused", refused(ev, "animate", 3, "the uniform follows a value"));
+
+    const std::string uniform = R"({"op":"uniform","ref":3,"name":"u_other","v":)";
+    raw.send(uniform + cr::json_quote("4 3 2 1\t") + "}");
+    for (const char *bad : {"1 bad", "1 2 3 4 5", "1-2", "1,2"}) {
+        raw.in.clear();
+        raw.send(uniform + cr::json_quote(bad) + "}");
+        r.pump(20);
+        ok((std::string("uniform refused: ") + bad).c_str(), refused(raw.events(), "uniform", 3, "a uniform needs"));
+    }
+    bool kept = false;
+    if (FakeGraph *panel = r.gpu.graph("panel"))
+        for (const auto &q : panel->shown.quads)
+            if (q.second.uniforms.count("u_other"))
+                kept = q.second.uniforms.at("u_other") == std::vector<float>({4, 3, 2, 1});
+    ok("the last valid uniform survives each refusal", kept);
 }
 
 /* The text helper (include/cluster_render/text.h, PROTOCOL.md "Text"): a
@@ -4159,8 +4412,9 @@ static void text_helper()
     };
     const FakeQuad *q = run_of(4);
     bool r8 = false;
-    for (const auto &kv : g ? g->shown.buffers : std::map<int, FakeBuffer>())
-        r8 = r8 || (kv.second.f == TexFormat::R8 && kv.second.w == 32 && kv.second.h == 18);
+    if (g)
+        for (const auto &kv : g->shown.buffers)
+            r8 = r8 || (kv.second.f == TexFormat::R8 && kv.second.w == 32 && kv.second.h == 18);
     /* "12" at twice the font's size, right-aligned in 200: x 168 to 200;
      * the second glyph's top-right corner (x, y, u, v) at the rect's
      * top-right and its atlas box's */
@@ -4171,9 +4425,11 @@ static void text_helper()
            std::fabs(q->glyphs[16 + 15] - 1.0f / 18) < 1e-6f && q->textures.count("u_atlas") &&
            q->uniforms.count("u_color") && q->visible && e.layer[label.ref()] == "shown");
     const int writes = q ? q->glyph_writes : 0;
+    const bool overflow_fits = label.set("12121");
+    r.pump(100);
+    q = run_of(4);
     ok("text: more glyphs than the layer holds: false, the first ones shown",
-       !label.set("12121") && (r.pump(100), q && q->glyphs.size() == 4 * 16 && q->glyph_writes == writes + 1) &&
-           e.errors.empty());
+       !overflow_fits && q && q->glyphs.size() == 4 * 16 && q->glyph_writes == writes + 1 && e.errors.empty());
     /* a readout changing every 5 ms: written at most 30 times a second,
      * the newest always shown */
     const int before = q ? q->glyph_writes : 0;
@@ -4183,6 +4439,7 @@ static void text_helper()
     }
     label.set("2");
     r.pump(100);
+    q = run_of(4);
     ok("text: a string changing every 5 ms written at most 30 times a second, the newest shown",
        q && q->glyph_writes - before <= 32 && q->glyph_writes - before >= 25 && q->glyphs.size() == 16 &&
            std::fabs(q->glyphs[2] - 10.0f / 32) < 1e-6f);
@@ -4190,6 +4447,7 @@ static void text_helper()
     const float red[4] = {1, 0, 0, 0.5f};
     label.color(red);
     r.pump(100);
+    q = run_of(4);
     ok("text: its colour a uniform, the glyphs not written again",
        q && q->uniforms.at("u_color") == std::vector<float>({0.5f, 0, 0, 0.5f}) && q->glyph_writes == settled);
 
@@ -4423,40 +4681,37 @@ static void text_helper()
     raw.send("{\"op\":\"uniform\",\"ref\":10,\"name\":\"u_color\",\"v\":\"1 1 1 1\"}");
     r.pump(100);
     const std::string ev = raw.events();
-    auto refused = [&](const std::string &op, uint32_t ref, const std::string &why) {
-        return ev.find("\"op\":\"" + op + "\",\"ref\":" + std::to_string(ref) + ",\"reason\":\"" + why) !=
-               std::string::npos;
-    };
     ok("text: a font over an rgba asset, a glyph outside the atlas or twice, a pair of a glyph it lacks, a "
        "surrogate, a short glyph, refused",
-       refused("font", 4, "a font's atlas is an r8 asset") && refused("font", 5, "glyph 65: its box is outside") &&
-           refused("font", 6, "glyph 65 comes twice") && refused("font", 7, "kerning 65,67: a glyph the font lacks") &&
-           refused("font", 8, "glyph 55296: not a Unicode scalar value") &&
-           refused("font", 9, "a font's glyphs are code:x,y,w,h,left,top,advance"));
+       refused(ev, "font", 4, "a font's atlas is an r8 asset") && refused(ev, "font", 5, "glyph 65: its box is outside") &&
+           refused(ev, "font", 6, "glyph 65 comes twice") && refused(ev, "font", 7, "kerning 65,67: a glyph the font lacks") &&
+           refused(ev, "font", 8, "glyph 55296: not a Unicode scalar value") &&
+           refused(ev, "font", 9, "a font's glyphs are code:x,y,w,h,left,top,advance"));
     ok("text: a text layer on another target than its font, of 257 glyphs, of no font, refused",
-       refused("layer", 11, "the font's atlas is on another target") &&
-           refused("layer", 12, "max must be a number from 1 to 256") && refused("layer", 13, "no such font"));
+       refused(ev, "layer", 11, "the font's atlas is on another target") &&
+           refused(ev, "layer", 12, "max must be a number from 1 to 256") && refused(ev, "layer", 13, "no such font"));
     size_t not_json = 0;
     for (size_t at = ev.find("not a flat JSON object"); at != std::string::npos;
          at = ev.find("not a flat JSON object", at + 1))
         not_json++;
     ok("text: overlong UTF-8, lone surrogates (high, low), past 1024 bytes, a colour past 1, an unknown alignment, "
        "refused",
-       refused("text", 10, "text is not UTF-8") && not_json == 2 && refused("text", 10, "text is at most 1024 bytes") &&
-           refused("text", 10, "color is 4 numbers") && refused("text", 10, "align must be"));
+       refused(ev, "text", 10, "text is not UTF-8") && not_json == 2 && refused(ev, "text", 10, "text is at most 1024 bytes") &&
+           refused(ev, "text", 10, "color is 4 numbers") && refused(ev, "text", 10, "align must be"));
     const FakeQuad *emoji = run_of(7), *empty = run_of(5);
     ok("text: an escaped surrogate pair one character (U+1F600), drawn",
        emoji && emoji->glyphs.size() == 16 && emoji->textures.count("u_atlas"));
     ok("text: a layer whose first string is refused made empty, the string refused alone",
-       empty && empty->glyphs.empty() && empty->glyph_writes == 1 && refused("text", 17, "text is at most 1024 bytes") &&
+       empty && empty->glyphs.empty() && empty->glyph_writes == 1 && refused(ev, "text", 17, "text is at most 1024 bytes") &&
            ev.find("\"op\":\"layer\",\"ref\":17") == std::string::npos);
     ok("text: text to an effect layer, a uniform to a text layer, the font and its atlas in use, refused",
-       refused("text", 14, "only a text layer takes text") && refused("drop", 3, "font in use") &&
-           refused("drop", 1, "asset in use") && refused("uniform", 10, ""));
-    const FakeQuad *rq = run_of(64);
-    for (const auto &kv : g ? g->shown.quads : std::map<int, FakeQuad>())
-        if (kv.second.glyph_cap == 64 && &kv.second != lq)
-            rq = &kv.second;
+       refused(ev, "text", 14, "only a text layer takes text") && refused(ev, "drop", 3, "font in use") &&
+           refused(ev, "drop", 1, "asset in use") && refused(ev, "uniform", 10, ""));
+    const FakeQuad *rq = nullptr;
+    if (g)
+        for (const auto &kv : g->shown.quads)
+            if (kv.second.glyph_cap == 64 && kv.second.r.w == 100 && kv.second.r.h == 16)
+                rq = &kv.second;
     ok("text: the raw layer drew AB, kerned, through all that",
        rq && rq->glyphs.size() == 2 * 16 && std::fabs(rq->glyphs[16] - 7.0f / 100) < 1e-6f);
 }
@@ -4497,8 +4752,9 @@ static void text_held()
     };
     FakeGraph *g = r.gpu.graph("panel");
     bool runs = false;
-    for (const auto &kv : g ? g->shown.quads : std::map<int, FakeQuad>())
-        runs = runs || kv.second.glyph_cap;
+    if (g)
+        for (const auto &kv : g->shown.quads)
+            runs = runs || kv.second.glyph_cap;
     ok("text held: no text in the hello, nothing sent (the atlas neither), no error, the layer never on screen",
        !c.takes_text() && f && t.ref() && !runs && e.errors.empty() && !e.layer.count(t.ref()) && assets() == 0);
     r.gpu.reject.clear();
@@ -4506,9 +4762,10 @@ static void text_held()
     r.pump(3000);
     g = r.gpu.graph("panel");
     const FakeQuad *q = nullptr;
-    for (const auto &kv : g ? g->shown.quads : std::map<int, FakeQuad>())
-        if (kv.second.glyph_cap)
-            q = &kv.second;
+    if (g)
+        for (const auto &kv : g->shown.quads)
+            if (kv.second.glyph_cap)
+                q = &kv.second;
     ok("text held: sent with the font and its atlas once a service with text says hello, its string drawn",
        c.takes_text() && q && q->glyphs.size() == 2 * 16 && e.layer[t.ref()] == "shown" && e.errors.empty() &&
            assets() == 1);
@@ -4529,11 +4786,8 @@ static void hidden_host_across_targets()
     r.sc.targets.push_back(u);
     r.start();
     cr::Client theme("theme", r.path), app("hud_app", r.path), producer("producer", r.path);
-    Events ep;
-    ep.wire(producer);
     std::map<std::string, std::string> hosting_theme;
-    theme.on_hosting = [&hosting_theme](const std::string &t, const std::string &, const std::string &state,
-                                        const std::string &why) { hosting_theme[t] = state + (why.empty() ? "" : ": " + why); };
+    record_hosting(theme, hosting_theme);
     r.clients = {&theme, &app, &producer};
     r.pump(50);
     cr::LayerOptions ml;
@@ -4760,8 +5014,8 @@ static void fresh_frames()
  * skipped while only ages or periodic counts tick. */
 static void idle_cadence_and_status_file()
 {
-    char tmpl[] = "/tmp/crs-status-XXXXXX";
-    const std::string dir = mkdtemp(tmpl) ? tmpl : "/tmp";
+    TestDir fixture;
+    const std::string dir = fixture.path();
     const std::string status_path = dir + "/status.txt";
     Rig r;
     r.sc.status_path = status_path;
@@ -4815,7 +5069,7 @@ static void idle_cadence_and_status_file()
     struct stat st2;
     const bool written2 = stat(status_path.c_str(), &st2) == 0;
     ok("active time_fps effect tightens timeout_ms and updates status.txt",
-       anim != 0 && fast_timeout > 0 && fast_timeout < 250 && written2 && st2.st_ino != st1.st_ino);
+       anim != 0 && fast_timeout > 0 && fast_timeout < 250 && written1 && written2 && st2.st_ino != st1.st_ino);
 
     c.drop(anim);
     r.pump(100);
@@ -4835,7 +5089,6 @@ static void idle_cadence_and_status_file()
     vl.target = "map";
     const uint32_t video = c.video(vl, cr::VideoOptions());
     const std::vector<uint8_t> f = atlas(1);
-    uint64_t sent = 0;
     for (int k = 0; k < 3; k++) {
         c.frame(video, f.data(), f.size(), 1 + k);
         r.pump(400);
@@ -4844,8 +5097,12 @@ static void idle_cadence_and_status_file()
     unsigned long long bytes = 0, frames = 0, holds = 0;
     const std::string after = counters();
     const bool parsed = std::sscanf(after.c_str(), "upload: bytes=%llu frames=%llu holds=%llu", &bytes, &frames, &holds) == 3;
-    sent = frames;
     ok("counters.txt: the video's frames and bytes counted", parsed && frames >= 1 && bytes > 0);
+    const std::vector<uint8_t> next = atlas(2);
+    c.frame(video, next.data(), next.size(), 4);
+    r.pump(100);
+    const WriteStats sent = r.svc->compositor().write_stats(0);
+    ok("the final upload is still between samples", sent.frames > frames && sent.bytes > bytes && counters() == after);
     c.drop(video);
     r.pump(1100);
     struct stat sc0, sc1;
@@ -4855,12 +5112,23 @@ static void idle_cadence_and_status_file()
     unsigned long long bytes2 = 0, frames2 = 0, holds2 = 0;
     std::sscanf(counters().c_str(), "upload: bytes=%llu frames=%llu holds=%llu", &bytes2, &frames2, &holds2);
     ok("counters.txt: a dropped layer's writes kept, not rewritten while nothing is written",
-       c0 && c1 && sc0.st_ino == sc1.st_ino && frames2 == sent && bytes2 == bytes);
+       c0 && c1 && sc0.st_ino == sc1.st_ino && frames2 == sent.frames && bytes2 == sent.bytes);
+
+    /* stages.txt: the video's steps in a closed window. */
+    r.pump(11000);
+    const std::string stages_path = dir + "/stages.txt";
+    std::ifstream in(stages_path);
+    const std::string stages((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    long long unix_s = 0, window_ms = 0;
+    unsigned long long stage_frames = 0;
+    ok("stages.txt: a window with the video's frames, its take, tiles, write and stage steps and the flushes",
+       std::sscanf(stages.c_str(), "window: unix=%lld ms=%lld frames=%llu", &unix_s, &window_ms, &stage_frames) == 3 &&
+           window_ms >= 10000 && stage_frames >= 1 &&
+           stages.find("\ntake: n=") != std::string::npos && stages.find("\ntiles: n=") != std::string::npos &&
+           stages.find("\nwrite: n=") != std::string::npos && stages.find("\nstage: n=") != std::string::npos &&
+           stages.find("\nflush: n=") != std::string::npos);
 
     r.svc.reset();
-    unlink(status_path.c_str());
-    unlink(counters_path.c_str());
-    rmdir(dir.c_str());
 }
 
 int main()
@@ -5038,8 +5306,6 @@ int main()
     /* A target waiting on a timer is reported once, not every pass. */
     r.port.grant_ms = 100000;   /* requests go unanswered: the 5 s timeout, then the ladder */
     cr::Client w("waiter", r.path);
-    Events ew;
-    ew.wire(w);
     r.clients.push_back(&w);
     int target_events = 0;
     w.on_target = [&](const std::string &t, const std::string &, const std::string &, const std::string &) {
@@ -5158,9 +5424,8 @@ int main()
     spin.loop = true;
     dash.animate(box, spin);
     r.pump(300);
-    FakeGraph *pg = r.gpu.graph("panel");
     auto check_dash = [&](const char *when) {
-        pg = r.gpu.graph("panel");
+        const FakeGraph *pg = r.gpu.graph("panel");
         const FakeQuad *tq = nullptr, *nq = nullptr;
         const FakePart *part = nullptr;
         const FakeBuffer *ab = nullptr;
@@ -5202,10 +5467,12 @@ int main()
     ok("an asset a layer samples is not dropped", !ed.errors.empty() && ed.errors.back() == "drop: asset in use");
     dash.stop(needle, sweep_id);
     r.pump(20);
+    const FakeGraph *pg = r.gpu.graph("panel");
     int sweeping = 0;
-    for (const auto &kv : pg->shown.animations)
-        sweeping += kv.second.a.width == 1 && kv.second.a.property == crs::Animated::Rotate;
-    ok("a stopped animation leaves the scene", sweeping == 0);
+    if (pg)
+        for (const auto &kv : pg->shown.animations)
+            sweeping += kv.second.a.width == 1 && kv.second.a.property == crs::Animated::Rotate;
+    ok("a stopped animation leaves the scene", pg && sweeping == 0);
     dash.animate(needle, sweep);
     r.pump(20);
 
@@ -5323,8 +5590,8 @@ int main()
     {
         /* The remembered ceiling: the run starts there, the status shows it,
          * a removal lowers it and the 30 s before go to the log. */
-        char tmpl[] = "/tmp/crs-ceiling.XXXXXX";
-        const std::string dir = mkdtemp(tmpl) ? tmpl : "/tmp";
+        TestDir fixture;
+        const std::string dir = fixture.path();
         const std::string file = dir + "/upload-ceiling";
         { std::ofstream(file) << "ceiling_kb 5000\nclean_runs 1\n"; }
         Rig lr(6000 * 1024);
@@ -5370,8 +5637,64 @@ int main()
         ok("the display service gone with a target shown: the 30 s before logged once, the cap and the ceiling kept",
            traces == 1 && lr.svc->compositor().governor().cap() == cap && first2 == "ceiling_kb 4500");
         lr.svc.reset();
-        if (std::system(("rm -rf " + dir).c_str()) != 0)
-            std::printf("cleanup failed\n");
+    }
+
+    {
+        /* The display service gone with a target shown, heartbeat replies
+         * silent just before while writes went, and away 2 min: the link
+         * lost, a removal at the cap, remembered; the head unit asleep
+         * while it waits: not counted. */
+        TestDir fixture;
+        const std::string dir = fixture.path();
+        const std::string file = dir + "/upload-ceiling";
+        { std::ofstream(file) << "ceiling_kb 5000\nclean_runs 1\n"; }
+        Rig lr(5500 * 1024);
+        lr.sc.ceiling.path = file;
+        lr.svc.reset();
+        lr.start();
+        lr.pump(2000);
+        Governor &gov = lr.svc->compositor().governor();
+        cr::Client c("map", lr.path);
+        lr.clients = {&c};
+        lr.pump(50);
+        cr::LayerOptions lo;
+        lo.target = "map";
+        const uint32_t map = show_map(lr, c, lo);
+        auto disconnect = [&](int seq) {
+            const auto frame = atlas(seq);
+            c.frame(map, frame.data(), frame.size(), seq);
+            lr.pump(200);
+            lr.svc->heartbeat(true, lr.now);
+            /* The two #395 withdrawals followed silence by 820 and 671 ms. */
+            lr.pump(seq == 2 ? 820 : 671, 1);
+            lr.port.watchdog();
+            lr.port.set_up(false);
+            ok("loss during active upload is pending", gov.lost_level() == gov.cap());
+        };
+        disconnect(2);
+        lr.pump(60000);
+        std::string first;
+        std::ifstream in(file);
+        std::getline(in, first);
+        const bool waited = gov.cap() == 5000u * 1024 && first == "ceiling_kb 5000";
+        lr.pump(61000);
+        std::ifstream in2(file);
+        std::getline(in2, first);
+        ok("the display link lost at 5000: not counted for 2 min, then the cap 4500 and 4500 remembered",
+           waited && gov.cap() == 4500u * 1024 && gov.ceiling() == 4500u * 1024 && first == "ceiling_kb 4500");
+        int64_t boot = 1000000;
+        lr.svc->server().boot_clock = [&] { return boot + lr.now; };
+        lr.port.set_up(true);
+        lr.pump(2000);
+        disconnect(3);
+        lr.pump(40000);
+        boot += 4 * 3600 * 1000;
+        lr.pump(180000);
+        std::ifstream in3(file);
+        std::getline(in3, first);
+        ok("the head unit asleep while the display is away: not counted",
+           gov.cap() == 4500u * 1024 && first == "ceiling_kb 4500");
+        lr.svc.reset();
     }
 
     std::string text = r.svc->server().status_text(r.now);
@@ -5380,12 +5703,17 @@ int main()
     take_over_and_fall_back();
     guide_hold();
     guide_hold_choice();
+    layer_remember();
     hud_yield_choice();
     hud_auto_move();
+    for (HudRun run : {HudRun::Morning, HudRun::Restart, HudRun::SwitchOff, HudRun::Recovered, HudRun::Suspended})
+        hud_link_loss(run);
+    link_loss_controls();
     display_drops();
     loss_guard();
     loss_guard_hud_move();
     shader_pacing();
+    refused_changes();
     repeats();
     fresh_frames();
     fresh_frames_give_way();

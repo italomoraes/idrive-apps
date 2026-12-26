@@ -30,6 +30,11 @@
  *                          updater: not their tokens, credentials, sources,
  *                          config or backups.
  *
+ *   node logs_extra.js processes <dir>
+ *       processes.txt: the unit's load and memory, and every process with its
+ *       CPU over PROCESSES_MS, memory, app or service and command line, the
+ *       busiest first (processes.js)
+ *
  *   node logs_extra.js snapshot [dir]
  *       as root (waze-on-cluster-logs-fw.service before the logs service
  *       starts, or collect-logs.sh run by root): BMW's records under
@@ -128,6 +133,7 @@ var INCIDENTS = 2000;
 var SCRUB_MS = Number(process.env.WOC_SCRUB_MS) || 60000;
 var SCRUB_FILE_MAX = 8 * 1024 * 1024;
 var CODING = '/dev/shm/rawcodingdata';
+var PROCESSES_MS = Number(process.env.WOC_PROCESSES_MS) || 3000;
 var KOMBI = require('./coding.js').KOMBI_DIR;
 var CONTEXTS = 3;
 var CONTEXT_MAX = 4 * 1024 * 1024;
@@ -256,6 +262,13 @@ function report(dir) {
         ['inmem-aapd-result.json', fileText(r('/run/woc-preload/aapd.result'))],
         ['deploy.txt', deployText],
     ].concat(names.map(function (n) { return ['restart-record-' + n, fileText(path.join(records, n))]; })));
+}
+
+/* ---- processes ------------------------------------------------------------- */
+
+function processesFile(dir) {
+    require('./processes.js').table({ proc: r('/proc'), state: r('/var/opt/mgu-deploy/state.json'), ms: PROCESSES_MS },
+        function (text) { put(dir, 'processes.txt', text); });
 }
 
 /* ---- snapshot -------------------------------------------------------------- */
@@ -467,35 +480,41 @@ function snapshotInPlace() {
 
 /* ---- patchd ---------------------------------------------------------------- */
 
-/* patchd's answer to {"cmd":"logs"} on sock within ms, into file:
- * cb(null) once written. */
-function patchdLogs(sock, file, ms, cb) {
+function patchdAnswer(sock, cmd, ms, cb) {
     var buf = '', done = false, c = net.connect(sock);
     function finish(why, obj) {
         if (done) return;
         done = true;
         clearTimeout(timer);
         c.destroy();
-        var text = obj ? JSON.stringify(obj, null, 1) + '\n' : JSON.stringify({ error: why }) + '\n';
-        try { fs.writeFileSync(file, text, { mode: 0o640 }); } catch (e) { return cb(e); }
-        cb(null);
+        cb(why, obj);
     }
     var timer = setTimeout(function () { finish('patchd did not answer in ' + ms + ' ms'); }, ms);
     c.setEncoding('utf8');
-    c.on('connect', function () { c.write(JSON.stringify({ cmd: 'logs' }) + '\n'); });
+    c.on('connect', function () { c.write(JSON.stringify({ cmd: cmd }) + '\n'); });
     c.on('data', function (d) {
         buf += d;
-        if (buf.length > PATCHD_MAX) return finish('answer past ' + PATCHD_MAX + ' bytes');
+        if (buf.length > PATCHD_MAX) return finish((cmd === 'kombi-net' ? "patchd's " : '') + 'answer past ' + PATCHD_MAX + ' bytes');
         var i;
         while ((i = buf.indexOf('\n')) >= 0) {
             var msg = null;
             try { msg = JSON.parse(buf.slice(0, i)); } catch (e) { /* not a message */ }
             buf = buf.slice(i + 1);
-            if (msg && msg.ev === 'logs') return finish(null, msg);
+            if (msg && msg.ev === cmd && (cmd !== 'kombi-net' || typeof msg.text === 'string')) return finish(null, msg);
         }
     });
     c.on('error', function (e) { finish('patchd: ' + (e.code || e.message)); });
     c.on('close', function () { finish('patchd closed without an answer'); });
+}
+
+/* patchd's answer to {"cmd":"logs"} on sock within ms, into file:
+ * cb(null) once written. */
+function patchdLogs(sock, file, ms, cb) {
+    patchdAnswer(sock, 'logs', ms, function (why, obj) {
+        var text = obj ? JSON.stringify(obj, null, 1) + '\n' : JSON.stringify({ error: why }) + '\n';
+        try { fs.writeFileSync(file, text, { mode: 0o640 }); } catch (e) { return cb(e); }
+        cb(null);
+    });
 }
 
 /* kombi-net.txt into dir (kombiNet, above), then cb(): collected here as
@@ -506,30 +525,9 @@ function kombiNetFile(dir, sock, ms, cb) {
         cb();
     }
     if (process.getuid && process.getuid() === 0) return kombiNet(write);
-    var buf = '', done = false, c = net.connect(sock);
-    function finish(text) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        c.destroy();
-        write(text);
-    }
-    var timer = setTimeout(function () { finish('(patchd did not answer in ' + ms + ' ms)\n'); }, ms);
-    c.setEncoding('utf8');
-    c.on('connect', function () { c.write(JSON.stringify({ cmd: 'kombi-net' }) + '\n'); });
-    c.on('data', function (d) {
-        buf += d;
-        if (buf.length > PATCHD_MAX) return finish('(patchd\'s answer past ' + PATCHD_MAX + ' bytes)\n');
-        var i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-            var msg = null;
-            try { msg = JSON.parse(buf.slice(0, i)); } catch (e) { /* not a message */ }
-            buf = buf.slice(i + 1);
-            if (msg && msg.ev === 'kombi-net' && typeof msg.text === 'string') return finish(msg.text);
-        }
+    patchdAnswer(sock, 'kombi-net', ms, function (why, obj) {
+        write(obj ? obj.text : '(' + why + ')\n');
     });
-    c.on('error', function (e) { finish('(patchd: ' + (e.code || e.message) + ')\n'); });
-    c.on('close', function () { finish('(patchd closed without an answer)\n'); });
 }
 
 /* ---- incidents --------------------------------------------------------------- */
@@ -753,6 +751,7 @@ function scrubDir(from, to, budgetMs) {
 if (require.main === module) {
     var cmd = process.argv[2], dir = process.argv[3];
     if (cmd === 'report' && dir) report(dir);
+    else if (cmd === 'processes' && dir) processesFile(dir);
     else if (cmd === 'snapshot' && dir) snapshot(dir);
     else if (cmd === 'snapshot') snapshotInPlace();
     else if (cmd === 'kombi-net' && dir) kombiNetFile(dir, PATCHD_SOCK, KOMBI_MS, function () {});
@@ -760,7 +759,7 @@ if (require.main === module) {
     else if (cmd === 'incidents' && dir) fs.writeFileSync(path.join(dir, 'incidents.txt'), incidentsText(dir, Date.now()), { mode: 0o640 });
     else if (cmd === 'scrub' && dir && process.argv[4]) scrubDir(dir, process.argv[4], SCRUB_MS);
     else {
-        process.stderr.write('usage: logs_extra.js report <dir> | snapshot [dir] | kombi-net <dir> | patchd <dir> | incidents <dir> | scrub <from> <to>\n');
+        process.stderr.write('usage: logs_extra.js report <dir> | processes <dir> | snapshot [dir] | kombi-net <dir> | patchd <dir> | incidents <dir> | scrub <from> <to>\n');
         process.exit(2);
     }
 }

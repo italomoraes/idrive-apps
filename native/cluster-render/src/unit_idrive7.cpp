@@ -52,6 +52,17 @@ void renderer_events(RamsesConsole *console, SlotManager *slots)
 
 int start(const cld::Config &cfg, char **)
 {
+    /* The log writer started by service_config must inherit the signal mask. */
+    sigset_t sigs;
+    sigemptyset(&sigs);
+    sigaddset(&sigs, SIGINT);
+    sigaddset(&sigs, SIGTERM);
+    const int mask_error = pthread_sigmask(SIG_BLOCK, &sigs, nullptr);
+    if (mask_error) {
+        log_error("pthread_sigmask: %s", strerror(mask_error));
+        return 1;
+    }
+
     ServiceConfig sc;
     std::string err;
     if (!service_config(cfg, 7, &sc, &err)) {
@@ -59,11 +70,6 @@ int start(const cld::Config &cfg, char **)
         return 1;
     }
 
-    sigset_t sigs;
-    sigemptyset(&sigs);
-    sigaddset(&sigs, SIGINT);
-    sigaddset(&sigs, SIGTERM);
-    pthread_sigmask(SIG_BLOCK, &sigs, nullptr);
     const int sig_fd = signalfd(-1, &sigs, SFD_CLOEXEC);
     if (sig_fd < 0) {
         log_error("signalfd: %s", strerror(errno));
@@ -118,15 +124,8 @@ int start(const cld::Config &cfg, char **)
         if (framework.connect() != ramses::StatusOK)
             log_error("ramses: reconnect failed (participant %u)", user);
     };
-    Governor *gov = &service.compositor().governor();
-    SlotManager *slots = &service.slots();
-    port.on_link = [gov, slots](bool silent, int64_t now_ms) {
-        if (!silent)
-            return;
-        gov->evidence(Evidence::LinkStall, now_ms);
-        /* The KOMBI drops a silent client's content: nothing stays kept. */
-        slots->drop_kept("heartbeat replies stopped", now_ms);
-    };
+    service.heartbeat_reply_ms = [&link]() { return link.take_slowest_heartbeat_ms(); };
+    port.on_link = [&service](bool silent, int64_t now_ms) { service.heartbeat(silent, now_ms); };
     Dcsm2Link::Options lo;
     lo.app_name = cfg.str("vsomeip_app");
     lo.client_handle = cfg.has("dcsm_client_handle")

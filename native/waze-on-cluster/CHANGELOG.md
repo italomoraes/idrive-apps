@@ -2,39 +2,167 @@
 
 ## Unreleased
 
+## 0.21.3
+
+Clear stale directions when Android Auto restarts. Keep map layout registration consistent when saving a layout fails.
+
+## 0.21.2
+
+Maintenance update for video playback and map positioning. Your map size and position stay the same.
+
+## 0.21.1
+
+Android Auto's map shows on the cluster and the HUD again when the phone is
+connected over 2.4 GHz Wi-Fi. The phone takes a 1920x1080 cluster map over
+5 GHz only, and the car offered it nothing else since 0.18.0; it now offers
+1280x720 as well. On 2.4 GHz, map layouts larger than 1280x720 are not
+available. Restart the head unit once after the update.
+
+## 0.21.0
+
+Other tools and apps can read the map's pictures as Maps on cluster decodes
+them, so none has to decode the stream again. Nothing changes for those
+that don't.
+
+## 0.20.4
+
+On iDrive 8, the HUD map fills its area. On M cars a dark strip was left
+around it, and the map was smaller than its size setting.
+
+## 0.20.3
+
+On iDrive 8, the HUD map can fill the whole width of the HUD's map area.
+Its standard size stays 85%.
+
+## 0.20.2
+
+**Save logs** shows what uses the head unit's processor and memory:
+
+- `processes.txt` lists every app and process with its CPU and memory at
+  that moment.
+- The journal's 30-second lines name the app or service of the 12 busiest
+  processes, with their memory.
+
+## 0.20.1
+
+Uses less of the head unit's processor during wireless CarPlay and Android
+Auto: Maps on cluster reads the head unit's diagnostic log only while you
+run **Start capture**.
+
+## 0.20.0
+
+The turn card also shows on a map inside another app's cluster design,
+where that app gives it a place.
+
+## 0.19.1
+
+Maps on cluster reuses the checked Android Auto display settings when
+verifying a change. The supported densities and turn card options stay
+the same. CarPlay keeps the map view status intact when it stops sharing
+the same view after repeated disconnections.
+
+## 0.19.0
+
+Resize the turn card over the iDrive 7 map from 75% to 150%. Without
+directions, moving the size shows an example.
+
+## 0.18.7
+
+Maps on cluster checks Android Auto’s display configuration faster when
+preparing or removing the map.
+
+## 0.18.6
+
+Maps on cluster reads the diagnostic app IDs without starting up the
+capture service’s code. CarPlay and Android Auto share the same checks
+for firmware build IDs.
+
+## 0.18.5
+
+Maps on cluster checks CarPlay and Android Auto compatibility faster.
+
+## 0.18.4
+
+The turn card shows arrival times in iDrive's 12-hour or 24-hour format,
+even when you change the setting during navigation.
+
+## 0.18.3
+
+The boot check waits for an ongoing restore to finish if a stop arrives
+as soon as the restore starts.
+
+## 0.18.2
+
+On iDrive 8, the experimental HUD map follows the CarPlay cluster stream.
+Cars coded 9 or 10 keep BMW's built-in display. For coding 7, the tool
+checks the installed CarPlay build for a compatible display and variant
+table before offering the high display to the phone. The cluster still
+decides when to request it. Save logs includes the stream requests.
+
+## 0.18.1
+
+Maps on cluster can switch between the centred CarPlay map and the wider
+safe area for the map app's own turn card during a drive. Android Auto
+keeps its turn card settings.
+
+## 0.18.0
+
+Apps that host the map can declare map layouts of their own; the map is
+drawn for that shape from the next phone connection on, and the HUD keeps
+its look.
+
+The map on the cluster can follow the phone from one map layout to another
+within its stream, without restarting the picture.
+
+CarPlay can give the phone several cluster map layouts and switch between
+them without reconnecting.
+
+On Android Auto, the cluster map's layouts switch live too: the phone's
+cluster stream is 1920x1080 from the next head-unit start, with the map
+drawn exactly as before, and each layout a set of margins and insets in it
+that the phone takes without reconnecting. Builds where Cinemo's Android
+Auto library or aapd's listener is not found keep the 1280x720 stream. Save
+logs holds aapd's layout session and its last switch.
+
+## 0.17.2
+
+The Store shows on Maps on cluster's row when the CarPlay or Android Auto
+patch you have on is not working because of the tool itself, with the
+reason, and the line goes once the patch works again.
+
+## 0.17.1
+
+The CarPlay patch applies, and Maps on cluster can be removed: 0.17.0 left
+out a file the CarPlay patch needs.
+
+## 0.17.0
+
+The app's **Cluster map colours** (Auto, Light or Dark; Dark, the cluster as
+BMW ships it, by default) reach CarPlay's cluster map and apply at once.
+
+The app's **Same Apple Maps view on both screens** reaches CarPlay at the iPhone's
+next connection, and is turned off again when CarPlay keeps disconnecting
+with it.
+
 ## 0.16.10
 
-This fork's: the phone's turn card switches while the CarPlay session runs.
-Each session starts with the cluster's view areas for the map alone, the
-phone's full card and its compact one, the chosen one first; a new choice
-asks the phone for its area and has it take the cluster's UI down and put
-it up again with the card's URL, as carplay does when the cluster stops and
-requests its stream. The compact card leaves out the arrival time, which
-sat in the middle of the map. When the session cannot switch, the status
-says so (`turn_card_reconnect`), and the iPhone has to connect again.
-patchd keeps the request file there, "off" with no request, while carplay
-is armed. The library now needs libpthread.
+When the CarPlay map on the cluster loses its picture (`Stream lost`), the
+head unit asks the phone for a new one, so the map comes back by itself,
+usually within seconds, without reconnecting the phone.
 
 ## 0.16.9
 
-This fork's: the package carries `phone_card.js`, which 0.16.8 lacked, so
-patchd starts. 0.16.8 could not be installed: its patchd stopped at once
-("Cannot find module './phone_card.js'"), and the Store kept the version
-before. A test now checks that every script the package ships finds each
-local module it requires in the package.
+Save logs' wifi-power.txt also holds connman's errors when the car's P2P
+(wireless CarPlay and Android Auto) fails to start, and the Wi-Fi chip's
+failures: a hung or crashed chip, firmware that did not load, commands that
+timed out.
 
 ## 0.16.8
 
-This fork's: the turn card can be the phone's own. With Turn card set to
-"phone" or "phone-compact", none of ours is drawn, and from the next CarPlay
-session the phone draws its own turn card at the top of the cluster map, for
-any navigation app, Waze included: the full one (a safe area of 504x440 at
-286,0, the arrival time at its foot) or a compact one, one line high
-(400x328 at 338,0). While the choice stays, the tool holds a request on
-patchd's socket ({"cmd":"phone-card"}), and the patch's library, as each
-phone session starts, gives the cluster that safe area and asks the phone
-for its card instead of the map alone. The request goes with the choice or
-the tool; carplay is never restarted for it, and the plan does not change.
+Save logs adds wifi-power.txt: connman's lines about powering the car's
+Wi-Fi and P2P on and off, and the Internet uplink's about taking and giving
+back the car's Wi-Fi, over the current boot. They show when the car switched
+its own Wi-Fi off just after starting it, which stops wireless CarPlay.
 
 ## 0.16.7
 

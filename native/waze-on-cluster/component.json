@@ -1,7 +1,7 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "0.16.10",
+  "version": "0.21.3",
   "license": "GPL-3.0-or-later",
   "title": "Maps on cluster",
   "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
@@ -11,7 +11,8 @@
   },
   "uninstallable": true,
   "mguHmi": [
-    "ID7"
+    "ID7",
+    "ID8"
   ],
   "activate": [
     "node",
@@ -64,8 +65,28 @@
       "mode": "0644"
     },
     {
+      "path": "elf.js",
+      "from": "patch/elf.js",
+      "mode": "0644"
+    },
+    {
       "path": "carplay_locate.js",
       "from": "patch/carplay_locate.js",
+      "mode": "0644"
+    },
+    {
+      "path": "cinemo_view_locate.js",
+      "from": "patch/cinemo_view_locate.js",
+      "mode": "0644"
+    },
+    {
+      "path": "cinemo_layouts_locate.js",
+      "from": "patch/cinemo_layouts_locate.js",
+      "mode": "0644"
+    },
+    {
+      "path": "cinemo_aa_layouts_locate.js",
+      "from": "patch/cinemo_aa_layouts_locate.js",
       "mode": "0644"
     },
     {
@@ -144,11 +165,6 @@
       "mode": "0644"
     },
     {
-      "path": "phone_card.js",
-      "from": "patch/phone_card.js",
-      "mode": "0644"
-    },
-    {
       "path": "head_unit.js",
       "from": "patch/head_unit.js",
       "mode": "0644"
@@ -169,6 +185,11 @@
       "mode": "0755"
     },
     {
+      "path": "dlt_policy.js",
+      "from": "patch/dlt_policy.js",
+      "mode": "0644"
+    },
+    {
       "path": "dlt_capture.js",
       "from": "patch/dlt_capture.js",
       "mode": "0644"
@@ -176,6 +197,11 @@
     {
       "path": "journal_keep.js",
       "from": "patch/journal_keep.js",
+      "mode": "0644"
+    },
+    {
+      "path": "processes.js",
+      "from": "patch/processes.js",
       "mode": "0644"
     },
     {
@@ -209,6 +235,26 @@
       "mode": "0644"
     },
     {
+      "path": "layouts.js",
+      "from": "patch/layouts.js",
+      "mode": "0644"
+    },
+    {
+      "path": "layout_claims.js",
+      "from": "patch/layout_claims.js",
+      "mode": "0644"
+    },
+    {
+      "path": "cluster_map_layouts.js",
+      "from": "js/cluster_map_layouts.js",
+      "mode": "0644"
+    },
+    {
+      "path": "cluster_map_pictures.js",
+      "from": "js/cluster_map_pictures.js",
+      "mode": "0644"
+    },
+    {
       "path": "collect-logs.sh",
       "from": "tools/collect-logs.sh",
       "mode": "0755"
@@ -226,6 +272,11 @@
     {
       "path": "LICENSE-OFL-1.1.txt",
       "from": "LICENSES/OFL-1.1.txt",
+      "mode": "0644"
+    },
+    {
+      "path": "LICENSE-MPL-2.0.txt",
+      "from": "LICENSES/MPL-2.0.txt",
       "mode": "0644"
     },
     {

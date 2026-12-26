@@ -82,11 +82,13 @@ public:
     void set_guide_hold(bool hold);
     /* The turn card over the cluster's map (turn_card.h): the manoeuvre it
      * shows (kind None: none) and where (top: at the top of the map; else
-     * below the phone's position arrow), or no card at all while !on. Kept
-     * for a cluster feed made later. */
+     * below the phone's position arrow), or no card at all while !on. A
+     * host with a place for it at the top only gets the top one. Kept for a
+     * cluster feed made later. */
     void set_turn_card(bool on, bool top);
+    /* The card's size, 75-150 (%), around its top or bottom edge. */
+    void set_turn_card_size(unsigned pct);
     void set_maneuver(const Maneuver &m);
-    const Maneuver &maneuver() const { return maneuver_; }
 
     /* For poll(): each feed's renderer socket and scale-worker wakeup fd, appended. */
     size_t poll_fds(std::vector<pollfd> *fds) const;
@@ -101,8 +103,15 @@ public:
      * (-1: none). */
     int64_t wake_in_ms(int64_t now_ms) const;
 
+    /* The size of the frames from now on, and the part of them the HUD
+     * shows, to each feed (MapFeed::set_frame_size: a layout's, or the
+     * texture's), and to a feed made later. */
+    void set_frame_size(uint32_t w, uint32_t h, const HudPart &hud = HudPart());
     void offer(std::vector<uint8_t> *atlas, uint64_t id, int64_t now_ms);
     void repeat(uint64_t id, int64_t now_ms);
+    /* A copy of the newest whole picture, its size and id; false while no
+     * feed has one. */
+    bool latest(std::vector<uint8_t> *out, uint32_t *w, uint32_t *h, uint64_t *id) const;
     /* hosted_vpp_scale: the part the cluster's feed asks the decoder for
      * (MapFeed::part), while the HUD is off (its feed scales the whole
      * frame); and a frame that is a part, to the cluster's feed only. */
@@ -121,6 +130,10 @@ public:
     unsigned fps_cap() const { return cluster_ ? cluster_->fps_cap() : 0; }
     std::string fps_cap_app() const { return cluster_ ? cluster_->fps_cap_app() : std::string(); }
 
+    /* The layout the cluster map's host wants (MapFeed::host_layout); empty
+     * with none, the map not hosted or hidden there, or no cluster feed (the
+     * HUD alone). */
+    std::string host_layout() const { return cluster_ ? cluster_->host_layout() : std::string(); }
     /* The cluster's feed while there is one, else null. */
     MapFeed *cluster() { return cluster_.get(); }
     /* A map on the cluster for the turn card to go over: the cluster's feed,
@@ -136,6 +149,10 @@ private:
     void feed_hud(int64_t now_ms);
     /* The card the settings and the manoeuvre make, to the cluster's feed. */
     void send_card();
+    /* The card is the one for the bottom, and made again as a host coming or
+     * going changes that. */
+    bool compact_card() const;
+    void follow_card();
 
     FeedConfig base_;
     unsigned hud_fps_;
@@ -144,9 +161,13 @@ private:
     std::unique_ptr<MapFeed> cluster_, hud_;
     std::vector<uint8_t> copy_;   /* a picture on its way from one feed to the other */
     uint64_t id_ = 0;   /* the newest frame's */
+    uint32_t frame_w_, frame_h_;   /* the frames' size (set_frame_size) */
+    HudPart hud_part_;             /* and the HUD's part of them */
     bool live_ = false, frozen_ = false;
     Picture picture_ = Picture::None;
     bool card_on_ = false, card_top_ = false;
+    bool card_compact_ = false;   /* compact_card() at the last send_card() */
+    unsigned card_size_pct_ = 100;
     Maneuver maneuver_;
     std::vector<uint8_t> card_;
 };

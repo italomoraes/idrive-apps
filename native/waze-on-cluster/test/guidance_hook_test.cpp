@@ -10,8 +10,7 @@
  * updateEventsOnRoute as the route box's events, setGuidanceState inactive
  * emptying them; which source the card follows for each guidingProvider,
  * and none once a source's process is gone; malformed input read without a
- * fault. This fork's phone turn card reports: decoded, refused when cut,
- * padded or out of range, and whether the phone must connect again. */
+ * fault. */
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -19,17 +18,10 @@
 
 #include "event_payload.h"
 #include "guidance_hook.h"
+#include "check.h"
 
 using namespace woc;
 using namespace woc_test;
-
-static int failures;
-
-static void ok(const char *name, bool cond)
-{
-    std::printf("%-4s %s\n", cond ? "ok" : "FAIL", name);
-    if (!cond) failures++;
-}
 
 namespace {
 
@@ -102,9 +94,9 @@ Maneuver::Kind kind_of(uint8_t type, uint8_t side = 0, int exit_angle = 0x7FFF, 
     return x.kind;
 }
 
-bool feed(PhoneGuidance *g, const Dgram &d, int pid = 100, int64_t now = 0)
+bool feed(PhoneGuidance *g, const Dgram &d, int pid = 100)
 {
-    return g->on_datagram(d.b.data(), d.b.size(), pid, now);
+    return g->on_datagram(d.b.data(), d.b.size(), pid);
 }
 
 }  // namespace
@@ -235,70 +227,39 @@ int main()
         const std::vector<uint8_t> list = event_list({turn("200", 4, "Rua Um", 5), roundabout("1,2", 1, "Rotunda", 270, 3),
                                                       fork("3", 1, "A2", 1), turn("600", 4, "Rua Quatro", 3),
                                                       turn("2", 1, "Rua Cinco", 6), destination("4", 1, "Destino", 3)});
-        ok("Android Auto's addEventsOnRoute", feed(&g, someip(11, list), 200, 10));
+        ok("Android Auto's addEventsOnRoute", feed(&g, someip(11, list), 200));
         const std::vector<Maneuver> &l = g.list(PhoneGuidance::AndroidAuto);
         ok("its six events, each with its distance and road",
            l.size() == 6 && l[0].kind == Maneuver::Right && l[0].distance == "200 m" && l[0].road == "Rua Um" &&
                l[1].kind == Maneuver::Roundabout && l[1].exit_deg == -90 && l[1].distance == "1,2 km" &&
                l[2].kind == Maneuver::KeepLeft && l[3].kind == Maneuver::SlightLeft && l[5].kind == Maneuver::ArriveRight);
         ok("followed for Android Auto, not for CarPlay", g.pick(2) == PhoneGuidance::AndroidAuto && g.pick(1) == -1);
-        feed(&g, someip(13, event_list({turn("150", 4, "Rua Um", 5)})), 200, 20);
+        feed(&g, someip(13, event_list({turn("150", 4, "Rua Um", 5)})), 200);
         ok("updateEventsOnRoute replaces the list", g.list(PhoneGuidance::AndroidAuto).size() == 1 &&
                                                         g.list(PhoneGuidance::AndroidAuto)[0].distance == "150 m");
-        feed(&g, update(1, "300", 2, {}), 100, 30);
+        feed(&g, update(1, "300", 2, {}), 100);
         ok("both reporting: each followed only for its own provider",
            g.pick(1) == PhoneGuidance::CarPlay && g.pick(2) == PhoneGuidance::AndroidAuto && g.pick(-1) == -1);
+        Payload active;
+        active.u32(1).u32(2);
+        feed(&g, someip(9, active.b), 200);
+        ok("active from the same sender keeps the turn", g.pick(2) == PhoneGuidance::AndroidAuto && l.size() == 1);
+        feed(&g, someip(9, active.b), 201);
+        ok("a new Android Auto sender waits for its own events",
+           g.pid(PhoneGuidance::AndroidAuto) == 201 && g.pick(2) == -1 && l.empty() && g.pick(1) == PhoneGuidance::CarPlay);
+        feed(&g, someip(11, list), 200);
+        ok("a new sender can start with events", g.pick(2) == PhoneGuidance::AndroidAuto && l.size() == 6);
         Payload state;
         state.u32(0).u32(2);
-        feed(&g, someip(9, state.b), 200, 40);
+        feed(&g, someip(9, state.b), 200);
         ok("setGuidanceState inactive: no manoeuvres, not active",
            g.list(PhoneGuidance::AndroidAuto).empty() && !g.active(PhoneGuidance::AndroidAuto) && g.pick(2) == -1);
         std::vector<uint8_t> cut = list;
         cut.resize(cut.size() / 2);
-        feed(&g, someip(11, cut), 200, 50);
+        feed(&g, someip(11, cut), 200);
         ok("a list cut short: ignored", g.list(PhoneGuidance::AndroidAuto).empty() && !g.active(PhoneGuidance::AndroidAuto));
-        ok("a payload of garbage: no fault", feed(&g, someip(13, std::vector<uint8_t>(64, 0xFF)), 200, 60));
-        ok("another method: nothing changes", feed(&g, someip(12, {0, 0, 0, 1}), 200, 70) && !g.active(PhoneGuidance::AndroidAuto));
-    }
-
-    {
-        /* this fork's phone turn card: carplay's hook says which card the
-         * session has and which is asked for */
-        int card = -1, asked = -1, kind = 0;
-        CarPlayUpdate u;
-        CarPlayManeuver m;
-        SomeipCall c;
-        Dgram kept(kHookPhoneCard), same(kHookPhoneCard), cut(kHookPhoneCard), pad(kHookPhoneCard), big(kHookPhoneCard);
-        Dgram other(kHookCarPlayUpdate);
-        kept.u8(1).u8(2);
-        same.u8(2).u8(2);
-        cut.u8(1);
-        pad.u8(1).u8(1).u8(0);
-        big.u8(3).u8(1);
-        other.u8(1).u8(1);
-        ok("a phone card report decoded: the session's card, the one asked for",
-           decode_phone_card(kept.b.data(), kept.b.size(), &card, &asked) && card == 1 && asked == 2);
-        card = asked = -1;
-        ok("one cut, padded, with a card past 2 or of another kind: refused, nothing set",
-           !decode_phone_card(cut.b.data(), cut.b.size(), &card, &asked) &&
-               !decode_phone_card(pad.b.data(), pad.b.size(), &card, &asked) &&
-               !decode_phone_card(big.b.data(), big.b.size(), &card, &asked) &&
-               !decode_phone_card(other.b.data(), other.b.size(), &card, &asked) && card == -1 && asked == -1);
-        ok("the guidance does not take a report", !decode_hook(kept.b.data(), kept.b.size(), &kind, &u, &m, &c) && kind == 0);
-        PhoneCardReport r;
-        bool changed = false;
-        ok("no report yet: nothing to connect again for", !r.reconnect() && r.pid() == 0);
-        ok("the card asked for: nothing to connect again for",
-           r.on_datagram(same.b.data(), same.b.size(), 77, &changed) && changed && !r.reconnect() && r.pid() == 77 &&
-               r.card() == 2 && r.asked() == 2);
-        ok("the same report again: no change", r.on_datagram(same.b.data(), same.b.size(), 77, &changed) && !changed);
-        ok("another card kept: the phone must connect again",
-           r.on_datagram(kept.b.data(), kept.b.size(), 77, &changed) && changed && r.reconnect());
-        ok("a guidance datagram is no report, the last one stands",
-           !r.on_datagram(other.b.data(), other.b.size(), 77, &changed) && r.reconnect());
-        ok("another carplay's report: a change", r.on_datagram(kept.b.data(), kept.b.size(), 78, &changed) && changed);
-        r.gone();
-        ok("its process gone: nothing to connect again for", !r.reconnect() && r.pid() == 0);
+        ok("a payload of garbage: no fault", feed(&g, someip(13, std::vector<uint8_t>(64, 0xFF)), 200));
+        ok("another method: nothing changes", feed(&g, someip(12, {0, 0, 0, 1}), 200) && !g.active(PhoneGuidance::AndroidAuto));
     }
 
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);

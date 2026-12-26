@@ -20,6 +20,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <string>
@@ -30,16 +31,9 @@
 #include "card_pack.h"
 #include "turn_card.h"
 #include "turn_card_setting.h"
+#include "check.h"
 
 using namespace woc;
-
-static int failures;
-
-static void ok(const char *name, bool cond)
-{
-    std::printf("%-4s %s\n", cond ? "ok" : "FAIL", name);
-    if (!cond) failures++;
-}
 
 static const uint8_t *at(const std::vector<uint8_t> &c, unsigned x, unsigned y)
 {
@@ -101,14 +95,6 @@ static std::vector<uint32_t> points(const std::vector<CardRun> &runs)
     return out;
 }
 
-static bool none_mapped()
-{
-    for (int p = 0; p < (int)CardPack::Count; p++)
-        if (card_pack_mapped((CardPack)p))
-            return false;
-    return true;
-}
-
 static bool only_mapped(std::initializer_list<CardPack> packs)
 {
     for (int p = 0; p < (int)CardPack::Count; p++) {
@@ -124,7 +110,11 @@ static bool only_mapped(std::initializer_list<CardPack> packs)
 static std::string scratch_dir()
 {
     char d[] = "/tmp/woc-card-packs-XXXXXX";
-    return mkdtemp(d) ? d : "";
+    if (!mkdtemp(d)) {
+        std::perror("mkdtemp");
+        std::exit(1);
+    }
+    return d;
 }
 
 static void write_file(const std::string &path, const std::string &data)
@@ -153,9 +143,9 @@ static void scripts_test()
     m.road = u8"Av. São José – Αθήνα / Москва «1»";
     render_turn_card(m, &card);
     render_turn_card(m, &card, true);
-    ok("packs: none mapped for Latin, Greek and Cyrillic road names", none_mapped());
+    ok("packs: none mapped for Latin, Greek and Cyrillic road names", only_mapped({}));
     card_line(dist, u8"테헤란로", 999, nullptr);
-    ok("packs: none for the distance's font", none_mapped());
+    ok("packs: none for the distance's font", only_mapped({}));
     m.road = u8"테헤란로 123";
     render_turn_card(m, &card);
     ok("packs: a Korean road name maps the Korean one alone", only_mapped({CardPack::Ko}));
@@ -303,10 +293,10 @@ static void scripts_test()
         card_pack_dir(dir);
         ok("packs: missing, a Korean road name as ?",
            points(card_line(road, u8"테헤란로", 999, nullptr)) == std::vector<uint32_t>({'?', '?', '?', '?'}) &&
-               none_mapped());
+               only_mapped({}));
         write_file(dir + "/card-ko.font", read_file(std::string(WOC_FONTS) + "/card-ko.font"));
         ok("packs: tried once, not again while the program runs",
-           points(card_line(road, u8"테", 999, nullptr)) == std::vector<uint32_t>({'?'}) && none_mapped());
+           points(card_line(road, u8"테", 999, nullptr)) == std::vector<uint32_t>({'?'}) && only_mapped({}));
         card_pack_dir(dir);
         ok("packs: there at the next start, used", points(card_line(road, u8"테", 999, nullptr)) ==
                                                          std::vector<uint32_t>({0xD14C}));
@@ -516,6 +506,18 @@ int main()
         ok("compact: no room for the road with the time left: the time alone at the end",
            low_long == low_long_time && white(low_long, end - tw, 4, end, 27) > 30 &&
                divider(low_long, end - tw - 10, 7, end - tw - 9, 28) >= 15);
+
+        a.remaining = "21 min";
+        for (bool compact : {false, true}) {
+            std::vector<uint8_t> am, pm;
+            a.arrival = "12:59 AM";
+            render_turn_card(a, &am, compact);
+            a.arrival = "12:59 PM";
+            render_turn_card(a, &pm, compact);
+            ok(compact ? "compact: AM and PM fit after two digits" : "arrival: AM and PM fit after two digits",
+               am != pm && white(am, end - 26, 12, end - 16, 27) > 10 &&
+                   white(am, end - 16, 12, end, 27) > 25 && white(pm, end - 16, 12, end, 27) > 25);
+        }
     }
 
     /* the compact card below the arrow: one line */
@@ -542,6 +544,27 @@ int main()
         clear = clear && b == 0;
     ok("compact: no manoeuvre, no card", clear);
 
+    {
+        Maneuver m;
+        m.kind = Maneuver::Right;
+        m.distance = "300 m";
+        m.road = "North Circular Road / Great Cambridge Road";
+        m.arrival = "12:59 PM";
+        m.remaining = "1 h 05";
+        for (bool compact : {false, true}) {
+            std::vector<uint8_t> original, px;
+            render_turn_card(m, &original, compact);
+            bool fits = true, same = true;
+            for (unsigned pct = 75; pct <= 150; pct += 5) {
+                const unsigned w = render_turn_card(m, &px, compact, pct);
+                fits = fits && w * pct <= 450 * 100 && px.size() == (size_t)w * (compact ? 34 : 56) * 4;
+                same = same && (pct > 125 || (w == 360 && px == original));
+            }
+            ok(compact ? "size: compact, 450 px wide at most on the map" : "size: 450 px wide at most on the map", fits);
+            ok(compact ? "size: compact, the 100% card up to 125%" : "size: the 100% card up to 125%", same);
+        }
+    }
+
     /* the app's example over the navigation's, and its end (card_choice.h) */
     {
         CardChoice ch;
@@ -565,23 +588,100 @@ int main()
         g.distance = "100 m";
         ch.set_guided(g);
         ok("choice: the navigation's next one", ch.shown().distance == "100 m");
+        ch.set_example(ex, 80000, true);
+        ok("choice: automatic preview never replaces real guidance", ch.shown() == g && !ch.example());
+        ch.set_guided(Maneuver());
+        ch.set_example(ex, 81000, true);
+        ch.set_example(ex, 82000, true);
+        ok("choice: automatic preview refreshes while idle", ch.shown() == ex && !ch.expire(81000 + CardChoice::kExampleMs));
+        ch.set_guided(g);
+        ok("choice: navigation starting ends an automatic preview immediately", ch.shown() == g && !ch.example());
+        ch.set_guided(Maneuver());
+        ok("choice: a cancelled automatic preview never comes back", ch.shown().kind == Maneuver::None);
+        ch.set_guiding(true);
+        ch.set_example(ex, 83000, true);
+        ok("choice: no automatic preview while the navigation guides between manoeuvres", !ch.example());
+        ch.set_guiding(false);
+        ch.set_example(ex, 83500, true);
+        ok("choice: the navigation starting to guide ends an automatic preview", ch.set_guiding(true) && !ch.example());
+        ch.set_guided(g);
+        ch.set_example(ex, 84000);
+        ch.set_guided(g);
+        ok("choice: the explicit example button still overrides guidance", !ch.set_guiding(true) && ch.shown() == ex);
     }
-
     const std::string path = "/tmp/woc-turn-card-test-" + std::to_string(getpid()) + ".conf";
     unlink(path.c_str());
+    unlink((path + ".size").c_str());
+    {
+        TurnCardSetting s("top", path);
+        ok("size: default 100 percent", s.size_pct() == 100);
+        ok("size: rejects invalid values", !s.set_size("74", 1000) && !s.set_size("155", 1000) && !s.set_size("101", 1000) &&
+           !s.set_size("100x", 1000) && !s.set_size("-75", 1000) && s.size_pct() == 100);
+        ok("size: accepts both ends", s.set_size("75", 1000) && s.size_pct() == 75 && s.set_size("150", 1400));
+        s.tick(1500);
+        ok("size: another step postpones persistence", TurnCardSetting("top", path).size_pct() == 100);
+        s.tick(1899);
+        ok("size: no write before the final idle deadline", access((path + ".size").c_str(), F_OK) != 0);
+        s.tick(1900);
+        TurnCardSetting restored("top", path);
+        ok("size: survives restart without changing projection defaults", restored.size_pct() == 150 &&
+           restored.mode() == TurnCardSetting::Top && restored.set_projection(true, false) && restored.mode() == TurnCardSetting::Off);
+        ok("size: mode changes preserve it", s.set("bottom") && TurnCardSetting("top", path).size_pct() == 150);
+        unlink(path.c_str());
+        std::ofstream(path + ".size") << "999\n";
+        ok("size: corrupt saved value uses 100 percent", TurnCardSetting("top", path).size_pct() == 100);
+        unlink((path + ".size").c_str());
+    }
     ok("no saved choice: the configuration's top, as shipped", TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
+    {
+        TurnCardSetting s("top", path);
+        s.set_size("150", 1000);
+        s.set_size("100", 1100);
+        s.tick(2000);
+        ok("size: returning to the saved value avoids a write", access((path + ".size").c_str(), F_OK) != 0);
+        s.set_size("125", 2100);
+    }
+    ok("size: orderly shutdown flushes the last pending choice", TurnCardSetting("top", path).size_pct() == 125);
+    unlink((path + ".size").c_str());
     ok("no saved choice: the configuration's off", TurnCardSetting("off", path).mode() == TurnCardSetting::Off);
     {
         TurnCardSetting s("top", path);
-        ok("no saved choice, Android Auto's map (its own turn card): off", s.set_android_auto(true) && s.mode() == TurnCardSetting::Off &&
+        ok("no saved choice, Android Auto's map (its own turn card): off", s.set_projection(true, false) && s.mode() == TurnCardSetting::Off &&
                                                                          std::string(s.name()) == "off");
-        ok("no saved choice, CarPlay's map again: the configuration's top", s.set_android_auto(false) && s.mode() == TurnCardSetting::Top);
-        ok("no change of map: nothing changes", !s.set_android_auto(false));
+        ok("no saved choice, CarPlay's map again: the configuration's top", s.set_projection(false, false) && s.mode() == TurnCardSetting::Top);
+        ok("no change of map: nothing changes", !s.set_projection(false, false));
     }
     ok("the configuration's bottom and top",
        TurnCardSetting("bottom", path).mode() == TurnCardSetting::Bottom &&
            TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
     ok("the configuration's other values: off", TurnCardSetting("1", path).mode() == TurnCardSetting::Off);
+    {
+        TurnCardSetting s("top", path);
+        ok("no layout: no phone option or saved change", !s.offers_phone() && !s.set("phone") && !s.phone());
+        s.set_projection(false, true);
+        ok("phone on CarPlay: no overlay", s.offers_phone() && s.set("phone") && s.phone() && std::string(s.name()) == "off");
+    }
+    {
+        TurnCardSetting s("top", path);
+        ok("after a restart: use the configured position until the layout is declared",
+           s.mode() == TurnCardSetting::Top && s.set_projection(false, true) && s.phone() && s.mode() == TurnCardSetting::Off);
+        s.set_projection(true, true);
+        ok("Android Auto keeps its default even with a CarPlay layout", !s.offers_phone() && !s.set("phone") && s.mode() == TurnCardSetting::Off);
+        ok("a position on Android Auto", s.set("bottom") && s.mode() == TurnCardSetting::Bottom);
+    }
+    {
+        TurnCardSetting s("top", path);
+        ok("the position on Android Auto survives", !s.set_projection(true, true) && s.mode() == TurnCardSetting::Bottom);
+        ok("CarPlay still uses the phone", s.set_projection(false, true) && s.phone());
+        ok("if the layout goes away the overlay works", s.set_projection(false, false) && !s.phone() && s.mode() == TurnCardSetting::Bottom);
+        ok("select Off while on CarPlay", s.set_projection(false, true) && s.phone() && s.set("off") && !s.phone());
+    }
+    {
+        TurnCardSetting s("top", path);
+        s.set_projection(false, true);
+        ok("Off is distinct from the phone after a restart", !s.phone() && s.mode() == TurnCardSetting::Off);
+        ok("select a position on CarPlay", s.set("phone") && s.set("top") && !s.phone() && s.mode() == TurnCardSetting::Top);
+    }
     {
         TurnCardSetting s("off", path);
         ok("the app's bottom", s.set("bottom") && s.mode() == TurnCardSetting::Bottom &&
@@ -593,31 +693,13 @@ int main()
        TurnCardSetting("off", path).mode() == TurnCardSetting::Bottom);
     {
         TurnCardSetting s("top", path);
-        ok("a saved choice over Android Auto's map too", !s.set_android_auto(true) && s.mode() == TurnCardSetting::Bottom);
+        ok("a saved choice over Android Auto's map too", !s.set_projection(true, false) && s.mode() == TurnCardSetting::Bottom);
     }
     {
         TurnCardSetting s("bottom", path);
         ok("the app's off", s.set("off") && s.mode() == TurnCardSetting::Off);
     }
     ok("after a restart: off, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
-    {
-        /* this fork's phone card */
-        TurnCardSetting s("top", path);
-        ok("the app's phone: none of ours, the phone's card asked for",
-           s.set("phone") && s.mode() == TurnCardSetting::Phone && !s.ours() && std::string(s.phone()) == "phone" &&
-               std::string(s.name()) == "phone");
-        ok("the app's phone-compact: the compact one", s.set("phone-compact") && s.mode() == TurnCardSetting::PhoneCompact &&
-                                                         !s.ours() && std::string(s.phone()) == "compact" &&
-                                                         std::string(s.name()) == "phone-compact");
-        ok("a saved phone card stays over Android Auto's map", !s.set_android_auto(true) && std::string(s.phone()) == "compact");
-    }
-    ok("after a restart: still phone-compact", std::string(TurnCardSetting("top", path).name()) == "phone-compact");
-    {
-        TurnCardSetting s("off", path);
-        ok("bottom and top are ours, with no phone card", s.set("bottom") && s.ours() && !s.phone() && s.set("top") && s.ours() &&
-                                                            !s.phone());
-        ok("off: neither", s.set("off") && !s.ours() && !s.phone());
-    }
     std::ofstream(path) << "turn_card = sideways\n";
     ok("a saved value that is none of them: off", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
     std::ofstream(path) << "garbage\n";

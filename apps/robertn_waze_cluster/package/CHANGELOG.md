@@ -2,32 +2,71 @@
 
 ## Unreleased
 
-## 0.7.5
+## 0.11.5
 
-This fork's, from pull request #303: the page looks like the car's own
-settings pages: a narrow list with, on its right, a picture and a few lines
-saying what the row the controller stops on does. Show on opens its choices
-in place, each with its own explanation, and shows the one in use under its
-name. A row's name too long for the list takes a second line instead of
-being cut off, a line sets each section apart, and the HUD's section is
-called Head-up display. The Logs page is laid out the same way, the QR code
-of the download address on its right. With Turn card on **The phone's** or
-**The phone's, compact**, the explanation and the picture are that choice's.
+Keep the map destination in sync with quick selections. Refresh driver settings and restart status when you return to the page.
 
-## 0.7.4
+## 0.11.4
 
-This fork's: while the iPhone's CarPlay session keeps another of the
-phone's turn cards than the one chosen, a line under the turn card says to
-connect the iPhone again; it goes once the session has the one chosen.
-Needs the waze-on-cluster released with it.
+Maintenance update for the map controls. Your driver profiles and map settings stay as you set them.
 
-## 0.7.3
+## 0.11.3
 
-This fork's: Turn card adds **The phone's** and **The phone's, compact**
-after At the top. They draw none of ours: from the phone's next CarPlay
-connection the phone draws its own turn card at the top of the cluster map,
-for any navigation app, Waze included. Show an example stays for our card.
-Needs waze-on-cluster with the phone's card (this fork's).
+On iDrive 8, the two checkboxes that do not work there are gone: **Hide
+BMW's turn box** and **Keep HUD map over BMW's pop-ups**. The move buttons
+are greyed when the HUD map has no room to move that way.
+
+## 0.11.2
+
+On iDrive 8, the page is in the head unit's display language.
+
+## 0.11.1
+
+On iDrive 8, the HUD map can be made bigger: **Size** goes from 45% to 100%.
+Update both parts of Maps on cluster to use it.
+
+## 0.11.0
+
+Resize the turn card over the iDrive 7 map from 75% to 150%. Without
+directions, moving the size shows an example.
+
+## 0.10.1
+
+On iDrive 8, choose Cluster or Cluster and HUD for CarPlay. Size and
+position apply to the experimental HUD map. BMW controls the cluster.
+
+## 0.10.0
+
+Highlight a setting to see an illustration and a short explanation beside it.
+**Show on**, **Turn card** and **Cluster map colours** open in place so you
+can preview each choice before applying it.
+
+## 0.9.1
+
+On supported CarPlay setups, choose **Turn card → From map app (CarPlay)**
+to give your iPhone more room and let the map app show its own directions.
+
+## 0.9.0
+
+While a map layout an app installed waits for your phone to connect again,
+the General section shows **Map layouts: Applies at next phone connection**.
+
+## 0.8.0
+
+**Turn card** is a drop-down of **Off**, **Below the arrow** and **At the
+top**.
+
+Android Auto's **Zoom** is a slider: to the left shows more map, to the
+right bigger text.
+
+CarPlay has **Cluster map colours**, a drop-down: **Dark** (the default)
+keeps the cluster map dark, as BMW has it, **Light** keeps it light, and
+**Auto** follows the car's day and night. Needs the waze-on-cluster released with it; with an older one the
+row is greyed.
+
+CarPlay has **Same Apple Maps view on both screens**, taken at the iPhone's
+next connection. If CarPlay keeps disconnecting with it, it turns itself off
+and the row under it says so.
 
 ## 0.7.2
 
