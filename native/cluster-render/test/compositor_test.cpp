@@ -55,6 +55,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -517,6 +518,49 @@ static void map_stream()
     }
 }
 
+/* A pan passes a stretch with fewer streets. A smaller area keeps moving
+ * for longer than the refinement delay, then the whole street grid moves
+ * again. The blocks use RGB565, so switching formats during the pan
+ * changes even the colour of the stationary strip. */
+static void map_pan()
+{
+    Rig r(5500 * 1024);
+    VideoParams vp;
+    vp.map_updates = true;
+    std::string err;
+    auto id = r.comp->add_video(1, r.map, params(Klass::Content, R(0, 0, W, H)), vp, r.now, &err);
+    auto *v = static_cast<VideoLayer *>(r.comp->layer(1, id));
+    std::vector<uint8_t> a(W * AH, 128);
+    auto show = [&] {
+        v->offer(a.data(), r.now);
+        r.step(34);
+        auto *g = r.g("map");
+        const VideoView view = video_view(g);
+        return view.block_quad && g->shown.quads.at(view.block_quad).visible;
+    };
+    bool packed = false, stable = true;
+    for (int i = 0; i < 36; ++i) {
+        const uint32_t first_row = i >= 12 && i < 24 ? 320 : 96;
+        if (i % 7 == 6)
+            a[0] ^= 64;   /* a marker alone for one frame during the pan */
+        else
+            std::fill(a.begin() + W * first_row, a.begin() + W * H, 40 + 16 * (i % 12));
+        const bool blocks = show();
+        if (packed && !blocks)
+            stable = false;
+        packed = blocks;
+    }
+    ok("a moving map stays packed through budget refills and keeps updating",
+       packed && stable && v->write_stats().frames == 36);
+    for (int i = 0; i < 10; ++i) {
+        a[0] ^= 64;
+        packed = show();
+    }
+    const VideoView view = video_view(r.g("map"));
+    ok("a small animation lets the latest exact map return after a pan",
+       !packed && view.atlas && view.atlas->px == a);
+}
+
 static void packed_motion()
 {
     Rig r(1000 * 1024);   /* 1000 KB/s: a whole atlas (783,360 B) is 0.77 s of budget */
@@ -611,10 +655,14 @@ static void always_packed()
     VideoView v = g ? video_view(g) : VideoView();
     std::vector<uint8_t> expect(crk::block_bytes(W, H));
     crk::pack_blocks(rounded(a).data(), W, H, expect.data(), 1);
-    ok("always_packed: the first frame packed whole: packed quad shown, atlas hidden, the bank its packing",
-       g && g->flushes == 1 && g->flushed_bytes == crk::block_bytes(W, H) && v.block_quad &&
-           g->shown.quads[v.block_quad].visible && !g->shown.quads[v.atlas_quad].visible &&
-           g->shown.buffers[g->shown.quads[v.block_quad].textures["u_image"]].px == expect);
+    auto shows_packing = [&]() {
+        if (!v.block_quad || v.atlas_quad)
+            return false;
+        const FakeQuad &quad = g->shown.quads.at(v.block_quad);
+        return quad.visible && g->shown.buffers.at(quad.textures.at("u_image")).px == expect;
+    };
+    ok("always_packed: the first frame packed whole: packed quad shown, no atlas, the bank its packing",
+       g && g->flushes == 1 && g->flushed_bytes == crk::block_bytes(W, H) && shows_packing());
     ok("always_packed: allocates only one packed GPU buffer (no unused atlas or second bank)",
        g && g->shown.buffers.size() == 1 && !v.atlas_quad && vl->buffer_bytes() == crk::block_bytes(W, H));
     if (!g)
@@ -625,11 +673,9 @@ static void always_packed()
     const uint64_t packed = g->flushed_bytes - b0;
     v = video_view(g);
     crk::pack_blocks(rounded(b).data(), W, H, expect.data(), 1);
-    const int bank = g->shown.quads[v.block_quad].textures["u_image"];
     /* 32x32 blocks, with the row and column its chroma reaches: 33x34 at most 34x34 */
     ok("always_packed: a 128x128 change writes only the blocks it touches, the bank then the new frame's packing",
-       packed >= 32 * 32 * 8 && packed <= 34 * 34 * 8 && g->shown.buffers[bank].px == expect &&
-           !g->shown.quads[v.atlas_quad].visible);
+       packed >= 32 * 32 * 8 && packed <= 34 * 34 * 8 && shows_packing());
     VideoParams exact;
     const uint64_t exact_bytes = write_of(exact, a, b);
     char name[240];
@@ -648,8 +694,7 @@ static void always_packed()
     r.run(1500);
     v = video_view(g);
     ok("always_packed: a still picture writes nothing and stays packed, never back to exact",
-       g->flushed_bytes == b1 && g->flushes == f1 && g->shown.quads[v.block_quad].visible &&
-           !g->shown.quads[v.atlas_quad].visible);
+       g->flushed_bytes == b1 && g->flushes == f1 && shows_packing());
     const std::string s = vl->stats();
     ok("always_packed: two packed writes, nothing exact, never back to exact",
        s.find(" 0 whole, 0 partial, 0 rects, 2 packed, 0 back to exact") != std::string::npos);
@@ -759,6 +804,7 @@ static void always_packed_scattered()
     vl->offer(a.data(), r.now);
     r.step(10);
     FakeGraph *g = r.g("map");
+    ok("always_packed: the first frame flushed before the checkerboard change", g && g->flushes == 1);
     if (!g)
         return;
     std::vector<uint8_t> b = a;
@@ -1167,6 +1213,8 @@ static void warm_scene_charged()
     FakeGraph *g = r.g("map");
     const size_t atlas = (size_t)W * AH;
     ok("a new scene: its first frame written whole at once", g && g->flushed_bytes == atlas);
+    if (!g)
+        return;
     r.slots.on_shown(0x010004f0, r.now);
     a[0] += 40;
     vl->offer(a.data(), r.now);
@@ -1178,8 +1226,12 @@ static void warm_scene_charged()
     a[W * 300] += 40;
     vl->offer(a.data(), r.now);
     const uint64_t b1 = g->flushed_bytes;
-    while (r.port.requests < 2)
+    const int64_t deadline = r.now + 3000;
+    while (r.port.requests < 2 && r.now < deadline)
         r.step(10);
+    ok("a warm scene requested a second time after the display took it", r.port.requests == 2);
+    if (r.port.requests != 2)
+        return;
     r.step(10);
     ok("a warm scene asked for again: its newest frame flushed at once, nothing charged until the display takes it",
        g->flushed_bytes > b1);
@@ -1393,7 +1445,8 @@ static void limits()
        !r.comp->add_effect(1, r.panel, params(Klass::Overlay, R(0, 0, 8, 8)), "", kFill, 0, r.now, &err));
     vp.w = 1090;
     ok("a video size the atlas cannot take is refused",
-       !r.comp->add_video(3, r.map, params(Klass::Content, R(0, 0, W, H)), vp, r.now, &err));
+       !r.comp->add_video(3, r.map, params(Klass::Content, R(0, 0, W, H)), vp, r.now, &err) &&
+           err == "video width must be a multiple of 4 and its height even");
     ok("an unknown target is refused",
        !r.comp->add_effect(3, 9, params(Klass::Overlay, R(0, 0, 8, 8)), "", kFill, 0, r.now, &err));
 }
@@ -3024,8 +3077,9 @@ static void curves()
     };
     ok("curves: ease_in_out from the first key to the last, 16 steps",
        in.t.size() == 17 && in.t.front() == 0 && in.t.back() == 1000 && in.v.front() == 0 && in.v.back() == 100);
+    const float early = at(in, 62);
     ok("curves: slow at the ends, half way in the middle",
-       at(in, 500) == 50 && at(in, 62) < 1.0f && at(in, 937) > 99.0f && !in.step);
+       at(in, 500) == 50 && early >= 0 && early < 1.0f && at(in, 937) > 99.0f && !in.step);
     Animation ein = a;
     sample_curve(Curve::EaseIn, &ein);
     Animation eout = a;
@@ -3066,9 +3120,15 @@ static void curves()
     for (size_t k = 1; k < close.t.size(); k++)
         ascending = ascending && close.t[k] > close.t[k - 1];
     ok("curves: keys 3 ms apart: steps a millisecond apart at the least", ascending && close.t.size() == 4);
-    Animation st = a;
-    sample_curve(Curve::Step, &st);
-    ok("curves: linear and step as sent", st.t.size() == 2);
+    for (Curve curve : {Curve::Linear, Curve::Step}) {
+        Animation sent = sm;
+        sent.step = curve == Curve::Step;
+        sent.loop = true;
+        Animation sampled = sent;
+        ok(sent.step ? "curves: step as sent" : "curves: linear as sent",
+           sample_curve(curve, &sampled) && sampled.t == sent.t && sampled.v == sent.v &&
+               sampled.width == sent.width && sampled.step == sent.step && sampled.loop == sent.loop);
+    }
 }
 
 /* Part hierarchies: a pivot that draws nothing, parts following it and each
@@ -3360,10 +3420,15 @@ static void animation_keys_within_budget()
        made_map > 0 && made_panel > 0 && made_map <= 2 * made_panel && made_panel <= 2 * made_map);
     ok("keys: the panel's ten clients made in turn (each at least half the most any made)", least > 0 && most <= 2 * least);
     q.run(3000);
-    bool all = qp != nullptr;
-    for (const auto &kv : qp ? qp->shown.animations : std::map<int, FakeAnimation>())
-        all = all && kv.second.made && !kv.second.replacing && kv.second.a.v[0] == 299.0f;
-    ok("keys: the replacements stopped, every client's newest made", all);
+    std::set<uint64_t> owners;
+    if (qp)
+        for (const auto &kv : qp->shown.animations) {
+            const FakeAnimation &anim = kv.second;
+            if (anim.made && !anim.replacing && !anim.a.t.empty() && !anim.a.v.empty() && anim.a.v[0] == 299.0f)
+                owners.insert(anim.a.owner);
+        }
+    ok("keys: the replacements stopped, every client's newest made",
+       qp && qp->shown.animations.size() == 10 && owners == std::set<uint64_t>{11, 12, 13, 14, 15, 16, 17, 18, 19, 20});
 
     /* A replacement waits with the old animation playing; moved to another
      * uniform, the old one's own value is written when it is made. */
@@ -4094,6 +4159,7 @@ int main()
     packed_motion();
     map_uploads();
     map_stream();
+    map_pan();
     always_packed();
     always_packed_again();
     always_packed_scattered();

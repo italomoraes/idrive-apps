@@ -8,6 +8,20 @@ of apps such as Waze and Google Maps at the top of the map.
 This fork's: that card stands at the very top, with the arrival time at the
 bottom, as **The phone's** had it.
 
+## 0.21.6
+
+For steadier map colours on iDrive 7, install the Cluster renderer update too.
+
+## 0.21.5
+
+- Ignore invalid numbers for the size and position of the head-up display map. Report the current connection or settings error after reconnecting and clear it after a successful retry.
+
+## 0.21.4
+
+On iDrive 8 with CarPlay 23.12.3 and the high instrument cluster, Maps
+on cluster can offer the map display over 5 GHz even when only the main
+screen appears.
+
 ## 0.21.3
 
 Clear stale directions when Android Auto restarts. Keep map layout registration consistent when saving a layout fails.
