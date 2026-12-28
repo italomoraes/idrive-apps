@@ -8,6 +8,10 @@ of apps such as Waze and Google Maps at the top of the map.
 This fork's: that card stands at the very top, with the arrival time at the
 bottom, as **The phone's** had it.
 
+**From map app (compact)** has the iPhone draw it on one line, the next turn
+and the distance, without the arrival time. Restart the head unit once after
+the update.
+
 ## 0.21.6
 
 For steadier map colours on iDrive 7, install the Cluster renderer update too.
