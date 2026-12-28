@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.21.602
+
 With **Turn card → From map app (CarPlay)**, the iPhone draws the turn card
 of apps such as Waze and Google Maps at the top of the map.
 
