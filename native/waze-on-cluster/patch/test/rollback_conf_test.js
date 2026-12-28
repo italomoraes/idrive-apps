@@ -55,6 +55,10 @@ var earlier = [
 ];
 var changelog = fs.readFileSync(path.join(__dirname, '../../CHANGELOG.md'), 'utf8');
 var published = Array.from(changelog.matchAll(/^## (\d+\.\d+\.\d+)$/gm), function (m) { return m[1]; });
+/* This fork: the changelog lists Robert's releases, and those merged here
+ * without a release of this fork's have no tag here. Its own numbers go
+ * past 100 (0.21.601 on Robert's 0.21.6): their tags have to be here. */
+published = published.filter(function (v) { return Number(v.split('.')[2]) > 100; });
 var missing = earlier.concat(published).filter(function (v) { return !RELEASES.includes(v); });
 ok('every release tag is at hand', !missing.length, 'missing ' + missing.join(' '));
 if (missing.length) process.exit(1);
